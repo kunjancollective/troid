@@ -1,7 +1,7 @@
 {
-  "_criterion": "Bitfunded, the first firm troid verified from its own documents, and the next firms by verified-review volume on propfirmmatch.com/crypto, an external, public ranking whose methodology discloses its affiliate model and states rankings cannot be bought, with its own stated limitation that higher volume does not automatically mean better. Alphabetical, no cap. A firm is listed once its affiliate terms allow a comparison. Each rule shows the firm document and the date troid read it, says its source is not yet recorded, or shows pending while troid has no value.",
+  "_criterion": "troid lists crypto prop firms whose rules it has read and checked from their own documents. Alphabetical, no cap. Each rule shows the firm document and the date troid read it, says its source is not yet recorded, or shows pending while troid has no value.",
   "_order": "alphabetical, always. No ranking, no score, no recommended badge.",
-  "_disclosure": "troid's links and codes don't raise the price. Commission structures differ. troid computes; you choose.",
+  "_disclosure": "troid's links don't raise the price. Commission structures differ. troid computes; you choose.",
   "_rule": "Every rule field carries its provenance (document, section, read date) or the site says its source is not yet recorded. A null field is pending. A firm's verified flag is true only when its rules are traced to its own primary documents (Terms + help centre, checked against each other); today only Bitfunded is marked so, and some of its cells still lack a recorded source.",
   "bitfunded": {
     "name": "Bitfunded",
@@ -598,6 +598,27 @@
           "read_on": "2026-10-18",
           "doc_dated": null,
           "read_via": "fetched from a sandbox on 2026-10-18 (sha256 of the page c976a08f30453775): 'it is possible to use leverage ranging from 1 to 5 times across all listed trading pairs'."
+        },
+        "blog_1124": {
+          "doc": "Bitfunded blog: How to choose the right prop trading challenge (2-Step vs 1-Step vs 1-Step Express vs Instant accounts)",
+          "url": "https://www.bitfunded.com/how-to-choose-the-right-prop-trading-challenge-2-step-vs-1-step-vs-1-step-express-vs-instant-accounts/",
+          "read_on": "2026-11-24",
+          "doc_dated": "2026-08-28",
+          "read_via": "fetched from a sandbox on 2026-11-24 (sha256 of the page f7f5728d4926861b); its dateModified is 2026-08-28T03:04:39+00:00, unchanged since publication: 'Bitfunded calculates drawdown on Instant accounts using a static method, so limits are set against the starting balance rather than a rising peak.' \u2026 'Instant accounts carry stricter static drawdown limits and a lower 60% profit share'. The Terms of Use, fetched the same day (sha256 5f6697d7b99186b4), do not mention Instant accounts."
+        },
+        "trader_stage_1124": {
+          "doc": "Bitfunded help centre: Challenge & Trader Stage",
+          "url": "https://bitfunded.gitbook.io/support/introduction/challenge-and-trader-stage.md",
+          "read_on": "2026-11-24",
+          "doc_dated": null,
+          "read_via": "fetched from a sandbox on 2026-11-24 (sha256 of the page 01ade642e8949ff8): '**Instant Funding Challenge**' \u2026 '| Profit Share Ratio | 60% |' \u2026 '| Leverage Ratio | 1:5 |' \u2026 '| Max. Daily Loss | 3% |' \u2026 '| Max. Loss | 6% |'. The Instant table states no drawdown type: no 'static' or 'trailing' appears on the page. Recorded as a check of the Instant's drawdown type; not added to the Instant's limits as a fifth read date (they were last cited from this page on 2026-10-18, and the figures are unchanged)."
+        },
+        "criteria_1124": {
+          "doc": "Bitfunded help centre: Criteria to be Success",
+          "url": "https://bitfunded.gitbook.io/support/introduction/criteria-to-be-success.md",
+          "read_on": "2026-11-24",
+          "doc_dated": null,
+          "read_via": "fetched from a sandbox on 2026-11-24 (sha256 of the page e7a2235dcd7e466d): 'if the account quota is 100,000 USDT, the total of closed position losses and floating losses on the account must not exceed 10,000 USDT at any point during the trading period.' \u2026 'The Maximum Daily Loss resets each day at **00:00 (UTC+8)**'. It measures the maximum loss against the account quota for the whole period and names no product; it does not mention Instant."
         }
       },
       "fields": {
@@ -858,7 +879,8 @@
           },
           "drawdown": {
             "src": [
-              "blog"
+              "blog",
+              "blog_1124"
             ],
             "section": "Bitfunded Blog \u2014 How to choose the right prop trading challenge"
           },
@@ -2731,11 +2753,6 @@
         "doc_dated": null,
         "read_via": "fetched from a sandbox on 2026-11-24 (sha256 of the page 905e89931fe4d7a6): 'All challenges Find the BEM Model That Fits' \u2026 'BEM One Pass in 1 trade, Reward on Demand' \u2026 'BEM One Only Most affordable, lowest profit target' \u2026 'BEM Classic Standard 2-Step, static drawdown' \u2026 'BEM Classic Swing Swap-free, overnight & weekend holding'. 'Crypto' appears on the page only in the weekend-holding row ('Crypto only') and in general copy."
       }
-    },
-    "hyrotrader": {
-      "name": "HyroTrader",
-      "read_on": null,
-      "_note": "100x leverage, mandatory SL within 5 min, 40% consistency rule. Sources name it for non-US traders."
     }
   },
   "_reference_firm": "Bitfunded is the first firm troid verified from its own documents. It is where troid has found and logged {conflicts} conflicts between Bitfunded's own documents, each shown with both sources, and where troid's ledger runs. That verification is troid's product. Each rule's source and read date is shown beside it, and a rule with no recorded source says so.",
@@ -3445,7 +3462,7 @@
     ]
   },
   "_watch": {
-    "breakout": "4.6 rating, 45 reviews, Kraken-owned, BVI. Next to verify after BrightFunded and CFT. 2026-11-24: Kraken's Global Terms (Annex Q) say Kraken Prop's evaluation is Breakout's service; Kraken Prop is read (_reading.kraken_prop). Breakout's own site answers a sandbox with a bot check, so its plans and Evaluation Terms wait for a browser read; see _reading.kraken_prop._breakout.",
+    "breakout": "4.6 rating, 45 reviews, Kraken-owned, BVI. Next to verify after BrightFunded and CFT. 2026-11-24: read as the evaluation behind Kraken Prop and kept as a note on it (_reading.kraken_prop._breakout); its help centre is the record of the evaluation's rules. Its 2-Step is not sold (not on the checkout, 2026-11-24).",
     "tradeify_247": "US-based, <10 reviews, <1 year."
   },
   "_what_troid_compares": "What each firm's rules cost the reader at the reader's own sizing: room before the max loss binds, where the ceilings swap, losses survivable, fee drag, liquidation distance. Directory attributes - country, years, reviews, promos - are propfirmmatch's table, not troid's. The two are complementary: they compare firms; troid compares outcomes.",
@@ -3858,6 +3875,114 @@
         }
       }
     },
+    "hyrotrader": {
+      "name": "HyroTrader",
+      "verified": false,
+      "verified_on": null,
+      "verified_from": [
+        "https://www.hyrotrader.com/"
+      ],
+      "entity": {
+        "contracting": "HYRO TECHNOLOGIES FZ-LLC, as the home page's footer names it",
+        "note": "The home page says all trading is on simulated (demo) accounts."
+      },
+      "products": {
+        "one_step": {
+          "steps": 1,
+          "daily_pct": 4,
+          "max_pct": 8,
+          "target_pct": 10,
+          "min_days": 3,
+          "stop_loss": "not required",
+          "profit_distribution": "40% per day in the challenge; none on the funded account"
+        },
+        "hyro_core": {
+          "_note": "On the home page's cards: max loss 5%, daily loss 3%, target 10%, 4 minimum trading days, split 80%. Its full rules were not opened."
+        },
+        "two_step": {
+          "_note": "On the home page's cards: max loss 10%, daily loss 5%, targets 10% + 5%, 4 + 4 minimum trading days. Its full rules were not opened."
+        },
+        "hyro_instant": {
+          "_note": "On the home page's cards: max loss 5%, daily loss 3%, max loss per trade 2%, no target, 3 minimum trading days. Its full rules were not opened."
+        }
+      },
+      "max_leverage": "up to 150x on BTC and ETH on the trader's own Bybit or BloFin demo account, lower on most pairs",
+      "affiliate_url": null,
+      "link_live": false,
+      "_link_note": "No affiliate agreement and no terms read. The link stays off until the owner has an agreement and its terms are read.",
+      "_conflicts_found": [],
+      "_history": "Moved here from _excluded on 2026-11-25 (the owner): its own page gave no reason to leave it out. The older note, kept for the record and not shown anywhere: \"100x leverage, mandatory SL within 5 min, 40% consistency rule. Sources name it for non-US traders.\"",
+      "_not_read": [
+        "Its terms and conditions, FAQ and each programme's full rules.",
+        "Daily-loss basis, reset time, drawdown type, fees, prices by size, split detail, countries.",
+        "Any affiliate terms."
+      ],
+      "provenance": {
+        "sources": {
+          "home_1124": {
+            "doc": "HyroTrader home page",
+            "url": "https://www.hyrotrader.com/",
+            "read_on": "2026-11-24",
+            "doc_dated": null,
+            "read_via": "fetched from a sandbox on 2026-11-24 (sha256 of the page 475d219b039e0d41): 'HyroTrader is a crypto prop firm.' \u2026 'Hyro Core One-Step Two-Step Hyro Instant' \u2026 'Stop loss Not required Not required' \u2026 'Daily drawdown 4% 4% Maximum loss 8% 8%' \u2026 'Profit distribution 40% per day None' \u2026 'leverage up to 150x on BTC and ETH, lower on most pairs' \u2026 'HYRO TECHNOLOGIES FZ-LLC'. The One-Step tab was the one shown; the other programmes' full rules were not opened."
+          }
+        },
+        "fields": {
+          "max_leverage": {
+            "src": [
+              "home_1124"
+            ],
+            "section": "HyroTrader home page: platforms"
+          },
+          "entity": {
+            "src": [
+              "home_1124"
+            ],
+            "section": "HyroTrader home page: footer"
+          }
+        },
+        "products": {
+          "one_step": {
+            "daily_pct": {
+              "src": [
+                "home_1124"
+              ],
+              "section": "HyroTrader home page: the rules table, One-Step"
+            },
+            "max_pct": {
+              "src": [
+                "home_1124"
+              ],
+              "section": "HyroTrader home page: the rules table, One-Step"
+            },
+            "target_pct": {
+              "src": [
+                "home_1124"
+              ],
+              "section": "HyroTrader home page: the rules table, One-Step"
+            },
+            "min_days": {
+              "src": [
+                "home_1124"
+              ],
+              "section": "HyroTrader home page: the rules table, One-Step"
+            },
+            "stop_loss": {
+              "src": [
+                "home_1124"
+              ],
+              "section": "HyroTrader home page: the rules table, One-Step"
+            },
+            "profit_distribution": {
+              "src": [
+                "home_1124"
+              ],
+              "section": "HyroTrader home page: the rules table, One-Step"
+            }
+          }
+        }
+      }
+    },
     "kraken_prop": {
       "name": "Kraken Prop",
       "verified": false,
@@ -3877,7 +4002,7 @@
           "target_pct": 10,
           "daily_pct": 3,
           "max_pct": 6,
-          "drawdown_type": "from the starting balance (the page's words); the limits are equity levels",
+          "drawdown_type": "static, from the initial account balance; a breach is equity reaching the limit",
           "fee_usd_100k": 800,
           "fee_usd_200k": null,
           "sizes": "$5,000 to $100,000"
@@ -3886,7 +4011,7 @@
           "target_pct": 12,
           "daily_pct": 3,
           "max_pct": 5,
-          "drawdown_type": "from the starting balance (the page's words); the limits are equity levels",
+          "drawdown_type": "static, from the initial account balance; a breach is equity reaching the limit",
           "fee_usd_100k": 545,
           "fee_usd_200k": 1090,
           "sizes": "$5,000 to $200,000"
@@ -3895,7 +4020,7 @@
           "target_pct": 9,
           "daily_pct": 3,
           "max_pct": 3,
-          "drawdown_type": "from the starting balance (the page's words); the limits are equity levels",
+          "drawdown_type": "static, from the initial account balance; a breach is equity reaching the limit",
           "fee_usd_100k": 330,
           "fee_usd_200k": 660,
           "sizes": "$5,000 to $200,000"
@@ -3914,10 +4039,8 @@
           "_note": "Built for index and commodity markets (up to 40x and 20x); its own rules, leverage and fees."
         }
       },
-      "daily_basis": null,
-      "_daily_note": "Not stated on the pages read: the page defines the max daily loss as 'the maximum loss allowed in a single day', by percentage or USD value, and names no balance it is taken from.",
-      "reset_utc": null,
-      "_reset_note": "No reset time is stated for Starter, Intermediate or Advanced. Lite 002's floor moves at 00:30 UTC; that is Lite's rule, not the other plans' daily reset.",
+      "daily_basis": "3% of the account balance at 00:30 UTC, open positions excluded, recalculated every day at that time (Breakout help centre)",
+      "reset_utc": "00:30",
       "fee_per_side_pct": null,
       "_fee_note": "No crypto fee is stated for Starter, Intermediate or Advanced. The Lite page states 4 bps per side for crypto on Lite 002, and '$400 on standard plans' for a $1M round trip on equity indices.",
       "max_leverage": "Up to 5x (Starter, Intermediate, Advanced)",
@@ -3957,12 +4080,12 @@
         }
       ],
       "_not_read": [
-        "Breakout's Evaluation Terms of Service, which Annex Q says govern the evaluation process, fees and outcomes: breakoutprop.com answers a sandbox with a bot check (HTTP 403, 2026-11-24). An owner's browser read is needed before this entry is listed.",
         "The Funded Trader Agreement with Payward Oceanic (shown only after passing).",
-        "Daily-loss basis, daily reset time, crypto fee and instrument list for Starter, Intermediate and Advanced.",
-        "Any country list."
+        "The crypto trading fee and the instrument list for Starter, Intermediate and Advanced.",
+        "Any country list.",
+        "Breakout's Spark accounts."
       ],
-      "_breakout": "Decision, provisional (2026-11-24): one entry, Kraken Prop, with Breakout as a note on it, not a second entry. Why: Kraken's own terms say the evaluation sold as Kraken Prop is Breakout's service under Breakout's Evaluation Terms, so the record so far describes one evaluation programme reached through two storefronts. Breakout's own site still has to be read (it was not reachable from a sandbox): if its 1-step and 2-step plans carry rules or prices that differ from Kraken Prop's, it becomes a second entry.",
+      "_breakout": "Decision (2026-11-24, confirmed after the browser reads): one entry, Kraken Prop, with Breakout as a note on it. Why: Kraken's own terms say the evaluation sold as Kraken Prop is Breakout's service, and Breakout's help centre gives the same three plans by their figures (6%, 5% and 3% maximum drawdown with 10%, 12% and 9% targets on $100,000) and the same 3% daily loss. One evaluation programme, two storefronts, two sets of plan names (plan_names). Breakout also sells Spark accounts with a trailing drawdown, which Kraken's page does not list; they are not recorded here.",
       "provenance": {
         "sources": {
           "prop_1124": {
@@ -3999,6 +4122,55 @@
             "read_on": "2026-11-24",
             "doc_dated": null,
             "read_via": "fetched from a sandbox on 2026-11-24 (sha256 of the page ddb709155a9eefd3): 'Kraken has acquired Breakout, a prop trading platform that lets you access up to $200,000 in live trading capital and keep over 80% of your profits.' \u2026 'Kraken clients can access Breakout\u2019s services, but please note that the accounts are not directly connected.'"
+          },
+          "breakout_home_1124": {
+            "doc": "Breakout home page",
+            "url": "https://breakoutprop.com/",
+            "read_on": "2026-11-24",
+            "doc_dated": null,
+            "read_via": "browser read by Claude for troid's owner, page as displayed, no hash: 'Max daily loss 3% across all products, resets daily' \u2026 'Max drawdown 3 to 6% static, set at account start' \u2026 'Profit target 9 to 12%, set by the product you choose' \u2026 'You keep 80%' \u2026 '90/10 split available as an upgrade at checkout.'. Prices: 'from $20', 'Pro from $33', 'Classic from $45'. Non-ASCII characters came through the copy as spaces; match a quotation against the page."
+          },
+          "breakout_terms_1124": {
+            "doc": "Breakout Terms of Use",
+            "url": "https://breakoutprop.com/terms-of-use/",
+            "read_on": "2026-11-24",
+            "doc_dated": null,
+            "read_via": "browser read by Claude for troid's owner, page as displayed, no hash: 'Last revision: 06/10/2025'. General terms only: eligibility, purchases and refunds, prohibited uses, arbitration. It contains no trading rules. No document named 'Evaluation Terms of Service', the name Kraken's Annex Q uses, was found. Non-ASCII characters came through the copy as spaces; match a quotation against the page."
+          },
+          "breakout_help_types_1124": {
+            "doc": "Breakout help centre: What types of Breakout evaluations can I purchase?",
+            "url": "https://intercom.help/breakoutprop/en/articles/11643732-what-types-of-breakout-evaluations-can-i-purchase",
+            "read_on": "2026-11-24",
+            "doc_dated": "2026-11-19",
+            "read_via": "browser read by Claude for troid's owner, page as displayed, no hash; its dateModified is 2026-11-19: 'three standard variants: 1-Step Classic, 1-Step Pro, or 1-Step Turbo.' \u2026 '6% maximum drawdown ($6,000), $10,000 upgrade target' \u2026 '5% maximum drawdown ($5,000), $12,000 upgrade target' \u2026 '3% maximum drawdown ($3,000), $9,000 upgrade target' \u2026 'Maximum daily loss is 3% across all three variants.'. The three figures are for a $100,000 evaluation: Classic, Pro and Turbo in that order. Non-ASCII characters came through the copy as spaces; match a quotation against the page."
+          },
+          "breakout_help_daily_1124": {
+            "doc": "Breakout help centre: What is the maximum daily loss limit in the Breakout evaluation?",
+            "url": "https://intercom.help/breakoutprop/en/articles/11644066-what-is-the-maximum-daily-loss-limit-in-the-breakout-evaluation",
+            "read_on": "2026-11-24",
+            "doc_dated": "2026-11-19",
+            "read_via": "browser read by Claude for troid's owner, page as displayed, no hash; its dateModified is 2026-11-19: 'The maximum daily loss limit is 3% of your demo account balance at 00:30 UTC, recalculated every day at that time. Example: If your balance (excluding open positions) is $105,000 at 00:30 UTC, your daily loss floor for the next 24 hours is $101,850.'. Non-ASCII characters came through the copy as spaces; match a quotation against the page."
+          },
+          "breakout_help_dd_1124": {
+            "doc": "Breakout help centre: What is the maximum drawdown limit in a 1-Step Classic Breakout evaluation?",
+            "url": "https://intercom.help/breakoutprop/en/articles/11644076-what-is-the-maximum-drawdown-limit-in-a-1-step-classic-breakout-evaluation",
+            "read_on": "2026-11-24",
+            "doc_dated": "2026-09-03",
+            "read_via": "browser read by Claude for troid's owner, page as displayed, no hash; its dateModified is 2026-09-03: '6% of your initial account balance. It's static: it doesn't change based on your demo account balance.' \u2026 'If your balance grows to $105,000, your drawdown floor is still $94,000'. Non-ASCII characters came through the copy as spaces; match a quotation against the page."
+          },
+          "breakout_help_limits_1124": {
+            "doc": "Breakout help centre: How can I view my maximum daily loss and maximum drawdown limits?",
+            "url": "https://intercom.help/breakoutprop/en/articles/11644061-how-can-i-view-my-maximum-daily-loss-and-maximum-drawdown-limits",
+            "read_on": "2026-11-24",
+            "doc_dated": "2026-11-19",
+            "read_via": "browser read by Claude for troid's owner, page as displayed, no hash; its dateModified is 2026-11-19: 'If your demo account equity reaches or exceeds either limit, you're in breach and fail the evaluation.'. Non-ASCII characters came through the copy as spaces; match a quotation against the page."
+          },
+          "breakout_checkout_1124": {
+            "doc": "Breakout checkout: buy an evaluation",
+            "url": "https://portal.breakoutprop.com/buy-evaluation",
+            "read_on": "2026-11-24",
+            "doc_dated": null,
+            "read_via": "browser read by Claude for troid's owner, page as displayed, no hash: no 2-Step on the checkout. Sizes are $5K to $200K. It lists '1-Step Classic' ($400 at $50K) and '1-Step Pro' ($280 at $50K), 'One-time fee, keep 80-90% of profits'."
           }
         },
         "fields": {
@@ -4016,9 +4188,11 @@
           },
           "drawdown_type": {
             "src": [
-              "prop_1124"
+              "prop_1124",
+              "breakout_help_dd_1124",
+              "breakout_help_types_1124"
             ],
-            "section": "Kraken Prop product page: FAQ, What are the risk limits?"
+            "section": "Kraken Prop product page: FAQ, What are the risk limits?; Breakout help centre: maximum drawdown limit, 1-Step Classic"
           },
           "refund": {
             "src": [
@@ -4056,27 +4230,63 @@
               "lite_1124"
             ],
             "section": "Kraken Prop Lite page: FAQ, How many Lite 002 evaluations are available?"
+          },
+          "daily_basis": {
+            "src": [
+              "breakout_help_daily_1124"
+            ],
+            "section": "Breakout help centre: What is the maximum daily loss limit in the Breakout evaluation?"
+          },
+          "reset_utc": {
+            "src": [
+              "breakout_help_daily_1124"
+            ],
+            "section": "Breakout help centre: What is the maximum daily loss limit in the Breakout evaluation?"
+          },
+          "floating_counts": {
+            "src": [
+              "breakout_help_limits_1124"
+            ],
+            "section": "Breakout help centre: How can I view my maximum daily loss and maximum drawdown limits?"
+          },
+          "evaluation_source": {
+            "src": [
+              "terms_q_1124",
+              "breakout_terms_1124",
+              "breakout_help_types_1124"
+            ],
+            "section": "Kraken Global Terms of Service, Annex Q 2a; Breakout Terms of Use; Breakout help centre"
+          },
+          "breakout_2step": {
+            "src": [
+              "breakout_checkout_1124",
+              "breakout_help_types_1124"
+            ],
+            "section": "Breakout checkout: buy an evaluation; help centre: What types of Breakout evaluations can I purchase?"
           }
         },
         "products": {
           "starter": {
             "target_pct": {
               "src": [
-                "prop_1124"
+                "prop_1124",
+                "breakout_help_types_1124"
               ],
-              "section": "Kraken Prop product page: plan comparison table, $100,000 wallet"
+              "section": "Kraken Prop product page: plan comparison table, $100,000 wallet; Breakout help centre: What types of Breakout evaluations can I purchase?"
             },
             "daily_pct": {
               "src": [
-                "prop_1124"
+                "prop_1124",
+                "breakout_help_types_1124"
               ],
-              "section": "Kraken Prop product page: plan comparison table, $100,000 wallet"
+              "section": "Kraken Prop product page: plan comparison table, $100,000 wallet; Breakout help centre: What types of Breakout evaluations can I purchase?"
             },
             "max_pct": {
               "src": [
-                "prop_1124"
+                "prop_1124",
+                "breakout_help_types_1124"
               ],
-              "section": "Kraken Prop product page: plan comparison table, $100,000 wallet"
+              "section": "Kraken Prop product page: plan comparison table, $100,000 wallet; Breakout help centre: What types of Breakout evaluations can I purchase?"
             },
             "price": {
               "src": [
@@ -4088,21 +4298,24 @@
           "intermediate": {
             "target_pct": {
               "src": [
-                "prop_1124"
+                "prop_1124",
+                "breakout_help_types_1124"
               ],
-              "section": "Kraken Prop product page: plan comparison table, $100,000 wallet"
+              "section": "Kraken Prop product page: plan comparison table, $100,000 wallet; Breakout help centre: What types of Breakout evaluations can I purchase?"
             },
             "daily_pct": {
               "src": [
-                "prop_1124"
+                "prop_1124",
+                "breakout_help_types_1124"
               ],
-              "section": "Kraken Prop product page: plan comparison table, $100,000 wallet"
+              "section": "Kraken Prop product page: plan comparison table, $100,000 wallet; Breakout help centre: What types of Breakout evaluations can I purchase?"
             },
             "max_pct": {
               "src": [
-                "prop_1124"
+                "prop_1124",
+                "breakout_help_types_1124"
               ],
-              "section": "Kraken Prop product page: plan comparison table, $100,000 wallet"
+              "section": "Kraken Prop product page: plan comparison table, $100,000 wallet; Breakout help centre: What types of Breakout evaluations can I purchase?"
             },
             "price": {
               "src": [
@@ -4114,21 +4327,24 @@
           "advanced": {
             "target_pct": {
               "src": [
-                "prop_1124"
+                "prop_1124",
+                "breakout_help_types_1124"
               ],
-              "section": "Kraken Prop product page: plan comparison table, $100,000 wallet"
+              "section": "Kraken Prop product page: plan comparison table, $100,000 wallet; Breakout help centre: What types of Breakout evaluations can I purchase?"
             },
             "daily_pct": {
               "src": [
-                "prop_1124"
+                "prop_1124",
+                "breakout_help_types_1124"
               ],
-              "section": "Kraken Prop product page: plan comparison table, $100,000 wallet"
+              "section": "Kraken Prop product page: plan comparison table, $100,000 wallet; Breakout help centre: What types of Breakout evaluations can I purchase?"
             },
             "max_pct": {
               "src": [
-                "prop_1124"
+                "prop_1124",
+                "breakout_help_types_1124"
               ],
-              "section": "Kraken Prop product page: plan comparison table, $100,000 wallet"
+              "section": "Kraken Prop product page: plan comparison table, $100,000 wallet; Breakout help centre: What types of Breakout evaluations can I purchase?"
             },
             "price": {
               "src": [
@@ -4170,7 +4386,26 @@
             }
           }
         }
-      }
+      },
+      "evaluation_source": "Breakout's help centre (intercom.help/breakoutprop), as Claude read it in the owner's browser on 2026-11-24. Kraken's Annex Q says Breakout's 'Evaluation Terms of Service' govern the evaluation; no document by that name was found, and Breakout's Terms of Use contain no trading rules, so the help-centre articles are the record of the evaluation's rules.",
+      "plan_names": {
+        "starter": "Kraken: Starter \u00b7 Breakout: 1-Step Classic (6% max drawdown, 10% target)",
+        "intermediate": "Kraken: Intermediate \u00b7 Breakout: 1-Step Pro (5%, 12%)",
+        "advanced": "Kraken: Advanced \u00b7 Breakout: 1-Step Turbo (3%, 9%)",
+        "_note": "Matched by their figures: each pair has the same drawdown and target on $100,000, and both sites give a 3% daily loss. Neither site states the mapping in words."
+      },
+      "reset_clock": {
+        "time": "00:30",
+        "tz": "UTC"
+      },
+      "floating_counts": true,
+      "_calc_when_listed": {
+        "daily_basis": "day_start",
+        "drawdown": "static",
+        "_note": "For the day this entry is listed: the daily floor is the 00:30 UTC balance less 3% of it (the help centre's example: $105,000 gives $101,850), which is troid's day_start basis; a breach is equity reaching either limit."
+      },
+      "_breakout_2step": "Not sold. Breakout's checkout (portal.breakoutprop.com/buy-evaluation), as Claude read it in the owner's browser on 2026-11-24, lists 1-Step Classic and 1-Step Pro and no 2-Step; the help-centre article on what can be purchased (dateModified 2026-11-19) names three 1-Step variants. The help centre's 2-Step article (dateModified 2026-09-03) is a leftover.",
+      "_breakout_prices": "At $50K Breakout's checkout shows 1-Step Classic $400 and 1-Step Pro $280; Kraken's page shows Starter $400 and Intermediate $280 at $50,000. The same prices under the two sets of names, which supports plan_names. 1-Step Turbo was not among the plans the checkout read lists."
     },
     "wencrypto": {
       "name": "WenCrypto",
@@ -4518,5 +4753,7 @@
         }
       }
     }
-  }
+  },
+  "_criterion_note": "The owner, 2026-11-24: this replaces 'the next firms by verified-review volume on propfirmmatch' everywhere. _external_ranking_snapshot stays as a dated record; it no longer chooses firms.",
+  "_referral_code_rule": "The owner, 2026-11-25. No new firm has an affiliate link yet. When the owner sends one, link_live stays false until its affiliate terms are read. No discount code is printed anywhere. One exception, only on the owner's approval: where a firm credits a sale only by a code typed at checkout (E8, as the owner reports), the code may be shown, labelled \"troid's referral code\" and never as a discount."
 }

@@ -241,7 +241,6 @@ def js_data(k, f, T):
     """One firm's column data for the page's script. p holds the rule values as firms.json has them (the script's
     logic reads them); pt holds the ones whose text differs in T's language, which the script shows instead."""
     p = f["compare_product"]
-    code = f.get("affiliate_code") or (f.get("affiliate_agreement") or {}).get("customer_code")   # public: it is in the link
     link_ok = link_live(f)
     c = f.get("calc") or {}; pc = (c.get("products") or {}).get(p.get("key")) or {}
     pt = {}
@@ -260,7 +259,6 @@ def js_data(k, f, T):
         "verified_n": sum(1 for x in FIELDS if p.get(x) is not None), "total": len(FIELDS),
         "open_n": len(qs), "open1": T.data(qs[0]).split(".")[0] if qs else None,
         "url": f.get("affiliate_url") if link_ok else None,
-        "code": code if link_ok else None,
         "req": required_span(T, f) if link_ok and (f.get("required_disclaimer") or "").strip() else None,
         "geo": T("common.geo.hidden") if link_ok else None}
 
@@ -475,11 +473,10 @@ def static_column(d, T, inputs=DEFAULTS):
     h += rr(J["row_price"], "price") + rr(J["row_refund"], "refund") + rr(J["row_split"], "split")
     h += rr(J["row_us"], "us_available")
     if f["url"]:
-        # One line: the link, "affiliate link" and the code, as the index's firms panel has it. The link is disclosed,
-        # never sold, so nothing beside it says the price is lower (the owner's independence stance, 29 Sep 2026).
+        # One line: the link and "affiliate link", as the index's firms panel has it. The link is disclosed, never
+        # sold, so nothing beside it says the price is lower (the owner's independence stance, 29 Sep 2026), and no
+        # code is printed (the owner, 2026-11-24).
         foot = F(J["foot_link"], {"url": f["url"], "name": f["name"]})
-        if f["code"]:
-            foot += " · " + F(J["foot_code"], {"code": f["code"]})
         if f["req"]:
             foot += '<div class="req">' + f["req"] + '</div>'
         if features:
@@ -523,7 +520,7 @@ def render_compare(T, live):
 <meta name="viewport" content="width=device-width, initial-scale=1"><title>{T("compare.meta.title")}</title>
 {_style(T)}
 <style>
-.cols{{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:4px;margin-top:14px}}
+.cols{{display:grid;grid-template-columns:repeat({min(len(ORDER), 3)},1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:4px;margin-top:14px}}
 @media(max-width:760px){{.cols{{grid-template-columns:1fr}}}}
 .col{{background:var(--surface);display:flex;flex-direction:column}}
 .colhead{{padding:16px 16px 12px;border-bottom:1px solid var(--line)}}
@@ -547,9 +544,9 @@ def render_compare(T, live):
 {header(T, live)}
 {site_build.ticker(T)}
 <p class="eyebrow" style="margin-top:28px;text-transform:none">{T("product.compare")}</p>
-<h1>{T("compare.hero.h1")}</h1>
+<h1>{T("compare.hero.h1", n=len(ORDER))}</h1>
 <p class="lede">{T("compare.hero.lede")}</p>
-<p class="meta">{T("compare.hero.meta", date=html.escape(last_read()))}</p>
+<p class="meta">{T("compare.hero.meta", n=len(ORDER), date=html.escape(last_read()))}</p>
 {gov + chr(10) if gov else ""}<div class="panel"><p class="eyebrow">{T("compare.sizing.h")}</p><div class="inputs">
   <div><label>{T("compare.sizing.quota")}</label><input id="quota" type="number" value="{jsnum.js_str(DEFAULTS["quota"])}"></div>
   <div><label>{T("compare.sizing.risk")}</label><input id="risk" type="number" step="any" value="{jsnum.js_str(DEFAULTS["risk"])}"></div>
@@ -557,6 +554,7 @@ def render_compare(T, live):
   <div><label>{T("compare.sizing.lev")}</label><input id="lev" type="number" step="any" value="{jsnum.js_str(DEFAULTS["lev"])}"></div>
 </div></div>
 {site_build.country_box(T)}<div class="cols">{"".join(column(k, FIRMS[k], T) for k in ORDER)}</div>
+<p class="s" id="subscribe" style="margin:16px 0 0;line-height:1.7">{site_text.subscribe_html(T)}</p>
 {reading_next_html(T)}<p class="s" id="chosen" style="margin:16px 0 0;line-height:1.7">{ref_text} {D("_bitfunded_directory_note")}</p>
 {conflicts_html(T, reference())}<p class="s" style="margin:10px 0 0;line-height:1.7">{D("_criterion")}</p>
 <p class="s" style="margin:10px 0 0;line-height:1.7">{D("_link_rule")}</p>
@@ -658,7 +656,6 @@ function render(){{
     h+=rr(f,T.row_us,"us_available");
     var foot="";
     if(f.url){{foot=F(T.foot_link,{{url:f.url,name:f.name}});
-      if(f.code)foot+=' · '+F(T.foot_code,{{code:f.code}});
       if(f.req)foot+='<div class="req">'+f.req+'</div>';{AVAIL_WRAP if site_build.features_on(T) else ""}
       foot='<div data-geo="'+f.key+'">'+foot+'</div><div class="geono" data-geo-no="'+f.key+'">'+f.geo+'</div>';}}
     else foot='<span class="pend">'+F(T.foot_held,{{name:f.name}})+'</span>';
@@ -766,7 +763,7 @@ def render_firm(T, live, page, preview=False):
     changes = [{"date": c.get("date", ""), "found": FT.data(c.get("found") or "")} for c in (f.get("rule_changes") or [])]
     ctx = {"firm": f["name"], "meta": meta, "partner": bool(f.get("affiliate_url")), "aff": firm_aff_html(FT, k, f), "rows": rows,
            "products": product_rows(k, f, FT), "more": more_rows(k, f, FT), "conflicts": conflicts_html(FT, f, "h2"),
-           "changes": changes}
+           "changes": changes, "subscribe": site_text.subscribe_html(FT)}
     return site_build.render("firm.html", FT, page, live, preview, **ctx)
 
 
