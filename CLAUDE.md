@@ -53,6 +53,8 @@ Risk tooling and research for prop-firm traders (Bitfunded rule set).
   `verify_claims.py`, fails on a public number with no tier and source, a claim word with no citation, or a page that
   disagrees with `figures.json` (challenge-proof audit, 2026-09-26; exceptions in `claim_allow.json`, each with why).
 - `.github/workflows/` — `shadow.yml` is the daily loop (16:20 UTC, commits the diff, only on `RESULT: 0 failed`);
+  `tests.yml` runs every page and tool test (`web/test_*`, `backtest/test_shadow2.py`, `phone_check.py`) on every pull
+  request and fails on a test file it does not list;
   `verify.yml` runs `verify_claims.py` on every pull request and fails on any RESULT but `0 failed` (the script always
   exits 0: read the RESULT line, never the exit code); `data.yml` is the one-shot multi-year fetch; `calendar.yml`
   reads the BLS, BEA and Fed release schedules into `web/public/calendar.json` every Monday for the calendar strip
@@ -123,7 +125,8 @@ Risk tooling and research for prop-firm traders (Bitfunded rule set).
   firm-specific on the site is generated from `firms.json` by `backtest/gen_compare.py`:
   the compare page, the firms panel and required disclaimers in the marked regions of
   `index.html` and `faq.html`, and each compared firm's page, `/firms/<slug>` (`firm.html`, `render_firm`): the compare
-  column's rows without its sizing block or link, each other product's figures only beside that product's own source,
+  column's rows without its sizing block or foot, troid's one labelled link under the page's disclosure while the firm's
+  link is live (the desk's sentence and markup, no code; the owner, 2026-11-24), each other product's figures only beside that product's own source,
   the conflicts and the rule changes (`web/test_firm_pages.py`). Their words are the generic `firm.*` strings, the name
   filled in (`site_build.page_T`, which also names the firms in `/compare`'s title and description). Generic text
   never names a firm. Edit `firms.json`, not the HTML.
