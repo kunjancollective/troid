@@ -1,14 +1,14 @@
 {
   "strategy": "troid-shadow-1",
-  "as_of_bar_utc": "2026-12-08T08:00:00+00:00",
-  "last_close": 47874.09,
+  "as_of_bar_utc": "2026-12-08T20:00:00+00:00",
+  "last_close": 47337.69,
   "outcome": "running",
   "balance": 99507.29,
   "trades_total": 109,
   "trades_new_this_run": 0,
   "trading_days": 96,
   "distance_to_floor": 5507.29,
-  "daily_room": 3999.29,
+  "daily_room": 4000.0,
   "binding": "daily",
   "position": {
     "open_since_utc": "2026-12-08T04:00:00+00:00",
