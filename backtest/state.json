@@ -1,16 +1,20 @@
 {
   "strategy": "troid-shadow-1",
-  "as_of_bar_utc": "2026-12-10T04:00:00+00:00",
-  "last_close": 48477.48,
+  "as_of_bar_utc": "2026-12-11T00:00:00+00:00",
+  "last_close": 46648.71,
   "outcome": "running",
-  "balance": 99407.89,
+  "balance": 99406.56,
   "trades_total": 110,
   "trades_new_this_run": 0,
-  "trading_days": 96,
-  "distance_to_floor": 5407.89,
-  "daily_room": 4000.0,
+  "trading_days": 97,
+  "distance_to_floor": 5406.56,
+  "daily_room": 3999.64,
   "binding": "daily",
-  "position": null,
+  "position": {
+    "open_since_utc": "2026-12-10T12:00:00+00:00",
+    "tranches_filled": 3,
+    "tranches": 5
+  },
   "max_drawdown": -2700.32,
   "forward_filled_bars": 2,
   "trades_touching_filled_bars": 1
