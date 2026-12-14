@@ -1,11 +1,11 @@
 {
- "date": "2026-12-07",
- "week": "2026-W49",
- "commit": "03ed1e1a9e28d4dd896da8db0f55f02fd335181a",
+ "date": "2026-12-14",
+ "week": "2026-W51",
+ "commit": "5ff1bbac279561987c2c2586f4bf5f3fd3b1f5d2",
  "checks": 2402,
  "passed": 2402,
  "failed": 0,
- "report": "audit/reports/2026-W49.md",
+ "report": "audit/reports/2026-W51.md",
  "pages": [
   "/"
  ],
@@ -13,7 +13,7 @@
   "ar"
  ],
  "cases": 1177,
- "seed": "2026-W49",
+ "seed": "2026-W51",
  "rules_read": {
   "from": "2026-10-18",
   "to": "2026-11-24"
