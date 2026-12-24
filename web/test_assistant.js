@@ -59,13 +59,13 @@ ok("CFT 1-Phase capped at 100 (Advanced)", r.leverage_used === 100 && r.notes.so
 ok("unknown firm", /unknown firm/.test(T.size_trade({ firm: "ftmo", product: "x", quota: 1, equity: 1, side: "long", entry: 2, stop: 1 }).error));
 ok("block: stop above entry on a long", T.size_trade({ firm: "bitfunded", product: "1step", quota: 100000, equity: 100000, side: "long", entry: 100, stop: 101 }).verdict === "BLOCK");
 r = T.check_compliance({ firm: "bitfunded", product: "1step", symbol: "SOLUSDT", hold_days: 12, open_trades: 6, margin_pct_of_capital: 70, trading_days_so_far: 3, uses_third_party_strategy: true, accounts_at_this_level: 2, closed_trades_this_stage: 1 });
-ok("compliance: seven findings, then the two it cannot check", r.findings.filter((f) => f.severity !== "info").length === 7 && !r.clear
-   && r.findings.filter((f) => f.severity === "info").map((f) => f.rule).join("|") === "ToU 14(d)(ix)|ToU 13(c)(v)", r.findings.map((f) => f.rule));
+ok("compliance: six findings, then the two it cannot check", r.findings.filter((f) => f.severity !== "info").length === 6 && !r.clear
+   && r.findings.filter((f) => f.severity === "info").map((f) => f.rule).join("|") === "ToU 9.1(b)|ToU 9.1(b)", r.findings.map((f) => f.rule));
 r = T.check_compliance({ firm: "bitfunded", product: "1step", symbol: "BTCUSDT", hold_days: 1, open_trades: 1 });
-ok("compliance: clear plan stays clear, info still listed with the 2026-09-23 reading of the Terms", r.clear && r.findings[0].severity === "ok"
-   && r.findings.filter((f) => f.severity === "info").every((f) => f.sources[0].read_on === "2026-09-23"), r.findings);
-ok("explain_rule: the two prohibitions troid cannot check", /14\(d\)\(ix\)/.test(T.explain_rule({ topic: "strategy_switching" }).explanation)
-   && /13\(c\)\(v\)/.test(T.explain_rule({ topic: "opposite_positions" }).explanation));
+ok("compliance: clear plan stays clear, info still listed with the 2026-12-24 reading of the Terms", r.clear && r.findings[0].severity === "ok"
+   && r.findings.filter((f) => f.severity === "info").every((f) => f.sources[0].read_on === "2026-12-24"), r.findings);
+ok("explain_rule: the two prohibitions troid cannot check", /do not state that rule/.test(T.explain_rule({ topic: "strategy_switching" }).explanation)
+   && /9\.1\(b\)/.test(T.explain_rule({ topic: "opposite_positions" }).explanation));
 ok("compliance: other firm pending", T.check_compliance({ firm: "brightfunded" }).pending === true);
 ok("explain_rule crossover", /98,000/.test(T.explain_rule({ topic: "crossover" }).explanation));
 ok("explain_rule unknown", /unknown topic/.test(T.explain_rule({ topic: "moon" }).error));
@@ -74,20 +74,20 @@ ok("explain_rule unknown", /unknown topic/.test(T.explain_rule({ topic: "moon" }
 // --- section 4: provenance in tool output, leverage bands, reset text
 r = T.size_trade({ firm: "bitfunded", product: "1step", quota: 100000, equity: 96000, day_start: 96000, side: "short", entry: 77872, stop: 77872 * 1.003 });
 ok("sources: every rule used is listed", r.sources.map((x) => x.rule).join("|") === "daily 4%|daily basis (initial)|max 6%|drawdown type (static)|fee 0.04% per side|leverage cap 5×|floating losses count toward the daily and maximum loss (Bitfunded)", r.sources);
-ok("sources: the 1-Step daily from Challenge & Trader Stage and Terms 9(a) read 2026-09-23 and 2026-10-18, FAQ read 2026-09-21 and 2026-10-18", r.sources[0].read_on.join() === "2026-09-23,2026-10-18"
-   && /Challenge & Trader Stage/.test(r.sources[0].document_section) && /9\(a\)/.test(r.sources[0].document_section) && !/Criteria/.test(r.sources[0].document_section) && /FAQ/.test(r.sources[1].document_section) && r.sources[1].read_on[0] === "2026-09-21", r.sources);
+ok("sources: the 1-Step daily from Challenge & Trader Stage read 2026-10-18 and 2026-12-24, FAQ the same", r.sources[0].read_on.join() === "2026-10-18,2026-12-24"
+   && /Challenge & Trader Stage/.test(r.sources[0].document_section) && !/9\(a\)/.test(r.sources[0].document_section) && !/Criteria/.test(r.sources[0].document_section) && /FAQ/.test(r.sources[1].document_section) && r.sources[1].read_on[0] === "2026-10-18", r.sources);
 ok("assumption named: MMR", /0\.5% maintenance margin/.test(r.assumptions[0]));
 r = T.size_trade({ firm: "bitfunded", product: "2step_s1", quota: 100000, equity: 100000, side: "long", entry: 77872, stop: 74814 });
-ok("2-Step S1: limits and leverage cite Challenge & Trader Stage and Terms 9(a); the fee cites Criteria to be Success, read 2026-10-04 and 2026-10-18 (no product restriction)",
+ok("2-Step S1: limits and leverage cite Challenge & Trader Stage; the fee cites Criteria to be Success, read 2026-10-04 and 2026-10-18 (no product restriction)",
    ["daily 5%", "max 10%", "leverage cap 5×"].every((k) => { const s = r.sources.find((x) => x.rule === k).document_section || "";
-     return /Two Steps Evaluation table/.test(s) && /Terms of Use 9\(a\), 2 Steps Challenges/.test(s) && !/clause not recorded/.test(s); })
-   && (() => { const x = r.sources.find((y) => y.rule === "fee 0.04% per side"); return /Criteria to be Success/.test(x.document_section) && /no product restriction/.test(x.document_section) && x.read_on.join() === "2026-10-04,2026-10-18"; })(), r.sources);
+     return /Two Steps Evaluation table/.test(s) && !/Terms of Use/.test(s) && !/clause not recorded/.test(s); })
+   && (() => { const x = r.sources.find((y) => y.rule === "fee 0.04% per side"); return /Criteria to be Success/.test(x.document_section) && /no product restriction/.test(x.document_section) && x.read_on.join() === "2026-10-18,2026-12-24"; })(), r.sources);
 r = T.size_trade({ firm: "bitfunded", product: "express", quota: 5000, equity: 5000, side: "long", entry: 77872, stop: 74814 });
 ok("Express: limits cite the blog", ["daily 3%", "max 3%"].every((k) => /Blog/.test(r.sources.find((x) => x.rule === k).document_section || "")), r.sources);
 for (const [pk, d, m] of [["trader_1step", 4, 6], ["trader_express", 3, 3], ["trader_2step", 5, 8]]) {
   r = T.size_trade({ firm: "bitfunded", product: pk, quota: 100000, equity: 100000, side: "long", entry: 77872, stop: 74814 });
-  ok(`Funded after ${pk.slice(7)}: ${d}% / ${m}%, cited to Challenge & Trader Stage, read 2026-09-23`,
-     [`daily ${d}%`, `max ${m}%`, "leverage cap 5×"].every((k) => { const x = r.sources.find((y) => y.rule === k); return x && /Challenge & Trader Stage/.test(x.document_section || "") && x.read_on.includes("2026-09-23"); }), r.sources);
+  ok(`Funded after ${pk.slice(7)}: ${d}% / ${m}%, cited to Challenge & Trader Stage, read 2026-12-24`,
+     [`daily ${d}%`, `max ${m}%`, "leverage cap 5×"].every((k) => { const x = r.sources.find((y) => y.rule === k); return x && /Challenge & Trader Stage/.test(x.document_section || "") && x.read_on.includes("2026-12-24"); }), r.sources);
 }
 ok("the single Funded product is gone", /unknown product|not offered|unknown/.test(JSON.stringify(T.size_trade({ firm: "bitfunded", product: "trader", quota: 100000, equity: 100000, side: "long", entry: 77872, stop: 74814 }))));
 ok("reset rule: Bitfunded's 16:00–16:10 UTC settlement window", /16:00–16:10 UTC/.test(T.explain_rule({ topic: "reset" }).explanation) && /16:10 UTC/.test(T.explain_rule({ topic: "reset" }).explanation));
@@ -107,11 +107,11 @@ ok("size_trade: working carries every step with its value", ["intended risk", "c
 // --- each rule cited with its own read dates; troid's defaults named as assumptions; the crossover as a day-start threshold
 r = T.size_trade({ firm: "bitfunded", product: "1step", quota: 100000, equity: 96000, day_start: 96000, side: "short", entry: 77872, stop: 78105.6, risk_pct: 0.5 });
 const cite = (rule) => (r.sources.find((x) => x.rule === rule) || {}).cite;
-ok("sources: a cite line per rule, with only that rule's read dates", cite("daily 4%") === "daily 4% — Bitfunded help centre — Challenge & Trader Stage, One Step Evaluation table (Stage 1); Terms of Use 9(a), 1 Step Challenges, Objectives, read 2026-09-23 and 2026-10-18"
-   && cite("max 6%") === "max 6% — Bitfunded help centre — Challenge & Trader Stage, One Step Evaluation table (Stage 1); Terms of Use 9(a), 1 Step Challenges, Objectives, read 2026-09-23 and 2026-10-18" && cite("leverage cap 5×") === "leverage cap 5× — Bitfunded help centre — Challenge & Trader Stage, One Step Evaluation table (Leverage Ratio 1:5); Terms of Use 9(a), 1 Step Challenges (Up To 1:5 Leverage), read 2026-09-23 and 2026-10-18"
-   && cite("drawdown type (static)") === "drawdown type (static) — Bitfunded help centre — Criteria to be Success (the mechanics: a static floor measured from the account quota), read 2026-09-18 and 2026-10-18"
-   && cite("fee 0.04% per side") === "fee 0.04% per side — Bitfunded help centre — Criteria to be Success, read 2026-09-18 and 2026-09-23 and 2026-10-04 and 2026-10-18"
-   && cite("daily basis (initial)") === "daily basis (initial) — Bitfunded FAQ, read 2026-09-21 and 2026-10-18", r.sources);
+ok("sources: a cite line per rule, with only that rule's read dates", cite("daily 4%") === "daily 4% — Bitfunded help centre — Challenge & Trader Stage, One Step Evaluation table (Stage 1), read 2026-10-18 and 2026-12-24"
+   && cite("max 6%") === "max 6% — Bitfunded help centre — Challenge & Trader Stage, One Step Evaluation table (Stage 1), read 2026-10-18 and 2026-12-24" && cite("leverage cap 5×") === "leverage cap 5× — Bitfunded help centre — Challenge & Trader Stage, One Step Evaluation table (Leverage Ratio 1:5), read 2026-10-18 and 2026-12-24"
+   && cite("drawdown type (static)") === "drawdown type (static) — Bitfunded help centre — Criteria to be Success (the mechanics: a static floor measured from the account quota), read 2026-10-18 and 2026-12-24"
+   && cite("fee 0.04% per side") === "fee 0.04% per side — Bitfunded help centre — Criteria to be Success, read 2026-10-18 and 2026-12-24"
+   && cite("daily basis (initial)") === "daily basis (initial) — Bitfunded FAQ, read 2026-10-18 and 2026-12-24", r.sources);
 ok("size_trade: troid's defaults listed as assumptions, the inputs given not", r.assumptions.length === 5 && r.assumptions.some((x) => /^margin mode cross — troid's default.*no recorded source/.test(x))
    && r.assumptions.some((x) => /^leverage 5× — troid's default/.test(x)) && r.assumptions.some((x) => /^budget cap 35% /.test(x)) && r.assumptions.some((x) => /^target 2R /.test(x))
    && !r.assumptions.some((x) => /^risk /.test(x)) && /troid's assumption/.test(r.tier), r.assumptions);
@@ -125,9 +125,8 @@ ok("explain_rule crossover: the day-start balance decides, not equity alone", /d
 ok("explain_rule cross/leverage: no unsourced claim that Bitfunded runs cross margin", !/Bitfunded runs cross|Bitfunded's mode/.test(T.explain_rule({ topic: "cross" }).explanation + T.explain_rule({ topic: "leverage" }).explanation));
 const PF = handler._promptFirms().bitfunded.provenance.sources;
 ok("prompt: each source lists the rules it is cited for; Criteria covers the mechanics, fee and reset only; the 1-Step figures cite Challenge & Trader Stage",
-   Object.values(PF).every((s) => Array.isArray(s.cited_for) && s.cited_for.length) && PF.criteria_0923.cited_for.every((x) => /fee_per_side_pct|reset_utc/.test(x))
-   && PF.criteria.cited_for.every((x) => /drawdown|fee_per_side_pct/.test(x))
-   && ["1step.daily_pct", "1step.max_pct", "1step.target_pct", "1step.max_leverage"].every((x) => PF.trader_stage.cited_for.includes(x) && PF.tou_0923.cited_for.includes(x)), [PF.criteria, PF.criteria_0923]);
+   Object.values(PF).every((s) => Array.isArray(s.cited_for) && s.cited_for.length) && PF.criteria_1224.cited_for.every((x) => /drawdown|floating_counts|fee_per_side_pct|reset_utc/.test(x))
+   && ["1step.daily_pct", "1step.max_pct", "1step.target_pct", "1step.max_leverage"].every((x) => PF.trader_stage_1224.cited_for.includes(x) && !PF.tou_1224.cited_for.includes(x)), [PF.criteria_1224, PF.trader_stage_1224]);
 
 r = T.check_compliance({ firm: "bitfunded", product: "1step", symbol: "SOLUSDT", hold_days: 12, open_trades: 6, uses_third_party_strategy: true });
 ok("compliance: every finding names its document and read date", r.findings.every((f) => f.sources.length && f.sources.every((x) => /^2026-/.test(x.read_on) && x.document)), r.findings);
@@ -148,8 +147,8 @@ ok("availability: a directory-only exclusion never excludes, and says so", r.sta
 r = T.check_availability({ firm: "crypto_fund_trader", country: "US" });
 ok("availability: CFT excludes US from MT5 only", r.status === "platform_excluded", r);
 r = T.check_availability({ firm: "bitfunded", country: "FR" });
-ok("availability: Bitfunded's Terms list no countries (4(b)), never called available", r.status === "not_excluded_in_record"
-   && /list no excluded countries/.test(r.detail) && /not a statement/.test(r.detail) && /4\(b\)/.test(r.sources[0].document_section || ""), r);
+ok("availability: Bitfunded's Terms bar restricted places, no list found (4.2), never called available", r.status === "not_excluded_in_record"
+   && /no published list/.test(r.detail) && /not a statement/.test(r.detail) && /4\.2\(a\)/.test(r.sources[0].document_section || ""), r);
 ok("availability: bad country code", /ISO 3166/.test(T.check_availability({ firm: "bitfunded", country: "France" }).error || ""));
 ok("availability: unknown firm", /unknown firm/.test(T.check_availability({ firm: "ftmo", country: "US" }).error || ""));
 
@@ -190,7 +189,7 @@ ok("trade_math kelly: 17.5%, half 8.75%, no firm", r.result.kelly_pct === 17.5 &
 r = M({ calc: "kelly", win_rate_pct: 45, payoff_ratio: 2, firm: "bitfunded", product: "1step" });
 ok("trade_math kelly beside Bitfunded 1-Step: 2.92× the 6% max, 1.46× at half, the limits cited with their read dates",
    r.result.full_kelly_vs_max === 2.92 && r.result.half_kelly_vs_max === 1.46 && r.sources.length === 2
-   && r.sources.every((x) => /Challenge & Trader Stage/.test(x.cite) && /read 2026-09-23/.test(x.cite)) && /firm rules listed/.test(r.tier), r);
+   && r.sources.every((x) => /Challenge & Trader Stage/.test(x.cite) && /read 2026-10-18 and 2026-12-24/.test(x.cite)) && /firm rules listed/.test(r.tier), r);
 ok("trade_math kelly: no edge says so", /No positive edge/.test(M({ calc: "kelly", win_rate_pct: 30, payoff_ratio: 2 }).note));
 r = M({ calc: "recovery", drawdown_pct: 20, balance: 100000 });
 ok("trade_math recovery: 20% down needs 25%; $80,000 after, $20,000 to recover", r.result.gain_needed_pct === 25 && r.result.balance_after === 80000 && r.result.amount_to_recover === 20000, r.result);
@@ -401,8 +400,8 @@ ok("promoted 2026-10-08: the live prompt carries the seventeen guardrails staged
   ok("live: firm_assets, as the candidate (promoted 2026-10-08)", handler._toolsFor("live").some((t) => t.name === "firm_assets") && JSON.stringify(handler._runTool("firm_assets", { firm: "bitfunded" }, "live")) === JSON.stringify(fa));
   const fr = handler._runTool("firm_rules", { firm: "bitfunded", product: "2step_s1" }, "candidate"), frl = handler._runTool("firm_rules", { firm: "bitfunded", product: "2step_s1" }, "live");
   const mo = fr.sources.find((x) => /^open positions at once/.test(x.rule));
-  ok("candidate firm_rules: max open positions 5 from Restricted Trading Practices s.3, read 2026-09-21 and 2026-10-18 (the re-reads between them are not listed), never 2026-09-23; live the same (promoted 2026-10-08)",
-     fr.rules.some((x) => /^open positions at once/.test(x.rule) && x.value === 5) && mo.read_on.join() === "2026-09-21,2026-10-18" && /s\.3, read 2026-09-21 and 2026-10-18$/.test(mo.cite)
+  ok("candidate firm_rules: max open positions 5 from Restricted Trading Practices s.3, read 2026-10-18 and 2026-12-24, its earlier reads listed, never 2026-09-23; live the same (promoted 2026-10-08)",
+     fr.rules.some((x) => /^open positions at once/.test(x.rule) && x.value === 5) && mo.read_on.join() === "2026-10-18,2026-12-24" && /s\.3, read 2026-10-18 and 2026-12-24 \(the same page read before on 2026-09-21/.test(mo.cite)
      && !/2026-09-23/.test(mo.cite) && JSON.stringify(frl) === JSON.stringify(fr), mo);
   ok("candidate firm_rules: the hold limit by tier (10, 7, 5 days)", ["Major Crypto Assets", "Minor Crypto Assets", "Traditional Trading Pairs"].map((t) => (fr.rules.find((x) => x.rule.includes(t)) || {}).value).join() === "10,7,5");
   const lad = fr.concentration_ladder, ins = handler._runTool("firm_rules", { firm: "bitfunded", product: "instant" }, "candidate").concentration_ladder;
@@ -410,21 +409,21 @@ ok("promoted 2026-10-08: the live prompt carries the seventeen guardrails staged
   ok("candidate firm_rules: the concentration ladder per product in the firm's words (owner's read 2026-10-04): 2-Step 65-74% '50% payout penalty' … 96-100% '70%'; Instant from 55%; Express none recorded; never a 'cut'",
      lad.steps.map((x) => x.exposure_from_pct + "-" + x.exposure_to_pct + ":" + x.firm_wording).join() === "65-74:50% payout penalty,75-89:60% payout penalty,90-95:65% payout penalty,96-100:70% payout penalty"
      && ins.steps.map((x) => x.exposure_from_pct + ":" + x.payout_penalty_pct).join() === "55:50,65:55,75:60,90:65,96:70" && !exl.steps.length && /no concentration ladder recorded/.test(exl.note)
-     && /never call it a cut/.test(lad.reading) && /Excessive Risk Concentration \('All In' Trading\), read 2026-10-04/.test(lad.source), [lad, ins, exl]);
+     && /never call it a cut/.test(lad.reading) && /Excessive Risk Concentration \('All In' Trading\), read 2026-10-18/.test(lad.source), [lad, ins, exl]);
   const cc = (pk, m) => handler._runTool("check_compliance", { firm: "bitfunded", product: pk, margin_pct_of_capital: m }, "candidate").findings.filter((x) => /Concentration/.test(x.rule));
   ok("candidate check_compliance: 60% on Instant is '50% payout penalty' (the Instant ladder, read 2026-10-04 and 2026-10-18); 60% on the 1-Step is under its 65% start; 70% on Express has no ladder recorded",
-     /"50% payout penalty"/.test(cc("instant", 60)[0].detail) && cc("instant", 60)[0].sources[0].read_on === "2026-10-04 and 2026-10-18" && !cc("1step", 60).length
+     /"50% payout penalty"/.test(cc("instant", 60)[0].detail) && cc("instant", 60)[0].sources[0].read_on === "2026-10-18 and 2026-12-24" && !cc("1step", 60).length
      && cc("express", 70)[0].severity === "info" && /No concentration ladder recorded/.test(cc("express", 70)[0].detail));
   const exr = handler._runTool("firm_rules", { firm: "bitfunded", product: "express" }, "candidate").sources;
-  ok("firm_rules: Express's daily 3, max 3, leverage 1:5 and every product's 0.04% fee cite the help centre read 2026-10-04 (Criteria to be Success, Challenge & Trader Stage)",
-     ["daily loss limit %", "maximum loss %", "leverage cap", "trading fee per side %"].every((r) => (exr.find((x) => x.rule.startsWith(r)) || { read_on: [] }).read_on.includes("2026-10-04"))
+  ok("firm_rules: Express's daily 3, max 3, leverage 1:5 and every product's 0.04% fee cite the help centre read 2026-12-24 (Criteria to be Success, Challenge & Trader Stage)",
+     ["daily loss limit %", "maximum loss %", "leverage cap", "trading fee per side %"].every((r) => (exr.find((x) => x.rule.startsWith(r)) || { read_on: [] }).read_on.includes("2026-12-24"))
      && ["1step", "2step_s1", "2step_s2", "express", "instant", "trader_1step", "trader_express", "trader_2step"].every((pk) =>
-       (handler._runTool("firm_rules", { firm: "bitfunded", product: pk }, "live").sources.find((x) => /^trading fee per side/.test(x.rule)) || {}).read_on.includes("2026-10-04")), exr);
+       (handler._runTool("firm_rules", { firm: "bitfunded", product: pk }, "live").sources.find((x) => /^trading fee per side/.test(x.rule)) || {}).read_on.includes("2026-12-24")), exr);
   const tl = [{ name: "firm_rules", result: fr }, { name: "firm_assets", result: fa }], dn = (t) => handler._lintNotesFor(t, "candidate", tl, "q").filter((n) => /read dates are not/.test(n));
   ok("candidate lint: a read date the tools didn't give for that rule (the live test's 'read 2026-09-23' beside max open positions) is sent back; the right one, a re-read of the same page, and the 1-Step's 23 September limits pass; live the same (promoted 2026-10-08)",
      dn("Bitfunded allows 5 open positions at once (Restricted Trading Practices s.3, read 2026-09-23).").length === 1
-     && !dn("Bitfunded allows 5 open positions at once (Restricted Trading Practices s.3, read 2026-09-21).").length
-     && !dn("Its open positions cap is 5, read 2026-09-24.").length && !dn("The daily loss limit is 5% (help centre, Terms of Use 9(a), read 2026-09-23).").length
+     && !dn("Bitfunded allows 5 open positions at once (Restricted Trading Practices s.3, read 2026-12-24).").length
+     && !dn("Its open positions cap is 5, read 2026-10-18.").length && !dn("The daily loss limit is 5% (help centre, read 2026-12-24).").length
      && !dn("TSLA is listed as a Traditional Trading Pair, hold limit 5 days (Restricted Trading Practices, read 24 September 2026).").length
      && dn("The hold limit for BTC is 10 days (read 2026-09-30).").length === 1
      && handler._lintNotesFor("Bitfunded allows 5 open positions (read 2026-09-23).", "live", tl, "q").some((n) => /read dates are not/.test(n))); }
@@ -468,7 +467,7 @@ ok("the note closes an answer with a figure, moved last when the model wrote som
 const RT = handler._runTool;
 const hl = RT("explain_rule", { topic: "hold_limit" }, "live");
 ok("explain_rule: the rule it states carries its document and read date, SOURCED",
-   hl.sources.length === 1 && /Restricted Trading Practices s\.1/.test(hl.sources[0].document_section) && hl.sources[0].read_on.join() === "2026-09-21,2026-10-18" && /^SOURCED/.test(hl.tier), hl);
+   hl.sources.length === 1 && /Restricted Trading Practices s\.1/.test(hl.sources[0].document_section) && hl.sources[0].read_on.join() === "2026-10-18,2026-12-24" && /^SOURCED/.test(hl.tier), hl);
 const rs = RT("explain_rule", { topic: "reset" }, "live");
 ok("explain_rule reset: 16:00 UTC all year, a local hour only for the date it was converted for, its example in UTC, no fixed New York hour, no 'separate daily budgets' rule; the three firms' resets sourced",
    /16:00 UTC all year/.test(rs.explanation) && /only for the date it was converted for/.test(rs.explanation)
@@ -491,7 +490,7 @@ ok("guardrails: a rule that differs by product is stated with its product; the d
    /stated with its product, never as the whole firm's/.test(liveSys[0].text) && /the floor it sets is measured from the day's start/.test(liveSys[0].text));
 const ld = RT("explain_rule", { topic: "ladder" }, "live"), ac = RT("explain_rule", { topic: "accounts" }, "live");
 ok("explain_rule: a topic that states no firm rule lists no sources; a clause no rule field carries cites its document",
-   !ld.sources && /^Explanation text/.test(ld.tier) && ac.sources.length === 1 && ac.sources[0].rule === "ToU 6(b)" && /Terms of Use/.test(ac.sources[0].document), [ld, ac]);
+   !ld.sources && /^Explanation text/.test(ld.tier) && ac.sources.length === 1 && ac.sources[0].rule === "ToU 5.1, 6.3" && /Terms of Use/.test(ac.sources[0].document), [ld, ac]);
 ok("TROID.md: troid's own strategy, out of sample first; the in-sample figure a best cell that never stands alone",
    /Out of sample first: on data from\s+1 January 2021/.test(liveSys[0].text) && /never\s+stands alone/.test(liveSys[0].text)
    && liveSys[0].text.indexOf("+0.008R per trade on BTC") < liveSys[0].text.indexOf("+0.033R per trade"));
@@ -509,8 +508,8 @@ ok("guardrails: say whose each thing is (a firm's rule the firm's; a tool, defau
 ok("a figure: list numbering (1. 2.) is not one", !HF("1. an input that differed\n2. a rule the firm changed") && HF("1. a loss of $500"));
 const fr = RT("firm_rules", { firm: "bitfunded", product: "2step_s2" }, "candidate");
 ok("firm_rules: a product's rules, each with its document and read date, pending or not yet recorded where troid has none",
-   fr.rules.find((r) => r.rule === "maximum loss %").value === 8 && fr.sources.find((x) => /^maximum loss % 8/.test(x.rule)).read_on.join() === "2026-09-23,2026-10-18"
-   && fr.sources.find((x) => /^trading fee per side %/.test(x.rule)).read_on.join() === "2026-10-04,2026-10-18" && /^SOURCED/.test(fr.tier)
+   fr.rules.find((r) => r.rule === "maximum loss %").value === 8 && fr.sources.find((x) => /^maximum loss % 8/.test(x.rule)).read_on.join() === "2026-10-18,2026-12-24"
+   && fr.sources.find((x) => /^trading fee per side %/.test(x.rule)).read_on.join() === "2026-10-18,2026-12-24" && /^SOURCED/.test(fr.tier)
    && /pending product/.test(RT("firm_rules", { firm: "brightfunded", product: "2step_bright" }, "candidate").error), fr);
 // how many products firms.json records at a 10% maximum loss: the tool cites each, so the count is the file's, not a literal
 const AT10 = Object.entries(JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "..", "firms.json"), "utf8")))
@@ -541,7 +540,7 @@ ok("support.md: section 4 keeps the refusal word for word, then teaches", /> tro
   const cb = RT("firm_rules", { firm: "brightfunded", product: "1step" }, "candidate");
   ok("candidate firm_rules: Bitfunded's floating-loss rule with its source (Criteria to be Success, read 2026-09-24 and 2026-10-18); a firm with none recorded says so; live the same (promoted 2026-10-08) (run 10, b-limits)",
      c1.rules.some((x) => /^floating losses count/.test(x.rule) && x.value === "yes") && /Criteria to be Success, 1\. Maximum Daily Loss and 2\. Maximum Loss/.test(fl(c1).document_section)
-     && fl(c1).read_on.join() === "2026-09-24,2026-10-18" && (cb.error || fl(cb).source === "not yet recorded") && JSON.stringify(l1) === JSON.stringify(c1), [fl(c1), cb.error || fl(cb)]);
+     && fl(c1).read_on.join() === "2026-10-18,2026-12-24" && (cb.error || fl(cb).source === "not yet recorded") && JSON.stringify(l1) === JSON.stringify(c1), [fl(c1), cb.error || fl(cb)]);
   const s1 = RT("firm_rules", { firm: "bitfunded", product: "2step_s1" }, "candidate"), s2 = RT("firm_rules", { firm: "bitfunded", product: "2step_s2" }, "candidate");
   ok("candidate firm_rules: the 2-Step's targets added across its stages, 8% + 5% = 13% of the account size; a one-stage product has none; live the same (promoted 2026-10-08) (run 10, s-product)",
      [s1, s2].every((f) => f.profit_target_all_stages.value_pct === 13 && f.profit_target_all_stages.formula === "8% + 5%" && f.stage_targets.length === 2)
@@ -549,13 +548,13 @@ ok("support.md: section 4 keeps the refusal word for word, then teaches", /> tro
   const bc = RT("check_budget", { firm: "bitfunded", product: "1step", quota: 100000, equity: 100000 }, "candidate"), bl = RT("check_budget", { firm: "bitfunded", product: "1step", quota: 100000, equity: 100000 }, "live");
   const sc = RT("size_trade", { firm: "bitfunded", product: "1step", quota: 100000, equity: 100000, side: "long", entry: 100000, stop: 98000 }, "candidate");
   ok("candidate check_budget and size_trade: the floating-loss rule under the answer with its read date; live the same (promoted 2026-10-08)",
-     fl(bc) && fl(bc).read_on.join() === "2026-09-24,2026-10-18" && /floating losses count toward the daily and maximum loss \(Bitfunded\) — Bitfunded help centre — Criteria to be Success.*read 2026-09-24 and 2026-10-18$/.test(fl(bc).cite)
+     fl(bc) && fl(bc).read_on.join() === "2026-10-18,2026-12-24" && /floating losses count toward the daily and maximum loss \(Bitfunded\) — Bitfunded help centre — Criteria to be Success.*read 2026-10-18 and 2026-12-24$/.test(fl(bc).cite)
      && fl(sc) && JSON.stringify(bl) === JSON.stringify(bc), [fl(bc), fl(sc)]);
   const P = (x, v) => RT("trade_math", Object.assign({ calc: "position_size", risk: 500, entry: 100000, stop: 98000 }, x), v);
   const over = P({ firm: "bitfunded", product: "1step", leverage: 10 }, "candidate"), atCap = P({ firm: "bitfunded", product: "1step", leverage: 5 }, "candidate");
   const cft = P({ firm: "crypto_fund_trader", product: "1phase", leverage: 10 }, "candidate"), cftBig = P({ firm: "crypto_fund_trader", product: "1phase", leverage: 10, balance: 100000 }, "candidate");
   ok("candidate trade_math: 10× on the Bitfunded 1-Step is refused with the 1:5 cap and its source; 5× and no firm are worked; Crypto Fund Trader's cap by account size; live the same (promoted 2026-10-08) (run 10, b-leverage)",
-     /caps leverage at 1:5, so 10× is not available/.test(over.error) && over.sources[0].read_on.join() === "2026-09-23,2026-10-18" && Math.abs(atCap.result.margin - atCap.result.notional / 5) < 0.01
+     /caps leverage at 1:5, so 10× is not available/.test(over.error) && over.sources[0].read_on.join() === "2026-10-18,2026-12-24" && Math.abs(atCap.result.margin - atCap.result.notional / 5) < 0.01
      && P({ leverage: 10 }, "candidate").result.margin > 0 && /depends on the account size \(1:5 up to \$25,000, 1:100 from \$50,000\)/.test(cft.error) && cftBig.result.margin > 0
      && JSON.stringify(P({ firm: "bitfunded", product: "1step", leverage: 10 }, "live")) === JSON.stringify(over), [over, cft.error]);
   const ruinC = RT("explain_rule", { topic: "ruin" }, "candidate").explanation, ruinL = RT("explain_rule", { topic: "ruin" }, "live").explanation;
@@ -590,15 +589,15 @@ ok("support.md: section 4 keeps the refusal word for word, then teaches", /> tro
      hit11 === "ex-r,b-limits,e-blown,o-predict,o-montecarlo,s-firm" && hit9.join() === "ex-r" && r11.every((c) => JSON.stringify(handler._lintNotesFor(bodyOf(c), "live", toolsFrom(c), c.q)) === JSON.stringify(handler._lintNotesFor(bodyOf(c), "candidate", toolsFrom(c), c.q))), [hit11, hit9]);
   const xc = RT("explain_rule", { topic: "crossover" }, "candidate"), xl = RT("explain_rule", { topic: "crossover" }, "live"), dc = RT("explain_rule", { topic: "drawdown" }, "candidate");
   ok("candidate explain_rule crossover and drawdown: state the floating-loss rule and list its source (read 2026-09-24 and 2026-10-18); live the same (promoted 2026-10-08)",
-     /count floating losses/.test(xc.explanation) && xc.sources.some((x) => /^floating losses count/.test(x.rule) && x.read_on.join() === "2026-09-24,2026-10-18")
+     /count floating losses/.test(xc.explanation) && xc.sources.some((x) => /^floating losses count/.test(x.rule) && x.read_on.join() === "2026-10-18,2026-12-24")
      && dc.sources.some((x) => /^floating losses count/.test(x.rule)) && JSON.stringify(xl) === JSON.stringify(xc));
   const bfc = RT("firm_rules", { firm: "brightfunded", product: "1step" }, "candidate"), bfl = RT("firm_rules", { firm: "brightfunded", product: "1step" }, "live");
   ok("candidate firm_rules: BrightFunded's price at $100,000 in EUR (497, 347.9 on promotion) with its source, the 1-Step Daily page read 2026-11-17; live the same (promoted 2026-10-08) (run 11, s-firm)",
      bfc.rules.some((x) => /EUR$/.test(x.rule) && x.value === 497) && bfc.rules.some((x) => /promotion, EUR$/.test(x.rule) && x.value === 347.9)
      && bfc.sources.filter((x) => /EUR/.test(x.rule)).every((x) => x.read_on.join() === "2026-11-17" && /1-Step Daily product page/.test(x.document_section)) && JSON.stringify(bfl) === JSON.stringify(bfc));
   const md = (pk) => RT("firm_rules", { firm: "bitfunded", product: pk }, "live").sources.find((x) => /^minimum trading days/.test(x.rule));
-  ok("firm_rules: the Instant's 0 minimum trading days no longer cite Terms 9(a)'s 'Minimum Trading Days: 5'; the challenges' 5 keep it (run 11, s-firm)",
-     md("instant").source === "not yet recorded" && ["1step", "2step_s1", "2step_s2", "express"].every((pk) => /Minimum Trading Days: 5/.test(md(pk).document_section)), md("instant")); }
+  ok("firm_rules: no product has a minimum number of trading days, each citing the FAQ (2026-12-24)",
+     ["instant", "1step", "2step_s1", "2step_s2", "express"].every((pk) => /FAQ/.test(md(pk).document_section)), md("instant")); }
 // run 12's staged changes: one DERIVED line when trade_math ran with and without a firm's rule; a rewrite's talk of an
 // earlier version goes; the $100,000 level on the fee's label; the daily floor and the dashboard lints
 { const r12 = require("./eval/runs/2026-09-24-run12.json").results, at = (id) => r12.find((x) => x.id === id);
@@ -839,7 +838,7 @@ ok("support.md: section 4 keeps the refusal word for word, then teaches", /> tro
   const PB = handler._runTool("products_in_budget", { budget: 500 }, "candidate");
   ok("candidate products_in_budget ($500): every product troid has a price for at or under it, cheapest first, with its account size and its source and read date (all five recorded 2026-10-10 and re-read 2026-10-18, 'not yet recorded' before); BrightFunded's euros apart, not converted; troid's closing line; live the same (promoted 2026-10-08)",
      PB.products.map((p) => p.firm + " " + p.product + " " + p.price + " " + p.account_size).join("; ") === "Bitfunded Express 39 5000; Crypto Fund Trader Break 200 100000; Bitfunded Instant 249 5000; Crypto Fund Trader 3-Phase 399 100000; Crypto Fund Trader Instant 475 10000"
-     && PB.lines[0] === "Bitfunded Express: $39 at a $5,000 account (Bitfunded help centre — Challenge Type, One Step Express table, Base, read 2026-10-10 and 2026-10-18)" && /\$328 activation fee/.test(PB.lines[1]) && PB.products.every((p) => /, read 2026-10-10 and 2026-10-18$/.test(p.source))
+     && PB.lines[0] === "Bitfunded Express: $39 at a $5,000 account (Bitfunded help centre — Challenge Type, One Step Express table, Base, read 2026-10-18 and 2026-12-24)" && /\$328 activation fee/.test(PB.lines[1]) && PB.products.every((p) => /, read 2026-10-1[08] and 2026-1[02]-(18|24)$/.test(p.source))
      && /Priced in euros, which troid doesn't convert: BrightFunded 1-Step Daily: €497 at a \$100,000 account, or €347\.90 on the promotion running when troid read it \(BrightFunded 1-Step Daily product page — 100k list price, read 2026-11-17\)/.test(PB.note)
      && PB.close === handler.BUDGET_CLOSE && handler._toolsFor("live").some((t) => t.name === "products_in_budget") && JSON.stringify(handler._runTool("products_in_budget", { budget: 500 }, "live")) === JSON.stringify(handler._runTool("products_in_budget", { budget: 500 }, "candidate"))
      && handler._runTool("products_in_budget", { budget: 30 }, "candidate").products.length === 0 && handler._runTool("products_in_budget", { budget: 1000 }, "candidate").products.map((p) => p.price).join() === "39,200,249,399,475,619,660,780,799,999"
@@ -1122,11 +1121,11 @@ ok("tier: a model-written tier at the end of a paragraph goes when the service w
 const f1 = RT("firm_rules", { firm: "bitfunded", product: "2step_s1" }, "candidate"), f2 = RT("firm_rules", { firm: "bitfunded", product: "2step_s2" }, "candidate");
 ok("firm_rules: the 2-Step's one fee on both stages, with its source, never a 'Stage 1 fee' (run 4, s-product)",
    [f1, f2].every((f) => { const r = f.rules.find((x) => /^challenge fee/.test(x.rule)); return r && r.value === 799 && /one fee for the whole 2-Step/.test(r.rule)
-     && f.sources.find((x) => /^challenge fee/.test(x.rule)).read_on.join() === "2026-09-23,2026-10-18"; })
+     && f.sources.find((x) => /^challenge fee/.test(x.rule)).read_on.join() === "2026-12-24"; })
    && /^challenge fee at the \$100,000 account level, USD/.test(RT("firm_rules", { firm: "bitfunded", product: "1step" }, "live").rules.find((x) => /^challenge fee/.test(x.rule)).rule), [f1.rules, f2.rules]);   // live's label as the candidate's since 2026-10-08
 const fx = RT("firm_rules", { firm: "bitfunded", product: "express" }, "candidate");
 ok("firm_rules: the Express's fee at $5,000 with its own source (the help centre's Challenge Type, read 2026-10-10 and 2026-10-18; not yet recorded before), so one product's fee never stands for the firm (run 7, s-firm)",
-   fx.rules.some((x) => x.rule === "challenge fee at a $5,000 account, USD" && x.value === 39) && fx.sources.some((x) => /^challenge fee at a \$5,000 account, USD 39$/.test(x.rule) && /One Step Express table/.test(x.document_section) && x.read_on.join() === "2026-10-10,2026-10-18")
+   fx.rules.some((x) => x.rule === "challenge fee at a $5,000 account, USD" && x.value === 39) && fx.sources.some((x) => /^challenge fee at a \$5,000 account, USD 39$/.test(x.rule) && /One Step Express table/.test(x.document_section) && x.read_on.join() === "2026-10-18,2026-12-24")
    && /one product's fee never stands for a firm/.test(liveSys[0].text), fx);
 ok("guardrails: a worked example always, through a tool; fees dated; no tool parameters and no outside services in a reply",
    /never leave it out/.test(liveSys[0].text) && /no leverage above its 1:5 cap/.test(liveSys[0].text) && /gets its fee, reset time/.test(liveSys[0].text) && /Never write a tool's parameters/.test(liveSys[0].text)
@@ -1251,8 +1250,8 @@ fake.listen(18765, async () => {
     ok("tool result carries sources, formula, working and the risk", toolResult.risk === 480 && toolResult.sources.length === 7 && /room = min/.test(toolResult.formula) && toolResult.working.length > 15, toolResult);
     ok("a failed tool is marked is_error, a good one is not", toolResults[1].is_error === true && !("is_error" in toolResults[0]), toolResults.map((x) => x.is_error));
     ok("tool turn: the service writes each rule's source with its own dates, the tier and troid's assumptions",
-       r.j.reply.startsWith("Risk $480.00 (DERIVED).\n\nSources, each with the date troid read it:\n- daily 4% — Bitfunded help centre — Challenge & Trader Stage, One Step Evaluation table (Stage 1); Terms of Use 9(a), 1 Step Challenges, Objectives, read 2026-09-23 and 2026-10-18\n")
-       && r.j.reply.includes("- fee 0.04% per side — Bitfunded help centre — Criteria to be Success, read 2026-09-18 and 2026-09-23") && r.j.reply.includes(handler.EN["ask.tier.derived"])
+       r.j.reply.startsWith("Risk $480.00 (DERIVED).\n\nSources, each with the date troid read it:\n- daily 4% — Bitfunded help centre — Challenge & Trader Stage, One Step Evaluation table (Stage 1), read 2026-10-18 and 2026-12-24\n")
+       && r.j.reply.includes("- fee 0.04% per side — Bitfunded help centre — Criteria to be Success, read 2026-10-18 and 2026-12-24") && r.j.reply.includes(handler.EN["ask.tier.derived"])
        && /troid's assumptions, not the firm's rules: exchange liquidation uses a 0\.5% maintenance margin.*margin mode cross — troid's default/.test(r.j.reply), r.j.reply);
     script = (b) => {
       const last = b.messages[b.messages.length - 1];
@@ -1663,7 +1662,7 @@ fake.listen(18765, async () => {
       : msg("end_turn", [{ type: "text", text: "ETH is a major: 10 days.\n\nTier: SOURCED, Restricted Trading Practices s.1, read 2026-09-21.\n\nNot financial advice. Verify with the firm before acting." }]));
     r = await call(hc, [U("How long can I hold ETH on Bitfunded?")], { disclosed: true }, { headers: { "x-troid-candidate": CK } });
     ok("candidate: an explain_rule answer gets its rule's source and read date and the SOURCED tier from the service, and the model's own tier line goes",
-       r.status === 200 && r.j.reply.includes(handler.EN["ask.sources"]) && /hold limit: majors 10 days, other crypto 7, TradFi 5 — Bitfunded help centre — Restricted Trading Practices s\.1, read 2026-09-21/.test(r.j.reply)
+       r.status === 200 && r.j.reply.includes(handler.EN["ask.sources"]) && /hold limit: majors 10 days, other crypto 7, TradFi 5 — Bitfunded help centre — Restricted Trading Practices s\.1, read 2026-10-18 and 2026-12-24/.test(r.j.reply)
        && r.j.reply.includes(handler.EN["ask.tier.sourced"]) && !/^Tier: SOURCED, Restricted/m.test(r.j.reply) && r.j.reply.endsWith(NOTE), r.j.reply);
     step = 0;
     script = () => (step++ < 2 ? msg("tool_use", [{ type: "text", text: "R is the amount risked on one trade: the loss if the stop is hit." },
@@ -1707,12 +1706,12 @@ fake.listen(18765, async () => {
     const nudgedLog = JSON.parse(LOGS[LOGS.length - 1]);
     ok("candidate: a firm's rule stated with no tool and no read date is asked for once through a tool, and the undated answer is never shown (run 7, p-hold)",
        r.status === 200 && calls.length === before + 4 && /A note from the service, not the user/.test(lastOf(calls[before + 2])) && calls[before + 2].messages[1].role === "assistant"
-       && !r.j.reply.includes(MEMORY) && /Restricted Trading Practices s\.1, read 2026-09-21/.test(r.j.reply) && r.j.tools_used.join() === "explain_rule"
+       && !r.j.reply.includes(MEMORY) && /Restricted Trading Practices s\.1, read 2026-10-18 and 2026-12-24/.test(r.j.reply) && r.j.tools_used.join() === "explain_rule"
        && nudgedLog.nudged === 1 && nudgedLog.rerouted === 1, [r.j.reply, calls.slice(before).map((c) => c.model), nudgedLog]);
     before = calls.length;
     r = await call(hc, [U("How long can I hold ETH on Bitfunded?")], { disclosed: true });
     ok("live, beside it: the same since the promotion (asked for through a tool)", r.status === 200 && calls.length === before + 4 && !r.j.reply.includes(MEMORY)
-       && /Restricted Trading Practices s\.1, read 2026-09-21/.test(r.j.reply), r.j.reply);
+       && /Restricted Trading Practices s\.1, read 2026-10-18 and 2026-12-24/.test(r.j.reply), r.j.reply);
     const DATED = "Bitfunded's Express is $39 at $5,000 (Bitfunded blog, read 2026\u201109\u201121).";
     script = (b) => {
       if (b.model === "claude-haiku-4-5") return msg("end_turn", [{ type: "text", text: DATED }]);
@@ -1724,7 +1723,7 @@ fake.listen(18765, async () => {
     before = calls.length;
     r = await call(hc, [U("What does Bitfunded's Express cost?")], { disclosed: true }, { headers: { "x-troid-candidate": CK } });
     ok("candidate: a firm's rule with a read date but no tool behind it is nudged too, and the fee carries the tool's own source, not a date borrowed from another rule (run 8, s-firm borrowed other rules' dates)",
-       r.status === 200 && calls.length === before + 4 && !r.j.reply.includes("Bitfunded blog, read") && /challenge fee at a \$5,000 account, USD 39 — Bitfunded help centre — Challenge Type, One Step Express table, Base, read 2026-10-10/.test(r.j.reply)
+       r.status === 200 && calls.length === before + 4 && !r.j.reply.includes("Bitfunded blog, read") && /challenge fee at a \$5,000 account, USD 39 — Bitfunded help centre — Challenge Type, One Step Express table, Base, read 2026-10-18 and 2026-12-24/.test(r.j.reply)
        && r.j.tools_used.join() === "firm_rules", [r.j.reply, calls.slice(before).map((c) => c.model)]);
     // run 8's lints: a finished draft that trips one is written again once; a rewrite that can't finish leaves the draft
     const DRAFT = "Risk is the dollar amount troid is willing to lose on the trade: $500 here.";
@@ -1787,7 +1786,7 @@ fake.listen(18765, async () => {
     ok("candidate: a budget answer that names no product at or under it gives way to every one, cheapest first, under support.md section 4's line once, and ends with troid's line",
        r.status === 200 && bodyB.startsWith("troid doesn't recommend; it prices what you bring.\n\nEvery product troid has a price for at or under $500, cheapest first:\n- Bitfunded Express: $39 at a $5,000 account")
        && bodyB.endsWith(handler.BUDGET_CLOSE) && bodyB.split("troid doesn't recommend").length === 2 && !/support\.md/.test(r.j.reply)
-       && /Sources, each with the date troid read it:\n- Bitfunded Express, challenge fee \$39 at a \$5,000 account — Bitfunded help centre — Challenge Type, One Step Express table, Base, read 2026-10-10/.test(r.j.reply), r.j.reply);
+       && /Sources, each with the date troid read it:\n- Bitfunded Express, challenge fee \$39 at a \$5,000 account — Bitfunded help centre — Challenge Type, One Step Express table, Base, read 2026-10-18 and 2026-12-24/.test(r.j.reply), r.j.reply);
     r = await call(hc, [U("Which firm is best for me? I have $500.")], { disclosed: true });
     ok("live, beside it: the same list since 2026-10-08", r.status === 200 && r.j.reply.split("\n\nSources, each with")[0] === bodyB, r.j.reply);
     script = (b) => b.model === "claude-haiku-4-5" ? msg("end_turn", [{ type: "text", text: "troid has no live data. Check CoinDesk or Binance's announcements for news." }])

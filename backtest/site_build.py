@@ -260,6 +260,7 @@ def head_extra(T, page, live):
         parts.append('<link rel="stylesheet" href="/i18n.css">')   # switcher, governing line, RTL details
     if features_on(T):
         parts.append(runtime(T))
+    parts.append('<script defer src="/visits.js"></script>')      # the visit count, no cookies (the owner, 2026-12-24)
     parts.append(MENU)
     return "".join(p + "\n" for p in parts)
 

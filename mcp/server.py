@@ -10,7 +10,7 @@ against the real rule set and check it for disqualification risk, in conversatio
 Design constraints, deliberate:
   - No tool places, modifies or closes an order. Ever.
   - No tool generates an entry signal. troid evaluates ideas, it doesn't produce them.
-    Bitfunded ToU 14(d)(v) prohibits using marketed strategies to pass an evaluation,
+    Bitfunded ToU 9.1 prohibits purchased signals, bots and copied trading,
     so a signal tool would put users in breach of the agreement they signed.
   - No credential handling. Account state is passed in as numbers by the caller.
   - Arithmetic is shared with scripts/risk.py. Do not fork it; import it.
@@ -29,11 +29,11 @@ mcp = FastMCP("troid")
 # Rule sets. Percentages, so they hold for every account size the firm offers.
 PROFILES = {
     "1step":    {"name": "Bitfunded 1-Step",       "daily": 4.0, "maxloss": 6.0,
-                 "target": 10.0, "min_days": 5},
+                 "target": 10.0, "min_days": 0},
     "2step_s1": {"name": "Bitfunded 2-Step Stage 1","daily": 5.0, "maxloss": 10.0,
-                 "target": 8.0,  "min_days": 5},
+                 "target": 8.0,  "min_days": 0},
     "2step_s2": {"name": "Bitfunded 2-Step Stage 2","daily": 5.0, "maxloss": 8.0,
-                 "target": 5.0,  "min_days": 5},
+                 "target": 5.0,  "min_days": 0},
     # Trader Stage (funded) limits by path: help centre, Challenge & Trader Stage (read 2026-09-23 via the
     # owner's research session). 80% split and 1:5 leverage on each; any Trader Stage breach disqualifies.
     "trader_1step":   {"name": "Bitfunded Trader Stage after the 1-Step", "daily": 4.0, "maxloss": 6.0,
@@ -47,7 +47,7 @@ PROFILES = {
                  "_note": "Confirmed from Bitfunded blog 2026-08-28: 3% daily, 6% static, no target, "
                           "60% split. RTP: 55% concentration ladder start, 3 closed trades min."},
     "express":  {"name": "Bitfunded 1-Step Express", "daily": 3.0, "maxloss": 3.0,
-                 "target": 9.0,  "min_days": 5,
+                 "target": 9.0,  "min_days": 0,
                  "_note": "Daily and max are the SAME size. Crossover is the starting balance: "
                           "both ceilings bind from the first dollar lost. Target 9% per the help "
                           "centre (Challenge & Trader Stage); the 28 Aug 2026 blog says 3%; the "
@@ -55,7 +55,7 @@ PROFILES = {
 }
 FEE_PER_SIDE = 0.0004        # 0.04% on notional, each side
 MAX_LEVERAGE = 5.0
-MAX_OPEN_TRADES = 5          # Restricted Trading Practices s.3 (ToU 14(d)(xi) says 10; help centre is newer and stricter)
+MAX_OPEN_TRADES = 5          # Restricted Trading Practices s.3
 MAJORS = {"BTC","ETH","BNB","XRP","SOL","TRX","HYPE","ZEC","DOGE","ADA"}
 HOLD_DAYS = {"major": 10, "minor": 7, "tradfi": 5}      # RTP s.1, tiered by asset class
 PENALTY_LADDER = [(65,50),(75,60),(90,65),(96,70)]       # RTP s.2: margin% threshold -> payout penalty %
@@ -197,7 +197,7 @@ def size_trade(quota: float, equity: float, day_start_balance: float,
 
     margin_pct = margin / equity * 100
     if margin_pct > MAX_MARGIN_PCT:
-        blocks.append(f"Margin is {margin_pct:.0f}% of capital — ToU 14(d)(xii) treats "
+        blocks.append(f"Margin is {margin_pct:.0f}% of capital — Restricted Trading Practices s.2 treats "
                       f"above ~{MAX_MARGIN_PCT:.0f}% as excessive risk.")
     if fee_share > 15:
         notes.append(f"Fees are {fee_share:.0f}% of risk (${fees:,.2f} on ${notional:,.0f} "
@@ -257,13 +257,12 @@ def check_compliance(hold_days: float = 0.0, open_trades: int = 1,
     findings = []
     cls = asset_class(symbol); cap_days = HOLD_DAYS[cls]
     if hold_days > cap_days:
-        findings.append({"severity": "breach", "rule": "RTP s.1 / ToU 14(d)(x)",
+        findings.append({"severity": "breach", "rule": "RTP s.1",
             "detail": f"Position held {hold_days:.1f} days exceeds the {cap_days}-day maximum "
                       f"for {cls} assets ({symbol}). Majors 10d, other crypto 7d, TradFi 5d."})
     if open_trades > MAX_OPEN_TRADES:
         findings.append({"severity": "breach", "rule": "RTP s.3",
-            "detail": f"{open_trades} simultaneous trades exceeds the {MAX_OPEN_TRADES} cap "
-                      f"(the ToU says 10; the help centre says 5 and is newer)."})
+            "detail": f"{open_trades} simultaneous trades exceeds the {MAX_OPEN_TRADES} cap."})
     ladder = PENALTY_LADDER_IF if profile == "instant" else PENALTY_LADDER
     pen = next((pct for thr, pct in reversed(ladder) if margin_pct_of_capital >= thr), None)
     if pen:
@@ -277,27 +276,26 @@ def check_compliance(hold_days: float = 0.0, open_trades: int = 1,
             "detail": f"{closed_trades_this_stage} closed trades this stage; {need} required "
                       f"(each open >= 10 min) before a payout request."})
     if uses_third_party_strategy:
-        findings.append({"severity": "breach", "rule": "ToU 14(d)(v)",
-            "detail": "Using a third-party or marketed strategy to pass an evaluation is "
-                      "prohibited. Buying a bot, signal service or strategy pack and "
-                      "running it on a challenge may void the account regardless of result."})
+        findings.append({"severity": "breach", "rule": "ToU 9.1(c), 9.1(g)",
+            "detail": "Bots, purchased signals, third-party account management and "
+                      "pass-my-challenge services are prohibited. Using one on a challenge "
+                      "may void the account regardless of result."})
     if accounts_at_this_level > 1:
-        findings.append({"severity": "breach", "rule": "ToU 6(b)",
-            "detail": f"{accounts_at_this_level} accounts at one challenge level. Limit is "
-                      f"one active account per level without written consent."})
+        findings.append({"severity": "warning", "rule": "ToU 6.3",
+            "detail": f"{accounts_at_this_level} accounts of one size. Several challenges are "
+                      f"allowed, but only one Trader Stage account per account size can be active."})
     if p["min_days"] and 0 < trading_days_so_far < p["min_days"]:
-        findings.append({"severity": "warning", "rule": "ToU 9(a)",
+        findings.append({"severity": "warning", "rule": "Rules",
             "detail": f"{trading_days_so_far} trading days so far; {p['min_days']} required "
-                      f"to clear the stage. Note the challenge page displays 0 — the "
-                      f"contract governs."})
+                      f"to clear the stage."})
     clear = not findings
     findings = findings or [{"severity": "ok", "rule": "—",
                              "detail": "No breach detected against the rules modelled here."}]
     # Prohibited practices a trade plan cannot show: stated every time, as information.
-    findings += [{"severity": "info", "rule": "ToU 14(d)(ix)",
-                  "detail": "Switching strategies between the assessment account and the funded "
-                            "account is prohibited. troid cannot check this from the inputs."},
-                 {"severity": "info", "rule": "ToU 13(c)(v)",
+    findings += [{"severity": "info", "rule": "ToU 9.1(b)",
+                  "detail": "Copy, mirrored or coordinated trading between accounts or traders "
+                            "is prohibited. troid cannot check this from the inputs."},
+                 {"severity": "info", "rule": "ToU 9.1(b)",
                   "detail": "Opposite positions across connected accounts are prohibited, such as a "
                             "long on one account and a short on the same asset on another. troid "
                             "cannot check this from the inputs."}]
@@ -354,7 +352,7 @@ def explain_rule(topic: str) -> dict:
         "has no recorded source for which margin modes Bitfunded offers. See 'cross'.",
       "cross": "Under cross margin, troid's default model (troid has no recorded source for "
         "Bitfunded's margin modes; the 5x leverage cap is from the help centre, Challenge & "
-        "Trader Stage, and Terms 9(a)), every position is backed by the entire account balance. Consequence one: exchange liquidation never binds — even at the 65% "
+        "Trader Stage), every position is backed by the entire account balance. Consequence one: exchange liquidation never binds — even at the 65% "
         "margin cap it sits at ~31% adverse move while the 6% floor binds at 1.85%. The firm's "
         "floors ARE your liquidation model. Consequence two: nothing cuts a runaway position "
         "before the firm fails you. Under isolated, the exchange would liquidate at ~20% for "
@@ -383,24 +381,22 @@ def explain_rule(topic: str) -> dict:
         "12 at 0.5%, 6 at 1%, 3 at 2%, and reaching it is the breach. At a professional "
         "+0.35R edge, 1% uncapped blows up 68% of the time within a year; 2% is 100% "
         "(MODELLED: income_math.py). Under a cap, zero.",
-      "min_days": "Five trading days minimum to clear a stage (ToU 9(a)). The challenge page "
-        "displays 0. The contract governs. The bad failure mode is hitting your profit target "
-        "in three days and being unable to clear the stage.",
+      "min_days": "No minimum number of trading days (FAQ; the help centre shows none). The Terms "
+        "before 8 December 2026 said five; the current Terms state no number. A payout needs at "
+        "least 2 closed trades in the period, 3 on Instant, each open 10 minutes (RTP s.4).",
       "hold_limit": "The hold limit is tiered by asset (help centre, Restricted Trading "
         "Practices s.1): majors (" + ", ".join(sorted(MAJORS)) + ") 10 days, other crypto 7, "
         "TradFi 5. The limit follows the asset, not the product. Profits from a breaching "
         "trade can be removed from payout eligibility.",
-      "accounts": "One active account per challenge level without written consent (ToU 6(b)). "
-        "Across all seven levels that caps simultaneous capital at $355,000 — not ten copies "
+      "accounts": "One User Profile per person (ToU 5.1), and one active Trader Stage account per "
+        "account size (ToU 6.3). Across seven sizes that caps funded capital at $355,000 — not ten copies "
         "of the largest account, which is what most multi-account plans assume.",
-      "marketed_strategies": "ToU 14(d)(v) prohibits using third-party or marketed strategies "
-        "to pass an evaluation. Buying a bot, signal service or strategy pack and running it "
-        "on a challenge may place you in breach regardless of how it performs. This is why "
-        "troid evaluates trades rather than generating them.",
-      "strategy_switching": "ToU 14(d)(ix) prohibits switching strategies between assessment "
-        "and funded accounts. A trade plan cannot show it, so troid cannot check it; it is a "
-        "rule about how the account is traded over time, not about one trade.",
-      "opposite_positions": "ToU 13(c)(v) prohibits opposite positions across connected "
+      "marketed_strategies": "ToU 9.1 prohibits purchased signals, bots, copied or mirrored "
+        "trading, third-party account management and pass-my-challenge services. Using one on a "
+        "challenge may place you in breach regardless of how it performs.",
+      "strategy_switching": "The Terms before 8 December 2026 prohibited switching strategies "
+        "between assessment and funded accounts. The current Terms do not state that rule.",
+      "opposite_positions": "ToU 9.1(b) prohibits opposite positions on one asset, within or across "
         "accounts: a long on one account and a short on the same asset on another. Hedged "
         "pairs cancel each other's market risk while each account keeps its own chance of "
         "passing, which is why firms prohibit them. troid cannot see connected accounts.",

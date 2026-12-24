@@ -1,7 +1,7 @@
 # Bitfunded rules
 
 Sourced from Bitfunded's own docs: the 1-Step percentages and leverage from the help centre's
-Challenge & Trader Stage (One Step table) and Terms of Use 9(a); the mechanics (static floor,
+Challenge & Trader Stage (One Step table); the mechanics (static floor,
 floating losses count, the reset) from the help centre's "Criteria to be Success", whose worked
 figures are the 2-Step's; the daily basis from the FAQ. Expert $100,000 / Stage 1 (1 Step) figures. Verify against the user's actual tier — the
 percentages change but the mechanics don't.
@@ -115,30 +115,25 @@ above 15%.
 
 ## Rules a trade plan can't show
 
-Terms 14(d)(ix): no switching strategies between assessment and funded accounts. Terms
-13(c)(v): no opposite positions across connected accounts (a long on one, a short on the
-same asset on another). Neither shows up in sizing inputs, so state them when the user
-talks about moving to a funded account or running more than one account.
+Terms of 8 December 2026 (read 2026-12-24), 9.1(b): no opposite positions on one asset within or across
+accounts, and no copied, mirrored or coordinated trading. 9.1(c): no bots. 9.1(g): no purchased signals or
+pass-my-challenge services. The older rule against switching strategies is no longer in the Terms.
 
 ## Money and access: what the documents say
 
-**Refund — Bitfunded's documents conflict.** Terms 9(a): every level includes a full (100%)
-refund on completing the level and reaching the first profit split day; 9(b) repeats it.
-Help centre (Challenge & Trader Stage): a refund only on Two Steps evaluations, paid with the
-third withdrawal, not on promotional purchases. Don't pick one: tell the user to confirm with
-Bitfunded before relying on a refund.
+**Refund.** 2-Step only, with the third successful payout, after three cycles without a breach (12.2).
 
-**Countries.** The Terms (modified 2026-03-24) contain no excluded-country list; 4(b)
-requires the trader to comply with the laws of their own country. Never say "available".
+**Countries.** 4.2 bars residents of, and people located in, places listed as restricted; no published list
+was found. Tell the user to ask Bitfunded. Never say "available", and never suggest another ID or a VPN (4.4, 5.3).
 
-**Free Trial.** Terms 5(b) still describes one; none was offered as of 23 Sep 2026.
+**Minimum trading days.** None (FAQ). A payout needs 2 closed trades in the period, 3 on Instant.
+
+**Payouts.** 2-Step, 1-Step, Express: 2 per 30 days on one challenge, 5 across challenges, one a month after
+10 in total. Instant: one a month (FAQ).
 
 ## Unresolved
 
-**Minimum trading days conflict.** Terms 9(a) (modified 2026-03-24) state "Minimum Trading
-Days: 5" for the 1-Step and both 2-Step stages; the challenge page shows 0 and the help centre
-"-". The contract governs: plan for 5, because a 0 assumption plus a real 5-day requirement
-means passing the target and then being unable to clear the stage.
+**Instant daily loss.** The help centre says 3%, the FAQ 4%. troid uses 3%, the stricter.
 
 The FAQ also describes a two-stage evaluation, while the current challenge page shows a
 single "1 Step" Stage 1 into Trader Stage. The FAQ appears to lag the product. Prefer the challenge page and the help

@@ -714,7 +714,7 @@ const MAJORS = new Set(["BTC", "ETH", "BNB", "XRP", "SOL", "TRX", "HYPE", "ZEC",
 const HOLD_DAYS = { major: 10, minor: 7, tradfi: 5 };
 const PENALTY_LADDER = [[65, 50], [75, 60], [90, 65], [96, 70]];
 const PENALTY_LADDER_IF = [[55, 50], [65, 55], [75, 60], [90, 65], [96, 70]];
-const MIN_DAYS = { "1step": 5, "2step_s1": 5, "2step_s2": 5, express: 5, instant: 0, trader_1step: 0, trader_express: 0, trader_2step: 0 };
+const MIN_DAYS = { "1step": 0, "2step_s1": 0, "2step_s2": 0, express: 0, instant: 0, trader_1step: 0, trader_express: 0, trader_2step: 0 };
 function asset_class(symbol) {
   const base = String(symbol || "BTCUSDT").toUpperCase().split(":").pop().replace("USDT", "").replace("USD", "");
   if (MAJORS.has(base)) return "major";
@@ -722,37 +722,36 @@ function asset_class(symbol) {
   return "minor";
 }
 // The Terms clauses troid's owner read again on 2026-09-23 (Terms modified 2026-03-24) cite that reading.
-const TOU_0923 = /9\(a\)|9\(b\)|4\(b\)|5\(b\)|13\(c\)\(v\)|14\(d\)\(ix\)|14\(d\)\(xi\)/;
 function refSources(ref) {
   const S = context().bitfunded_sources;
   const ids = [];
-  if (/RTP/.test(ref)) ids.push("rtp");
-  if (/ToU/.test(ref)) ids.push(TOU_0923.test(ref) && S.tou_0923 ? "tou_0923" : "tou");
+  if (/RTP/.test(ref)) ids.push("rtp_1224");
+  if (/ToU/.test(ref)) ids.push("tou_1224");
   return ids.filter((i) => S[i]).map((i) => ({ document: S[i].doc, read_on: S[i].read_on || "not recorded", url: S[i].url }));
 }
 // Prohibited practices troid cannot detect from a trade plan. check_compliance states them every time, as
 // information, so the assistant can raise them where the conversation makes them relevant.
 const NOT_DETECTABLE = [
-  { severity: "info", rule: "ToU 14(d)(ix)", detail: "Switching strategies between the assessment account and the funded account is prohibited. troid cannot check this from the inputs." },
-  { severity: "info", rule: "ToU 13(c)(v)", detail: "Opposite positions across connected accounts are prohibited, such as a long on one account and a short on the same asset on another. troid cannot check this from the inputs." },
+  { severity: "info", rule: "ToU 9.1(b)", detail: "Copy, mirrored or coordinated trading between accounts or traders is prohibited. troid cannot check this from the inputs." },
+  { severity: "info", rule: "ToU 9.1(b)", detail: "Opposite positions on the same asset are prohibited, within one account or across accounts, such as a long on one and a short on another. troid cannot check this from the inputs." },
 ];
 function check_compliance(a) {
   const firm = a.firm || "bitfunded";
   if (firm !== "bitfunded") return { firm, pending: true, note: "troid models restricted-practice checks for Bitfunded only. For this firm they are pending: say so and point to troid's compare. Do not fill them from memory." };
   const product = a.product || "1step", findings = [];
   const cls = asset_class(a.symbol), cap = HOLD_DAYS[cls];
-  if (+a.hold_days > cap) findings.push({ severity: "breach", rule: "RTP s.1 / ToU 14(d)(x)", detail: `Position held ${(+a.hold_days).toFixed(1)} days exceeds the ${cap}-day maximum for ${cls} assets. Majors 10d, other crypto 7d, TradFi 5d.` });
-  if (+a.open_trades > 5) findings.push({ severity: "breach", rule: "RTP s.3", detail: `${a.open_trades} simultaneous trades exceeds the 5 cap (the ToU says 10; the help centre says 5 and is newer).` });
+  if (+a.hold_days > cap) findings.push({ severity: "breach", rule: "RTP s.1", detail: `Position held ${(+a.hold_days).toFixed(1)} days exceeds the ${cap}-day maximum for ${cls} assets. Majors 10d, other crypto 7d, TradFi 5d.` });
+  if (+a.open_trades > 5) findings.push({ severity: "breach", rule: "RTP s.3", detail: `${a.open_trades} simultaneous trades exceeds the 5 cap.` });
   const ladder = product === "instant" ? PENALTY_LADDER_IF : PENALTY_LADDER;
   const mp = +a.margin_pct_of_capital || 0;
   const pen = [...ladder].reverse().find(([thr]) => mp >= thr);
   if (pen) findings.push({ severity: "penalty", rule: "RTP s.2", detail: `Margin at ${mp.toFixed(0)}% of capital sits on the concentration ladder: ${pen[1]}% payout penalty at review. Ladder starts at ${ladder[0][0]}% for this product.` });
   const need = product === "instant" ? 3 : 2, closed = +a.closed_trades_this_stage || 0;
   if (closed > 0 && closed < need) findings.push({ severity: "warning", rule: "RTP s.4", detail: `${closed} closed trades this stage; ${need} required (each open ≥ 10 min) before a payout request.` });
-  if (a.uses_third_party_strategy) findings.push({ severity: "breach", rule: "ToU 14(d)(v)", detail: "Using a third-party or marketed strategy to pass an evaluation is prohibited. A bot, signal service or strategy pack run on a challenge may void the account regardless of result." });
-  if (+a.accounts_at_this_level > 1) findings.push({ severity: "breach", rule: "ToU 6(b)", detail: `${a.accounts_at_this_level} accounts at one challenge level. Limit is one active account per level without written consent.` });
-  const minDays = Object.hasOwn(MIN_DAYS, product) ? MIN_DAYS[product] : 5, days = +a.trading_days_so_far || 0;
-  if (minDays && days > 0 && days < minDays) findings.push({ severity: "warning", rule: "ToU 9(a)", detail: `${days} trading days so far; ${minDays} required to clear the stage. The challenge page displays 0 — the contract governs.` });
+  if (a.uses_third_party_strategy) findings.push({ severity: "breach", rule: "ToU 9.1(c), 9.1(g)", detail: "Bots, purchased signals, third-party account management and pass-my-challenge services are prohibited. Using one on a challenge may void the account regardless of result." });
+  if (+a.accounts_at_this_level > 1) findings.push({ severity: "warning", rule: "ToU 6.3", detail: `${a.accounts_at_this_level} accounts of one size. Several challenges are allowed, but only one Trader Stage account per account size can be active at a time.` });
+  const minDays = Object.hasOwn(MIN_DAYS, product) ? MIN_DAYS[product] : 0, days = +a.trading_days_so_far || 0;
+  if (minDays && days > 0 && days < minDays) findings.push({ severity: "warning", rule: "Rules", detail: `${days} trading days so far; ${minDays} required to clear the stage.` });
   const clear = findings.length === 0;
   if (clear) findings.push({ severity: "ok", rule: "—", detail: "No breach detected against the rules modelled here." });
   findings.push(...NOT_DETECTABLE.map((x) => ({ ...x })));
@@ -775,18 +774,18 @@ const RULES = {
     "2f/(s + 2f), both fees priced at entry, is the side-neutral approximation. Notional scales inversely with stop distance, so tight stops are " +
     "punished hardest: at a 3.9% stop the fees are about 2% of risk; at a 0.3% scalp stop about 21%, either side. Other firms' fees are in firms.json; a null is pending.",
   leverage: "Leverage does not determine your loss — the stop does. risk = |entry − stop| × quantity, and leverage appears nowhere in it. What leverage changes is margin posted and liquidation distance. Under ISOLATED margin a long is liquidated near entry × (1 − 1/leverage) and a short near entry × (1 + 1/leverage): a distance of about entry ÷ leverage, ~20% at 5x, a little less after the exchange's maintenance margin. Under CROSS margin the whole account backs the position, so at any size a 5× cap allows the firm's own floors are breached long before exchange liquidation. troid models cross margin by default; it has no recorded source for which margin modes Bitfunded offers.",
-  cross: "Under cross margin, troid's default model (troid has no recorded source for Bitfunded's margin modes; the 5× leverage cap is from the help centre, Challenge & Trader Stage, and Terms 9(a)), every position is backed by the entire account balance. Exchange liquidation never binds — even at the 65% margin cap it sits at ~31% adverse move while the 6% floor binds at 1.85%. The firm's floors ARE your liquidation model. Nothing cuts a runaway position before the firm fails you; your stop is the only circuit breaker in front of the floor. At the 65% margin cap the daily limit binds at a 1.23% adverse move — tighter than a normal 1.66% stop.",
+  cross: "Under cross margin, troid's default model (troid has no recorded source for Bitfunded's margin modes; the 5× leverage cap is from the help centre, Challenge & Trader Stage), every position is backed by the entire account balance. Exchange liquidation never binds — even at the 65% margin cap it sits at ~31% adverse move while the 6% floor binds at 1.85%. The firm's floors ARE your liquidation model. Nothing cuts a runaway position before the firm fails you; your stop is the only circuit breaker in front of the floor. At the 65% margin cap the daily limit binds at a 1.23% adverse move — tighter than a normal 1.66% stop.",
   // a drawdown type belongs to a product (run 7, b-limits: "Crypto Fund Trader's trail the high-water mark"; its 2-Phase is static)
   drawdown: "Bitfunded's max loss is STATIC — measured from the account quota, not a high-water mark — so profit permanently widens the buffer. Trailing drawdown (BrightFunded 1-Step, CFT 1-Phase) works the opposite way: the floor follows the high-water mark up until it locks at the initial balance after +6%. BrightFunded's trails on equity intraday — an unrealised high raises the floor (help centre scenario 3); CFT's 1-Phase trails on balance. CFT's 2-Phase is static from the initial balance. A drawdown type belongs to a product, not a firm: name the product with it.",
   ladder: "Scaling in does not increase position size at fixed risk — it decreases it. With the stop anchored to the first entry's structure, later tranches sit further from the stop and earn less quantity. Five strength tranches hold about 34% LESS than a single entry at the same risk. The benefit is conditionality: you fill more on trades that work than on trades that don't.",
   ruin: "Under a proportional cap (risk at most c of the REMAINING budget), budget after n losses is B(1−c)^n — it approaches zero without reaching it, so ruin by realized losses is unreachable and the real failure mode is a stalled account. Uncapped, a fixed fraction f of quota reaches the floor in floor(maxloss/f) losses: 12 at 0.5%, 6 at 1%, 3 at 2%. At a professional +0.35R edge, 1% uncapped blows up 68% of the time within a year (MODELLED); under a cap, zero.",
-  min_days: "Bitfunded: five trading days minimum to clear a stage (ToU 9(a)). The challenge page displays 0. The contract governs. The bad failure mode is hitting the profit target in three days and being unable to clear the stage.",
+  min_days: "Bitfunded: no minimum number of trading days (FAQ; the help centre shows none). Its Terms before 8 December 2026 said five; the current Terms state no number. Separate from this, a payout needs at least 2 closed trades in the period, 3 on Instant, each open at least 10 minutes (Restricted Trading Practices s.4).",
   // the majors named, from the set check_compliance classes by (run 1, p-hold: asked for the product instead)
   hold_limit: "Bitfunded: majors (" + [...MAJORS].join(", ") + ") 10 days, other crypto 7, TradFi 5 (Restricted Trading Practices s.1). The limit follows the asset, not the product. Profits from a breaching trade can be removed from payout eligibility.",
-  accounts: "Bitfunded: one active account per challenge level without written consent (ToU 6(b)). Across all seven levels that caps simultaneous capital at $355,000.",
-  marketed_strategies: "Bitfunded ToU 14(d)(v) prohibits using third-party or marketed strategies to pass an evaluation. This is why troid evaluates trades rather than generating them.",
-  strategy_switching: "Bitfunded ToU 14(d)(ix) prohibits switching strategies between assessment and funded accounts. troid cannot see this from a trade plan, so it cannot check it; it is a rule about how the account is traded over time, not about one trade.",
-  opposite_positions: "Bitfunded ToU 13(c)(v) prohibits opposite positions across connected accounts: a long on one account and a short on the same asset on another. Hedged pairs cancel each other's market risk while each account keeps its own chance of passing, which is why firms prohibit them. troid cannot see connected accounts, so it cannot check this.",
+  accounts: "Bitfunded: one User Profile per person (ToU 5.1). Several challenges can run at once, but only one Trader Stage account per account size can be active (ToU 6.3). Across the seven sizes that caps simultaneous funded capital at $355,000.",
+  marketed_strategies: "Bitfunded ToU 9.1(g) prohibits purchased signals, third-party account management and pass-my-challenge services; 9.1(b) prohibits copied or mirrored trading, and 9.1(c) bots. troid evaluates trades the user brings.",
+  strategy_switching: "Bitfunded's Terms before 8 December 2026 prohibited switching strategies between assessment and funded accounts. The current Terms do not state that rule; they leave Bitfunded to review conduct it considers inconsistent with genuine trading (ToU 9.1(i)). Ask Bitfunded if it matters to your plan.",
+  opposite_positions: "Bitfunded ToU 9.1(b) prohibits opposite positions on the same asset, within one account or across accounts: a long on one and a short on another. Hedged pairs cancel each other's market risk while each account keeps its own chance of passing, which is why firms prohibit them. troid cannot see connected accounts, so it cannot check this.",
   funded_stage: "Bitfunded's Trader Stage limits depend on the path (help centre, Challenge & Trader Stage): after the 1-Step 4% daily / 6% max, after the Express 3% / 3%, after the 2-Step 5% / 8%, each with an 80% split; Instant 3% / 6% with a 60% split; leverage 1:5 on each. Any Trader Stage breach disqualifies the account, and a new challenge is required.",
 };
 function explain_rule(a, rules) {
@@ -840,12 +839,12 @@ const TOPIC_CITES = {
   cross: [["bitfunded", "max_leverage", "1step", "leverage cap 5×"], ["bitfunded", "daily_pct", "1step", "daily 4% (1-Step)"], ["bitfunded", "max_pct", "1step", "max 6% (1-Step)"]],
   drawdown: [["bitfunded", "drawdown_type", null, "drawdown type (static)"], ["brightfunded", "drawdown_type", null, "BrightFunded drawdown (trailing on equity)"],
              ["crypto_fund_trader", "drawdown_type", null, "Crypto Fund Trader drawdown, by product (1-Phase: trails on balance, static at the opening balance after +6%; 2-Phase: static)"]],
-  min_days: [["bitfunded", "min_days", null, "minimum 5 trading days"]],
+  min_days: [["bitfunded", "min_days", null, "no minimum trading days"]],
   hold_limit: [["bitfunded", "hold_cap", null, "hold limit: majors 10 days, other crypto 7, TradFi 5"]],
   funded_stage: [["bitfunded", "trader_stage_rule", null, "Trader Stage limits by path"]],
 };
 Object.assign(PROMOTED_TOPIC_CITES, { crossover: TOPIC_CITES.crossover.concat([FLOAT_CITE]), drawdown: TOPIC_CITES.drawdown.concat([FLOAT_CITE]) });
-const TOPIC_REFS = { cross: "RTP s.2", accounts: "ToU 6(b)", marketed_strategies: "ToU 14(d)(v)", strategy_switching: "ToU 14(d)(ix)", opposite_positions: "ToU 13(c)(v)" };
+const TOPIC_REFS = { cross: "RTP s.2", accounts: "ToU 5.1, 6.3", marketed_strategies: "ToU 9.1", strategy_switching: "ToU 9.1(i)", opposite_positions: "ToU 9.1(b)" };
 // explain_rule for the candidate: its explanations, and the sources of the rules they state, so the service writes each
 // rule's document and read date under the answer and the tier (SOURCED) with them. Topics that state no firm rule
 // (ladder, ruin) are unchanged: their tier stays with the model.

@@ -216,16 +216,15 @@ for claim, src in [
     ("0.04% fee per side on notional", "Bitfunded help centre"),
     ("reset 00:00 UTC+8, effective between 00:00 and 00:10 UTC+8 (16:00-16:10 UTC)", "Bitfunded help centre, Criteria to be Success"),
     ("max loss is STATIC, measured from account quota", "Bitfunded help centre"),
-    ("min 5 trading days (site displays 0)", "Bitfunded ToU 9(a) - contract governs"),
-    ("10 calendar day max position hold (help centre RTP s.1 tiers it 10/7/5; stricter governs)", "Bitfunded ToU 14(d)(x)"),
-    ("one active account per challenge level", "Bitfunded ToU 6(b)"),
-    ("marketed strategies prohibited", "Bitfunded ToU 14(d)(v)"),
-    ("no switching strategies between assessment and funded accounts", "Bitfunded ToU 14(d)(ix)"),
-    ("no opposite positions across connected accounts", "Bitfunded ToU 13(c)(v)"),
-    ("5 open positions (ToU 14(d)(xi) still says 10, revised 2026-03-24)", "Bitfunded help centre, RTP s.3"),
+    ("no minimum number of trading days (engines keep 5, the stricter figure their frozen configs were set with)", "Bitfunded FAQ, read 2026-12-24"),
+    ("max position hold 10/7/5 days by asset class", "Bitfunded help centre, RTP s.1"),
+    ("one Trader Stage account per account size at a time", "Bitfunded ToU 6.3 (2026-12-08); FAQ"),
+    ("bots, purchased signals, copied trading prohibited", "Bitfunded ToU 9.1(b), (c), (g) (2026-12-08)"),
+    ("no opposite positions on one asset, within or across accounts", "Bitfunded ToU 9.1(b) (2026-12-08)"),
+    ("5 open positions", "Bitfunded help centre, RTP s.3"),
     ("Trader Stage limits by path: 4/6, 3/3, 5/8, Instant 3/6; breach disqualifies", "Bitfunded help centre, Challenge & Trader Stage"),
-    ("refund: 100% at first profit split day, all levels (Terms) vs 2-Step only, 3rd withdrawal (help centre)", "Bitfunded ToU 9(a)/9(b) vs help centre - CONFLICTS"),
-    ("no excluded-country list; trader must comply with local law", "Bitfunded ToU 4(b)"),
+    ("refund: 2-Step only, with the third successful payout", "Bitfunded ToU 12.2 (2026-12-08); FAQ; help centre"),
+    ("residents of restricted jurisdictions barred; no published list found", "Bitfunded ToU 4.2(a) (2026-12-08)"),
     ("affiliate 15% (intro) vs 12% (section b)", "Bitfunded AP Policy - CONTRADICTS ITSELF"),
 ]:
     print(f"  [SOURCED ] {claim}\n             source: {src}")
@@ -412,8 +411,8 @@ for _k in _GC.ORDER:
 _P1 = _GC.FIRMS["bitfunded"]["provenance"]
 for _pk, _x in [(p, x) for p in ("1step", "2step_s1", "2step_s2") for x in ("daily_pct", "max_pct", "target_pct", "max_leverage")]:
     _c = _GC.cite(_GC.FIRMS["bitfunded"], _x, _pk)
-    check("SOURCED", f"Bitfunded {_pk} {_x}: Challenge & Trader Stage and Terms 9(a), not Criteria to be Success",
-          float(bool(_c) and "Challenge & Trader Stage" in _c["c"] and "9(a)" in _c["c"] and "Criteria" not in _c["c"]), 1.0)
+    check("SOURCED", f"Bitfunded {_pk} {_x}: Challenge & Trader Stage (the Terms state none since 2026-12-08), not Criteria to be Success",
+          float(bool(_c) and "Challenge & Trader Stage" in _c["c"] and "9(a)" not in _c["c"] and "Criteria" not in _c["c"]), 1.0)
 for _pg in ("compare", "ledger", "faq", "dashboard", "chat", "terms", "tearsheet"):
     _t = _read(f"web/public/{_pg}.html")
     check("DERIVED", f"{_pg}: previews as itself (its own og:title)", float(f'<meta property="og:title" content="{_html.escape(_en[_pg + ".og.title"], quote=True).replace("&#x27;", chr(39))}">' in _t), 1.0)
