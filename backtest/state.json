@@ -1,7 +1,7 @@
 {
   "strategy": "troid-shadow-1",
-  "as_of_bar_utc": "2026-12-24T04:00:00+00:00",
-  "last_close": 47821.87,
+  "as_of_bar_utc": "2026-12-24T12:00:00+00:00",
+  "last_close": 49374.02,
   "outcome": "running",
   "balance": 99555.32,
   "trades_total": 114,
