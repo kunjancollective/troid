@@ -1,6 +1,6 @@
 /* troid's desk: a result as a link. Every desk input rides in the URL fragment (/#f=bitfunded&p=1step&q=100000…).
    Browsers never send the part after # to a server, so a shared result reaches no server and no log; troid sets no
-   cookies and runs no analytics. Opening a link restores the inputs and the desk recomputes with the rules troid has
+   cookies, and its visit count (visits.js) drops the fragment before it sends anything. Opening a link restores the inputs and the desk recomputes with the rules troid has
    today, and says so. A value the desk can't read (an unknown firm or challenge, a malformed number, a fragment longer
    than MAX) is ignored and that input keeps its default; nothing fails. A number outside the desk's bounds keeps its
    default too, and the notice names its field rather than calling it unreadable (the review, 2026-09-30). A link

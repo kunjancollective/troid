@@ -22,27 +22,27 @@
         "daily_pct": 4,
         "max_pct": 6,
         "target_pct": 10,
-        "min_days": 5,
+        "min_days": 0,
         "fee_usd": 999
       },
       "2step_s1": {
         "daily_pct": 5,
         "max_pct": 10,
         "target_pct": 8,
-        "min_days": 5,
+        "min_days": 0,
         "fee_usd": 799
       },
       "2step_s2": {
         "daily_pct": 5,
         "max_pct": 8,
         "target_pct": 5,
-        "min_days": 5
+        "min_days": 0
       },
       "express": {
         "daily_pct": 3,
         "max_pct": 3,
         "target_pct": 9,
-        "min_days": 5,
+        "min_days": 0,
         "fee_usd_5k": 39,
         "max_leverage": 5
       },
@@ -172,9 +172,9 @@
     "consistency_rule": null,
     "mandatory_sl": "expected; absence can be classed excessive risk",
     "min_closed_trades_per_stage": 2,
-    "refund": "Conflicting: Terms 9(a) \u2014 100% at first profit split day, all levels. Help centre \u2014 2-Step only, with the 3rd withdrawal, not on promotions. Confirm with Bitfunded before relying on a refund.",
-    "split": "80% (Terms 18(a): 'initial'; a Scaling Plan can raise it, no figure stated)",
-    "payouts_per_30d": 3,
+    "refund": "2-Step only: the entry fee is reimbursed with the third successful payout, after three payout cycles without a breach (Terms 12.2). The 1-Step, Express, Day Trader and Instant fees are not.",
+    "split": "80%; 60% on Instant (Terms 14.2)",
+    "payouts_per_30d": 2,
     "affiliate_url": "https://www.bitfunded.com/client/register?regid=3022050068",
     "affiliate_rate_first": "12% (confirmed on Affiliate Structure page 2026-09-21)",
     "affiliate_rate_repeat": "3%",
@@ -184,7 +184,7 @@
       "daily_pct": 4,
       "max_pct": 6,
       "target_pct": 10,
-      "min_days": 5,
+      "min_days": 0,
       "price": "$999",
       "daily_basis": "initial balance",
       "drawdown_type": "static",
@@ -193,9 +193,9 @@
       "max_leverage": 5,
       "hold_cap": "10d / 7d / 5d",
       "max_open": 5,
-      "refund": "Conflicting: Terms 9(a) \u2014 100% at first profit split day, all levels. Help centre \u2014 2-Step only, with the 3rd withdrawal, not on promotions. Confirm with Bitfunded before relying on a refund.",
+      "refund": "None on the 1-Step. Only a 2-Step fee is reimbursed, with the third successful payout (Terms 12.2).",
       "split": "80%",
-      "us_available": "not excluded by its Terms (4b: local law applies)",
+      "us_available": "Terms 4.2 bar residents of restricted places; troid found no published list. Ask Bitfunded.",
       "consistency_rule": null,
       "news_rule": "none stated",
       "profit_cap": "none stated"
@@ -307,6 +307,15 @@
           "https://www.bitfunded.com/terms-of-use/"
         ],
         "url_note": "Read on 2026-09-23 via troid's owner's research session (HANDOFF-bitfunded-sources); troid's build environment cannot open bitfunded.com or bitfunded.gitbook.io, so it was not re-read there."
+      },
+      {
+        "date": "2026-12-24",
+        "found": "Terms of Use rewritten, dated 8 December 2026. Every clause number changed. Refund settled: 2-Step only, with the third payout (12.2). Minimum trading days: the old Terms' 5 is gone, and the FAQ says none. The old Terms' 10 open positions and flat 10-day hold are gone; the Rules' 5 positions and 10, 7 and 5 days stand. New: Restricted Jurisdictions (4.2), with no list troid could find; purchased signals, bots and copied trading prohibited (9.1). The old rule against switching strategies between assessment and funded accounts no longer appears. The FAQ now limits payouts to 2 per 30 days on one challenge. Loss limits, targets, fees and leverage are unchanged.",
+        "urls": [
+          "https://www.bitfunded.com/terms-of-use/",
+          "https://www.bitfunded.com/faq/"
+        ],
+        "url_note": "Browser read by Claude for troid's owner on 2026-12-24; pages as displayed, no hash."
       }
     ],
     "external_payout_evidence": null,
@@ -619,175 +628,201 @@
           "read_on": "2026-11-24",
           "doc_dated": null,
           "read_via": "fetched from a sandbox on 2026-11-24 (sha256 of the page e7a2235dcd7e466d): 'if the account quota is 100,000 USDT, the total of closed position losses and floating losses on the account must not exceed 10,000 USDT at any point during the trading period.' \u2026 'The Maximum Daily Loss resets each day at **00:00 (UTC+8)**'. It measures the maximum loss against the account quota for the whole period and names no product; it does not mention Instant."
+        },
+        "tou_1224": {
+          "doc": "Bitfunded Terms of Use",
+          "url": "https://www.bitfunded.com/terms-of-use/",
+          "read_on": "2026-12-24",
+          "doc_dated": "2026-12-08",
+          "read_via": "browser read by Claude for troid's owner on 2026-12-24, page as displayed, no hash: 'Last updated: 8 December 2026', a full rewrite with new numbering. 4.2(a) and 4.4 (Restricted Jurisdictions, VPNs), 5.1 (one User Profile), 6.3, 9.1(b), (c), (g) (coordinated or copied trading, bots, purchased signals), 12.2 (reimbursement), 14.2 (80%, 60% on Instant). It states no challenge price, loss limit or minimum trading days: 6.2 leaves those to the Rules."
+        },
+        "faq_1224": {
+          "doc": "Bitfunded FAQ",
+          "url": "https://www.bitfunded.com/faq/",
+          "read_on": "2026-12-24",
+          "doc_dated": null,
+          "read_via": "browser read by Claude for troid's owner on 2026-12-24, page as displayed, no hash: 'None of them has a time limit or a minimum number of trading days.' Instant 'max daily loss 4%'. The fee comes back on a 2-Step only, with the third successful payout. Payouts: 2-Step, 1-Step and Express up to 2 per 30 days on one challenge and 5 across challenges, one a month after 10 in total; Instant one a month. No news rule or profit cap stated."
+        },
+        "trader_stage_1224": {
+          "doc": "Bitfunded help centre: Challenge & Trader Stage",
+          "url": "https://bitfunded.gitbook.io/support/introduction/challenge-and-trader-stage",
+          "read_on": "2026-12-24",
+          "doc_dated": null,
+          "read_via": "browser read by Claude for troid's owner on 2026-12-24, page as displayed, no hash: 1-Step 4%, 6%, 10%; Express 3%, 3%, 9%; 2-Step 5%, 10% then 8%, 8% then 5%; Instant 3%, 6%, 60%; leverage 1:5; Min. Trading Days '-'; a refund on individual Two-Step evaluations only, with the third withdrawal."
+        },
+        "rtp_1224": {
+          "doc": "Bitfunded help centre: Restricted Trading Practices",
+          "url": "https://bitfunded.gitbook.io/support/introduction/restricted-trading-practices",
+          "read_on": "2026-12-24",
+          "doc_dated": null,
+          "read_via": "browser read by Claude for troid's owner on 2026-12-24, page as displayed, no hash: s.1 10, 7 and 5 days; s.2 both penalty ladders; s.3 5 open positions; s.4 2 closed trades (3 for Instant), each open 10 minutes; s.6 hedging and coordinated trading. No news-trading rule."
+        },
+        "criteria_1224": {
+          "doc": "Bitfunded help centre: Criteria to be Success",
+          "url": "https://bitfunded.gitbook.io/support/introduction/criteria-to-be-success",
+          "read_on": "2026-12-24",
+          "doc_dated": null,
+          "read_via": "browser read by Claude for troid's owner on 2026-12-24, page as displayed, no hash: floating losses count in both limits; reset 00:00 (UTC+8), effective by 00:10; 0.04% at entry and at exit; the maximum loss measured from the account quota."
+        },
+        "challenge_type_1224": {
+          "doc": "Bitfunded help centre: Challenge Type",
+          "url": "https://bitfunded.gitbook.io/support/introduction/challenge-type",
+          "read_on": "2026-12-24",
+          "doc_dated": null,
+          "read_via": "browser read by Claude for troid's owner on 2026-12-24, page as displayed, no hash: 100,000 USDT: One Step $999, Two Steps $799, Express $399; 5,000 USDT: Express $39, Instant $299."
         }
       },
       "fields": {
         "daily_pct": {
           "src": [
-            "trader_stage",
-            "tou_0923",
             "trader_stage_1018",
-            "tou_1018"
+            "trader_stage_1224"
           ],
-          "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, One Step Evaluation table (Stage 1); Terms of Use 9(a), 1 Step Challenges, Objectives"
+          "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, One Step Evaluation table (Stage 1)"
         },
         "max_pct": {
           "src": [
-            "trader_stage",
-            "tou_0923",
             "trader_stage_1018",
-            "tou_1018"
+            "trader_stage_1224"
           ],
-          "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, One Step Evaluation table (Stage 1); Terms of Use 9(a), 1 Step Challenges, Objectives"
+          "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, One Step Evaluation table (Stage 1)"
         },
         "target_pct": {
           "src": [
-            "trader_stage",
-            "tou_0923",
             "trader_stage_1018",
-            "tou_1018"
+            "trader_stage_1224"
           ],
-          "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, One Step Evaluation table (Stage 1); Terms of Use 9(a), 1 Step Challenges, Objectives"
+          "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, One Step Evaluation table (Stage 1)"
         },
         "min_days": {
           "src": [
-            "tou_0923",
-            "faq",
-            "tou_1018"
+            "faq_1018",
+            "faq_1224",
+            "trader_stage_1224"
           ],
-          "section": "Bitfunded Terms of Use 9(a) (Minimum Trading Days: 5); FAQ"
+          "section": "Bitfunded FAQ (Is there a minimum number of trading days?); help centre \u2014 Challenge & Trader Stage (Min. Trading Days '-')"
         },
         "daily_basis": {
           "src": [
-            "faq",
-            "faq_1018"
+            "faq_1018",
+            "faq_1224"
           ],
           "section": "Bitfunded FAQ"
         },
         "drawdown_type": {
           "src": [
-            "criteria",
-            "criteria_1018"
+            "criteria_1018",
+            "criteria_1224"
           ],
           "section": "Bitfunded help centre \u2014 Criteria to be Success (the mechanics: a static floor measured from the account quota)"
         },
         "reset_utc": {
           "src": [
-            "criteria_0923",
-            "criteria_1004",
-            "criteria_1018"
+            "criteria_1018",
+            "criteria_1224"
           ],
           "section": "Bitfunded help centre \u2014 Criteria to be Success: 00:00 UTC+8, effective between 00:00 and 00:10 UTC+8 (platform settlement); UTC is troid's conversion"
         },
         "fee_per_side_pct": {
           "src": [
-            "criteria",
-            "criteria_0923",
-            "criteria_1004",
-            "criteria_1018"
+            "criteria_1018",
+            "criteria_1224"
           ],
           "section": "Bitfunded help centre \u2014 Criteria to be Success"
         },
         "max_leverage": {
           "src": [
-            "trader_stage",
-            "tou_0923",
             "trader_stage_1018",
-            "tou_1018"
+            "trader_stage_1224"
           ],
-          "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, One Step Evaluation table (Leverage Ratio 1:5); Terms of Use 9(a), 1 Step Challenges (Up To 1:5 Leverage)"
+          "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, One Step Evaluation table (Leverage Ratio 1:5)"
         },
         "hold_cap": {
           "src": [
-            "rtp",
-            "rtp_1018"
+            "rtp_1018",
+            "rtp_1224"
           ],
           "section": "Bitfunded help centre \u2014 Restricted Trading Practices s.1"
         },
         "max_open": {
           "src": [
-            "rtp",
-            "rtp_1018"
+            "rtp_1018",
+            "rtp_1224"
           ],
           "section": "Bitfunded help centre \u2014 Restricted Trading Practices s.3"
         },
         "drawdown": {
           "src": [
-            "criteria",
-            "criteria_1018"
+            "criteria_1018",
+            "criteria_1224"
           ],
           "section": "Bitfunded help centre \u2014 Criteria to be Success (the mechanics: a static floor measured from the account quota)"
         },
         "refund": {
           "src": [
-            "tou_0923",
-            "trader_stage",
-            "tou_1018",
-            "trader_stage_1018"
+            "trader_stage_1018",
+            "trader_stage_1224",
+            "tou_1224",
+            "faq_1224"
           ],
-          "section": "Bitfunded Terms of Use 9(a) and 9(b); help centre \u2014 Challenge & Trader Stage"
+          "section": "Bitfunded Terms of Use 12.2; FAQ; help centre \u2014 Challenge & Trader Stage"
         },
         "availability": {
           "src": [
-            "tou_0923",
-            "tou_1018"
+            "tou_1224"
           ],
-          "section": "Bitfunded Terms of Use 4(b) (no excluded-country list)"
+          "section": "Bitfunded Terms of Use 4.1(c), 4.2(a) (Restricted Jurisdictions, listed 'on the website or in the Rules'; troid found no list)"
         },
         "trader_stage_rule": {
           "src": [
-            "trader_stage",
-            "trader_stage_1018"
+            "trader_stage_1018",
+            "trader_stage_1224"
           ],
           "section": "Bitfunded help centre \u2014 Challenge & Trader Stage"
         },
         "floating_counts": {
           "src": [
-            "criteria_0924",
-            "criteria_1018"
+            "criteria_1018",
+            "criteria_1224"
           ],
           "section": "Bitfunded help centre \u2014 Criteria to be Success, 1. Maximum Daily Loss and 2. Maximum Loss (floating losses are in both calculations; an open position that reaches either limit fails the account)"
         },
         "split": {
           "src": [
-            "faq_0926",
-            "trader_stage_0926",
-            "tou_0926",
             "faq_1018",
             "trader_stage_1018",
-            "tou_1018"
+            "faq_1224",
+            "trader_stage_1224",
+            "tou_1224"
           ],
-          "section": "Bitfunded FAQ (What's the profit split?); help centre \u2014 Challenge & Trader Stage, One Step Evaluation table; Terms of Use 18(a) (an initial 80:20; a Scaling Plan can raise it, no figure stated)"
+          "section": "Bitfunded FAQ (What's the profit split?); help centre \u2014 Challenge & Trader Stage; Terms of Use 14.2"
         },
         "us_available": {
           "src": [
-            "tou_0926",
-            "tou_1018"
+            "tou_1224"
           ],
-          "section": "Bitfunded Terms of Use \u2014 no excluded countries listed; 4(b), the trader declares their use complies with the laws of their jurisdiction"
+          "section": "Bitfunded Terms of Use 4.1(c), 4.2(a) (Restricted Jurisdictions, listed 'on the website or in the Rules'; troid found no list)"
         },
         "news_rule": {
           "src": [
-            "tou_0926",
-            "rtp_0926",
-            "tou_1018",
-            "rtp_1018"
+            "rtp_1018",
+            "rtp_1224",
+            "tou_1224"
           ],
-          "section": "Bitfunded Terms of Use 14(d), prohibited strategies (i\u2013xiii), and help centre \u2014 Restricted Trading Practices: no news-trading rule stated"
+          "section": "Bitfunded Terms of Use 9.1 and help centre \u2014 Restricted Trading Practices: no news-trading rule stated"
         },
         "profit_cap": {
           "src": [
-            "tou_0926",
-            "faq_0926",
-            "tou_1018",
-            "faq_1018"
+            "faq_1018",
+            "faq_1224",
+            "tou_1224"
           ],
-          "section": "Bitfunded Terms of Use 18 (at most three payout requests every 30 days; no cap on profit stated) and FAQ"
+          "section": "Bitfunded FAQ (no cap stated); Terms of Use 14.6 (Bitfunded may set a cap in the Rules)"
         },
         "concentration_ladder": {
           "src": [
-            "rtp_1004",
-            "rtp_1018"
+            "rtp_1018",
+            "rtp_1224"
           ],
           "section": "Bitfunded help centre \u2014 Restricted Trading Practices, Excessive Risk Concentration ('All In' Trading)"
         }
@@ -796,84 +831,69 @@
         "1step": {
           "daily_pct": {
             "src": [
-              "trader_stage",
-              "tou_0923",
               "trader_stage_1018",
-              "tou_1018"
+              "trader_stage_1224"
             ],
-            "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, One Step Evaluation table (Stage 1); Terms of Use 9(a), 1 Step Challenges, Objectives"
+            "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, One Step Evaluation table (Stage 1)"
           },
           "max_pct": {
             "src": [
-              "trader_stage",
-              "tou_0923",
               "trader_stage_1018",
-              "tou_1018"
+              "trader_stage_1224"
             ],
-            "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, One Step Evaluation table (Stage 1); Terms of Use 9(a), 1 Step Challenges, Objectives"
+            "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, One Step Evaluation table (Stage 1)"
           },
           "fee_per_side_pct": {
             "src": [
-              "criteria",
-              "criteria_0923",
-              "criteria_1004",
-              "criteria_1018"
+              "criteria_1018",
+              "criteria_1224"
             ],
             "section": "Bitfunded help centre \u2014 Criteria to be Success"
           },
           "max_leverage": {
             "src": [
-              "trader_stage",
-              "tou_0923",
               "trader_stage_1018",
-              "tou_1018"
+              "trader_stage_1224"
             ],
-            "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, One Step Evaluation table (Leverage Ratio 1:5); Terms of Use 9(a), 1 Step Challenges (Up To 1:5 Leverage)"
+            "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, One Step Evaluation table (Leverage Ratio 1:5)"
           },
           "price": {
             "src": [
-              "tou_0923",
-              "challenge_type",
-              "tou_1018",
               "challenge_type_1018",
-              "home_1018"
+              "challenge_type_1224"
             ],
-            "section": "Bitfunded Terms of Use 9(a), 1 Step Challenges, Expert Level ($100,000 account, fee $999); help centre \u2014 Challenge Type, One Step Evaluation table"
+            "section": "Bitfunded help centre \u2014 Challenge Type, One Step Evaluation table, Expert ($100,000 account)"
           },
           "target_pct": {
             "src": [
-              "trader_stage",
-              "tou_0923",
               "trader_stage_1018",
-              "tou_1018"
+              "trader_stage_1224"
             ],
-            "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, One Step Evaluation table (Stage 1); Terms of Use 9(a), 1 Step Challenges, Objectives"
+            "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, One Step Evaluation table (Stage 1)"
           },
           "min_days": {
             "src": [
-              "tou_0923",
-              "faq",
-              "tou_1018"
+              "faq_1018",
+              "faq_1224",
+              "trader_stage_1224"
             ],
-            "section": "Bitfunded Terms of Use 9(a) (Minimum Trading Days: 5); FAQ"
+            "section": "Bitfunded FAQ (Is there a minimum number of trading days?); help centre \u2014 Challenge & Trader Stage (Min. Trading Days '-')"
           }
         },
         "instant": {
           "daily_pct": {
             "src": [
-              "trader_stage",
               "blog",
-              "trader_stage_1004",
-              "trader_stage_1018"
+              "trader_stage_1018",
+              "trader_stage_1224"
             ],
             "section": "Bitfunded help centre \u2014 Challenge & Trader Stage (Instant); Blog \u2014 How to choose the right prop trading challenge"
           },
           "max_pct": {
             "src": [
-              "trader_stage",
               "blog",
-              "trader_stage_1004",
-              "trader_stage_1018"
+              "trader_stage_1018",
+              "trader_stage_1224"
             ],
             "section": "Bitfunded help centre \u2014 Challenge & Trader Stage (Instant); Blog \u2014 How to choose the right prop trading challenge"
           },
@@ -886,16 +906,15 @@
           },
           "max_leverage": {
             "src": [
-              "trader_stage",
-              "trader_stage_1004",
-              "trader_stage_1018"
+              "trader_stage_1018",
+              "trader_stage_1224"
             ],
             "section": "Bitfunded help centre \u2014 Challenge & Trader Stage (Instant)"
           },
           "fee_per_side_pct": {
             "src": [
-              "criteria_1004",
-              "criteria_1018"
+              "criteria_1018",
+              "criteria_1224"
             ],
             "section": "Bitfunded help centre \u2014 Criteria to be Success: '0.04% of the total position size at both entry and exit' (no product restriction)"
           },
@@ -905,64 +924,63 @@
               "home_1018"
             ],
             "section": "Bitfunded home page \u2014 Challenge Plans, Instant tab, Base; the help centre's Challenge Type table lists $299 for the same account (troid's conflicts)"
+          },
+          "min_days": {
+            "src": [
+              "faq_1018",
+              "faq_1224",
+              "trader_stage_1224"
+            ],
+            "section": "Bitfunded FAQ (Is there a minimum number of trading days?); help centre \u2014 Challenge & Trader Stage (Min. Trading Days '-')"
           }
         },
         "2step_s1": {
           "daily_pct": {
             "src": [
-              "trader_stage",
-              "tou_0923",
               "trader_stage_1018",
-              "tou_1018"
+              "trader_stage_1224"
             ],
-            "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, Two Steps Evaluation table (Stage 1); Terms of Use 9(a), 2 Steps Challenges, Objectives (Step 1)"
+            "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, Two Steps Evaluation table (Stage 1)"
           },
           "max_pct": {
             "src": [
-              "trader_stage",
-              "tou_0923",
               "trader_stage_1018",
-              "tou_1018"
+              "trader_stage_1224"
             ],
-            "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, Two Steps Evaluation table (Stage 1); Terms of Use 9(a), 2 Steps Challenges, Objectives (Step 1)"
+            "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, Two Steps Evaluation table (Stage 1)"
           },
           "price": {
             "src": [
-              "tou_0923",
-              "tou_1018"
+              "challenge_type_1224"
             ],
-            "section": "Bitfunded Terms of Use 9(a), 2 Step Challenges, Expert Level (fee $799)"
+            "section": "Bitfunded help centre \u2014 Challenge Type, Two Steps Evaluation table, Expert ($100,000 account)"
           },
           "target_pct": {
             "src": [
-              "trader_stage",
-              "tou_0923",
               "trader_stage_1018",
-              "tou_1018"
+              "trader_stage_1224"
             ],
-            "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, Two Steps Evaluation table (Stage 1); Terms of Use 9(a), 2 Steps Challenges, Objectives (Step 1)"
+            "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, Two Steps Evaluation table (Stage 1)"
           },
           "max_leverage": {
             "src": [
-              "trader_stage",
-              "tou_0923",
               "trader_stage_1018",
-              "tou_1018"
+              "trader_stage_1224"
             ],
-            "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, Two Steps Evaluation table (Leverage Ratio 1:5); Terms of Use 9(a), 2 Steps Challenges (Up To 1:5 Leverage)"
+            "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, Two Steps Evaluation table (Leverage Ratio 1:5)"
           },
           "min_days": {
             "src": [
-              "tou_0923",
-              "faq",
-              "tou_1018"
+              "faq_1018",
+              "faq_1224",
+              "trader_stage_1224"
             ],
-            "section": "Bitfunded Terms of Use 9(a) (Minimum Trading Days: 5); FAQ"
+            "section": "Bitfunded FAQ (Is there a minimum number of trading days?); help centre \u2014 Challenge & Trader Stage (Min. Trading Days '-')"
           },
           "fee_per_side_pct": {
             "src": [
-              "criteria_1004",
-              "criteria_1018"
+              "criteria_1018",
+              "criteria_1224"
             ],
             "section": "Bitfunded help centre \u2014 Criteria to be Success: '0.04% of the total position size at both entry and exit' (no product restriction)"
           }
@@ -970,52 +988,44 @@
         "2step_s2": {
           "daily_pct": {
             "src": [
-              "trader_stage",
-              "tou_0923",
               "trader_stage_1018",
-              "tou_1018"
+              "trader_stage_1224"
             ],
-            "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, Two Steps Evaluation table (Stage 2); Terms of Use 9(a), 2 Steps Challenges, Objectives (Step 2)"
+            "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, Two Steps Evaluation table (Stage 2)"
           },
           "max_pct": {
             "src": [
-              "trader_stage",
-              "tou_0923",
               "trader_stage_1018",
-              "tou_1018"
+              "trader_stage_1224"
             ],
-            "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, Two Steps Evaluation table (Stage 2); Terms of Use 9(a), 2 Steps Challenges, Objectives (Step 2)"
+            "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, Two Steps Evaluation table (Stage 2)"
           },
           "target_pct": {
             "src": [
-              "trader_stage",
-              "tou_0923",
               "trader_stage_1018",
-              "tou_1018"
+              "trader_stage_1224"
             ],
-            "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, Two Steps Evaluation table (Stage 2); Terms of Use 9(a), 2 Steps Challenges, Objectives (Step 2)"
+            "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, Two Steps Evaluation table (Stage 2)"
           },
           "max_leverage": {
             "src": [
-              "trader_stage",
-              "tou_0923",
               "trader_stage_1018",
-              "tou_1018"
+              "trader_stage_1224"
             ],
-            "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, Two Steps Evaluation table (Leverage Ratio 1:5); Terms of Use 9(a), 2 Steps Challenges (Up To 1:5 Leverage)"
+            "section": "Bitfunded help centre \u2014 Challenge & Trader Stage, Two Steps Evaluation table (Leverage Ratio 1:5)"
           },
           "min_days": {
             "src": [
-              "tou_0923",
-              "faq",
-              "tou_1018"
+              "faq_1018",
+              "faq_1224",
+              "trader_stage_1224"
             ],
-            "section": "Bitfunded Terms of Use 9(a) (Minimum Trading Days: 5); FAQ"
+            "section": "Bitfunded FAQ (Is there a minimum number of trading days?); help centre \u2014 Challenge & Trader Stage (Min. Trading Days '-')"
           },
           "fee_per_side_pct": {
             "src": [
-              "criteria_1004",
-              "criteria_1018"
+              "criteria_1018",
+              "criteria_1224"
             ],
             "section": "Bitfunded help centre \u2014 Criteria to be Success: '0.04% of the total position size at both entry and exit' (no product restriction)"
           }
@@ -1024,53 +1034,52 @@
           "daily_pct": {
             "src": [
               "blog",
-              "trader_stage_1004",
-              "trader_stage_1018"
+              "trader_stage_1018",
+              "trader_stage_1224"
             ],
             "section": "Bitfunded Blog \u2014 How to choose the right prop trading challenge"
           },
           "max_pct": {
             "src": [
               "blog",
-              "trader_stage_1004",
-              "trader_stage_1018"
+              "trader_stage_1018",
+              "trader_stage_1224"
             ],
             "section": "Bitfunded Blog \u2014 How to choose the right prop trading challenge"
           },
           "target_pct": {
             "src": [
-              "trader_stage",
-              "trader_stage_1004",
-              "trader_stage_1018"
+              "trader_stage_1018",
+              "trader_stage_1224"
             ],
             "section": "Bitfunded help centre \u2014 Challenge & Trader Stage"
           },
           "min_days": {
             "src": [
-              "tou_0923",
-              "faq",
-              "tou_1018"
+              "faq_1018",
+              "faq_1224",
+              "trader_stage_1224"
             ],
-            "section": "Bitfunded Terms of Use 9(a) (Minimum Trading Days: 5); FAQ"
+            "section": "Bitfunded FAQ (Is there a minimum number of trading days?); help centre \u2014 Challenge & Trader Stage (Min. Trading Days '-')"
           },
           "fee_per_side_pct": {
             "src": [
-              "criteria_1004",
-              "criteria_1018"
+              "criteria_1018",
+              "criteria_1224"
             ],
             "section": "Bitfunded help centre \u2014 Criteria to be Success: '0.04% of the total position size at both entry and exit' (no product restriction)"
           },
           "max_leverage": {
             "src": [
-              "trader_stage_1004",
-              "trader_stage_1018"
+              "trader_stage_1018",
+              "trader_stage_1224"
             ],
             "section": "Bitfunded help centre \u2014 Challenge & Trader Stage (Express)"
           },
           "price": {
             "src": [
-              "challenge_type_1010",
-              "challenge_type_1018"
+              "challenge_type_1018",
+              "challenge_type_1224"
             ],
             "section": "Bitfunded help centre \u2014 Challenge Type, One Step Express table, Base"
           }
@@ -1078,36 +1087,38 @@
         "trader_1step": {
           "daily_pct": {
             "src": [
-              "trader_stage",
-              "trader_stage_1018"
+              "trader_stage_1018",
+              "trader_stage_1224"
             ],
             "section": "Bitfunded help centre \u2014 Challenge & Trader Stage (Trader Stage after the 1-Step)"
           },
           "max_pct": {
             "src": [
-              "trader_stage",
-              "trader_stage_1018"
+              "trader_stage_1018",
+              "trader_stage_1224"
             ],
             "section": "Bitfunded help centre \u2014 Challenge & Trader Stage (Trader Stage after the 1-Step)"
           },
           "max_leverage": {
             "src": [
-              "trader_stage",
-              "trader_stage_1018"
+              "trader_stage_1018",
+              "trader_stage_1224"
             ],
             "section": "Bitfunded help centre \u2014 Challenge & Trader Stage (Trader Stage after the 1-Step)"
           },
           "split": {
             "src": [
-              "trader_stage",
-              "trader_stage_1018"
+              "trader_stage_1018",
+              "trader_stage_1224",
+              "faq_1224",
+              "tou_1224"
             ],
-            "section": "Bitfunded help centre \u2014 Challenge & Trader Stage (Trader Stage after the 1-Step)"
+            "section": "Bitfunded FAQ (What's the profit split?); help centre \u2014 Challenge & Trader Stage; Terms of Use 14.2"
           },
           "fee_per_side_pct": {
             "src": [
-              "criteria_1004",
-              "criteria_1018"
+              "criteria_1018",
+              "criteria_1224"
             ],
             "section": "Bitfunded help centre \u2014 Criteria to be Success: '0.04% of the total position size at both entry and exit' (no product restriction)"
           }
@@ -1115,39 +1126,38 @@
         "trader_express": {
           "daily_pct": {
             "src": [
-              "trader_stage",
-              "trader_stage_1004",
-              "trader_stage_1018"
+              "trader_stage_1018",
+              "trader_stage_1224"
             ],
             "section": "Bitfunded help centre \u2014 Challenge & Trader Stage (Trader Stage after the Express)"
           },
           "max_pct": {
             "src": [
-              "trader_stage",
-              "trader_stage_1004",
-              "trader_stage_1018"
+              "trader_stage_1018",
+              "trader_stage_1224"
             ],
             "section": "Bitfunded help centre \u2014 Challenge & Trader Stage (Trader Stage after the Express)"
           },
           "max_leverage": {
             "src": [
-              "trader_stage",
-              "trader_stage_1004",
-              "trader_stage_1018"
+              "trader_stage_1018",
+              "trader_stage_1224"
             ],
             "section": "Bitfunded help centre \u2014 Challenge & Trader Stage (Trader Stage after the Express)"
           },
           "split": {
             "src": [
-              "trader_stage",
-              "trader_stage_1018"
+              "trader_stage_1018",
+              "trader_stage_1224",
+              "faq_1224",
+              "tou_1224"
             ],
-            "section": "Bitfunded help centre \u2014 Challenge & Trader Stage (Trader Stage after the Express)"
+            "section": "Bitfunded FAQ (What's the profit split?); help centre \u2014 Challenge & Trader Stage; Terms of Use 14.2"
           },
           "fee_per_side_pct": {
             "src": [
-              "criteria_1004",
-              "criteria_1018"
+              "criteria_1018",
+              "criteria_1224"
             ],
             "section": "Bitfunded help centre \u2014 Criteria to be Success: '0.04% of the total position size at both entry and exit' (no product restriction)"
           }
@@ -1155,36 +1165,38 @@
         "trader_2step": {
           "daily_pct": {
             "src": [
-              "trader_stage",
-              "trader_stage_1018"
+              "trader_stage_1018",
+              "trader_stage_1224"
             ],
             "section": "Bitfunded help centre \u2014 Challenge & Trader Stage (Trader Stage after the 2-Step)"
           },
           "max_pct": {
             "src": [
-              "trader_stage",
-              "trader_stage_1018"
+              "trader_stage_1018",
+              "trader_stage_1224"
             ],
             "section": "Bitfunded help centre \u2014 Challenge & Trader Stage (Trader Stage after the 2-Step)"
           },
           "max_leverage": {
             "src": [
-              "trader_stage",
-              "trader_stage_1018"
+              "trader_stage_1018",
+              "trader_stage_1224"
             ],
             "section": "Bitfunded help centre \u2014 Challenge & Trader Stage (Trader Stage after the 2-Step)"
           },
           "split": {
             "src": [
-              "trader_stage",
-              "trader_stage_1018"
+              "trader_stage_1018",
+              "trader_stage_1224",
+              "faq_1224",
+              "tou_1224"
             ],
-            "section": "Bitfunded help centre \u2014 Challenge & Trader Stage (Trader Stage after the 2-Step)"
+            "section": "Bitfunded FAQ (What's the profit split?); help centre \u2014 Challenge & Trader Stage; Terms of Use 14.2"
           },
           "fee_per_side_pct": {
             "src": [
-              "criteria_1004",
-              "criteria_1018"
+              "criteria_1018",
+              "criteria_1224"
             ],
             "section": "Bitfunded help centre \u2014 Criteria to be Success: '0.04% of the total position size at both entry and exit' (no product restriction)"
           }
@@ -1204,8 +1216,8 @@
       "excluded": [],
       "platform": {},
       "not_from_terms": {},
-      "basis": "No list in Terms (mod. 2026-03-24). 4(b): trader must comply with local law.",
-      "note": "Bitfunded's Terms list no excluded countries; they require you to comply with your own country's laws (4b)."
+      "basis": "Terms of 2026-12-08, 4.2(a): residents of, or people located in, a jurisdiction listed as restricted on the website or in the Rules. troid found no such list on 2026-12-24.",
+      "note": "Bitfunded's Terms bar people in places it lists as restricted (4.2). troid found no published list: ask Bitfunded before you buy."
     },
     "restricted_countries_note": "No list in Terms (mod. 2026-03-24). 4(b): trader must comply with local law.",
     "reset_settles_by_utc": "16:10",
@@ -1213,75 +1225,9 @@
     "trader_stage_rule": "Any Trader Stage breach disqualifies the account; a new challenge is required.",
     "_conflicts_found": [
       {
-        "topic": "Open positions",
-        "logged": "2026-09-21",
-        "sides": [
-          {
-            "src": "tou_0923",
-            "doc": "Terms of Use 14(d)(xi), revision of 24 March 2026",
-            "says": "10"
-          },
-          {
-            "src": "rtp",
-            "doc": "help centre, Restricted Trading Practices s.3",
-            "says": "5"
-          }
-        ],
-        "troid": "5: the help centre is newer and stricter"
-      },
-      {
-        "topic": "Maximum hold",
-        "logged": "2026-09-21",
-        "sides": [
-          {
-            "src": "tou",
-            "doc": "Terms of Use 14(d)(x)",
-            "says": "a flat 10 calendar days"
-          },
-          {
-            "src": "rtp",
-            "doc": "help centre, Restricted Trading Practices s.1",
-            "says": "10 days for majors, 7 for other crypto, 5 for TradFi"
-          }
-        ],
-        "troid": "the tiers: the help centre is newer and stricter"
-      },
-      {
-        "topic": "Minimum trading days",
-        "logged": "2026-09-21",
-        "sides": [
-          {
-            "src": "tou_0923",
-            "doc": "Terms of Use 9(a)",
-            "says": "5, for the 1-Step and both 2-Step stages"
-          },
-          {
-            "src": "trader_stage",
-            "doc": "help centre, Challenge & Trader Stage",
-            "says": "none shown ('-')"
-          },
-          {
-            "src": "blog",
-            "doc": "blog of 28 August 2026",
-            "says": "none for the 2-Step"
-          },
-          {
-            "src": "faq_1018",
-            "doc": "FAQ",
-            "says": "none ('no minimum number of trading days')"
-          }
-        ],
-        "troid": "5: the contract governs"
-      },
-      {
         "topic": "Price of the $100,000 1-Step",
         "logged": "2026-09-23",
         "sides": [
-          {
-            "src": "tou_0923",
-            "doc": "Terms of Use 9(a)",
-            "says": "$999, with the 2-Step Expert at $799"
-          },
           {
             "src": "challenge_type",
             "doc": "help centre, Challenge Type, One Step Evaluation table",
@@ -1298,29 +1244,7 @@
             "read_on": "2026-09-23"
           }
         ],
-        "troid": "$999, from the Terms and the help centre; the $599 is unexplained"
-      },
-      {
-        "topic": "Refund",
-        "logged": "2026-09-23",
-        "sides": [
-          {
-            "src": "tou_0923",
-            "doc": "Terms of Use 9(a) and 9(b)",
-            "says": "a full (100%) refund at every level once the trader completes it and reaches the first profit split day"
-          },
-          {
-            "src": "trader_stage",
-            "doc": "help centre, Challenge & Trader Stage",
-            "says": "a refund on Two Steps evaluations only, paid with the third withdrawal, not on promotional purchases"
-          },
-          {
-            "src": "faq_1018",
-            "doc": "FAQ",
-            "says": "the 2-Step entry fee only, with the third successful payout; the 1-Step, Express and Instant fees aren't refundable"
-          }
-        ],
-        "troid": "both, and picks neither"
+        "troid": "$999, from the help centre; the $599 is unexplained"
       },
       {
         "topic": "Express profit target",
@@ -1354,7 +1278,12 @@
             "says": "4% maximum daily loss"
           }
         ],
-        "troid": "3%: the stricter"
+        "troid": "3%: the stricter",
+        "confirmed_on": "2026-12-24",
+        "confirmed_src": [
+          "trader_stage_1224",
+          "faq_1224"
+        ]
       },
       {
         "topic": "Price of the $5,000 Instant Funding",
@@ -1464,7 +1393,9 @@
         ],
         "troid": "recorded as an offer that may end; no price or rule changes, since no public page states its terms"
       }
-    ]
+    ],
+    "payouts_note": "FAQ, read 2026-12-24: 2-Step, 1-Step and Express, up to 2 per 30 days on one challenge and 5 across challenges; one a month after 10 in total. Instant: one a month.",
+    "min_closed_trades_instant": 3
   },
   "brightfunded": {
     "name": "BrightFunded",

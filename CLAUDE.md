@@ -18,20 +18,26 @@ Risk tooling and research for prop-firm traders (Bitfunded rule set).
 
 ## Compliance constraints these tools must respect (Bitfunded ToU)
 
-- 14(d)(v) — marketed strategies are prohibited. Entry logic is never a product here.
+Bitfunded rewrote its Terms on 2026-12-08 (read 2026-12-24): every older clause number is dead.
+
+- 9.1(g) — purchased signals prohibited; 9.1(b) — copied, mirrored or coordinated trading; 9.1(c) — bots.
+- The owner's rule (2026-12-24, replacing "entry logic is never a product here"): troid may publish free, logged, educational
+  chart studies. Each is logged before its outcome is known, every outcome stays public, and its measured record sits beside
+  it. Never sold, never in troid Pro, never sized to a reader's account, never called confident or a recommendation. Nothing
+  publishes until Bitfunded has answered in writing and the rules have been tested on history.
 - Hold limit is TIERED (help centre, Restricted Trading Practices s.1): majors 10d, other crypto 7d, TradFi 5d. Engine uses 60 bars for BTC; set per asset.
-- 5 simultaneous trades max (RTP s.3). The ToU says 10; the help centre is newer and stricter.
+- 5 simultaneous trades max (RTP s.3).
 - Concentration is a PENALTY LADDER by product (RTP, Excessive Risk Concentration ('All In' Trading), read 2026-10-04), in the firm's words "N% payout penalty" by Exposure Level: 2-Step & 1-Step 65–74% → 50%, 75–89% → 60%, 90–95% → 65%, 96–100% → 70%; Instant Funding 55–64% → 50%, 65–74% → 55%, 75–89% → 60%, 90–95% → 65%, 96–100% → 70%. None recorded for Express.
 - 2 closed trades per stage, each ≥10 min, before payout (RTP s.4). Trading without SL/TP can be classed as excessive risk.
 - Day Trader Challenge ($10k, 1–8 hours, 2×–5× boost) is a different product; the strategy cannot run in its window.
-- 9(a) — minimum 5 trading days. The challenge page displays 0; the contract governs.
-- 14(d)(ix) — no switching strategies between assessment and funded accounts; 13(c)(v) — no opposite
-  positions across connected accounts. Not detectable from a trade plan: state them, don't claim to check them.
+- No minimum trading days (FAQ). The engines keep 5: their configs are frozen, and 5 is the stricter figure.
+- 9.1(b) — no opposite positions within or across accounts. Not detectable from a trade plan: state it, don't claim to check it.
 - Funded (Trader Stage) limits differ by path (help centre, Challenge & Trader Stage): after 1-Step 4/6, after
   Express 3/3, after 2-Step 5/8, Instant 3/6; any Trader Stage breach disqualifies.
 - Reset 00:00 UTC+8 = 16:00 UTC, effective by 00:10 UTC+8 (16:10 UTC); don't count on a fresh daily budget before 16:10.
-- Refund: Terms 9(a) and the help centre conflict. Show both; never state one as settled.
-- 6(b) — one active account per challenge level. Max $355,000 across 7 levels.
+- Refund: 2-Step only, with the third successful payout (12.2).
+- 4.2 — residents of Restricted Jurisdictions barred, whatever ID they hold; no published list found. Never promote a way around it.
+- 5.1 one User Profile; 6.3 one active Trader Stage account per size. Max $355,000 across 7 sizes.
 
 ## Layout
 
@@ -74,7 +80,7 @@ Risk tooling and research for prop-firm traders (Bitfunded rule set).
   `audit.js`'s line, with "Rules read" on its own line (`site.json` `calc_audit`). Only that pull request's merge moves
   the line: `.github/workflows/audit-age.yml` reads main's `audit.json` daily and, past 8 days old, opens an issue naming
   the audit pull requests still open, once per stuck week (W45 and W46 passed and waited unmerged, 2026-11-16).
-- `mcp/` — the troid MCP server. Tools must never place orders or generate signals.
+- `mcp/` — the troid MCP server. Tools must never place orders or generate signals; the daily studies are a separate, published page.
 - troid Pro's waitlist (`web/templates/pro.html` → `web/pro/waitlist.html`, `web/api/pro/waitlist.js`), published since
   gate 0 cleared (Vercel Pro, 2026-09-28): served at /pro only with `TROID_WAITLIST=on` and its key in Vercel, and
   `site.json` `pro_waitlist` adds the FAQ's "Will troid charge?", the Terms' waitlist paragraph, /pro to the sitemap and
