@@ -158,7 +158,8 @@ class Engine:
 
     def _zone_event(self, i, atr):
         """A bounce (price entered a zone and closed back out on the side it came from) or a break (a close more than 0.25 ATR
-        beyond it, from inside or from its other side). One a bar: the lowest zone that qualifies, as tested. levels() draws
+        beyond it, from inside or from its other side). One a bar: the lowest zone that qualifies, as tested. This bar is in the
+        ATR, as tested: a big one can bring three swings within 0.5 ATR and make a zone no view before it showed. levels() draws
         zones that share no swing, so the event's own zone can overlap a drawn one without being it: a study shows the event's.
         name: what levels() would call that zone at this close, so a break up through resistance names a support, and a bounce
         that closes less than 0.25 ATR beyond a zone with the other role names only a zone. turned: whether this bar changed its

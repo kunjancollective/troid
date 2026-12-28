@@ -15,7 +15,9 @@ import math
 import os
 import random
 import sys
+import time
 from bisect import bisect_left, bisect_right
+from collections import Counter
 from multiprocessing import Pool
 from pathlib import Path
 
@@ -229,6 +231,11 @@ def by_hand():
        == ("both", "one", "one", "neither", "neither"))
     ok("only a hunt of the matching level counts, and it names the bar", say(170, btc, btc, name="prior day low") == "neither"
        and L.shared(hunt(172), btc, quiet) == dict(BTC=at(170), ETH=False, shared="one"))
+    r = flat(200, spikes={140: 101.0, 150: 101.0, 170: 101.5})   # two equal highs; bar 170 trades through them and the week's high
+    up, down = run(r)[0], run(mirrored(r))[0]
+    ok("a week's level and equal levels are matched too, on either side", all(
+        [say(k, a, b, name=name) for k, a, b in ((170, x, x), (173, x, quiet), (173, y, x), (174, x, x))] == ["both", "one", "one", "neither"]
+        for x, y, side in ((up, down, "high"), (down, up, "low")) for name in (f"prior week {side}", f"equal {side}s")))
     ok("no answer where their bars don't reach", say(201, btc, btc) is None and say(125, btc, btc) is None
        and say(126, btc, btc) == "neither")
 
@@ -349,6 +356,11 @@ def by_hand():
     ok("bad bars are refused, not patched: " + ", ".join(bad), all(refused(lambda x=x: L.levels(x)) for x in bad.values()))
     ok("a bar that has not closed is refused, up to its last second",
        "not closed" in (refused(lambda: L.levels(b, clock=lambda: at(5) - 1)) or "") and L.levels(b, clock=lambda: at(5))["t"] == at(4))
+    now = int(time.time() + 1) // L.BAR * L.BAR                 # the bar trading now; in its last second, the next one
+    one = lambda t: [(t, 100.0, 100.5, 99.5, 100.0)]  # noqa: E731
+    ok("and by its own clock when none is given", all("not closed" in (refused(f) or "") for f in (
+        lambda: L.levels(one(now)), lambda: L.Engine().add(one(now)[0]))) and not L.Engine().add(one(now - 2 * L.BAR)[0])
+       and L.levels(one(now - 2 * L.BAR))["t"] == now - 2 * L.BAR)
 
 
 def edges():
@@ -801,9 +813,33 @@ def asset(f):
     return own, moved, fault, seen, len(cuts)
 
 
+def majors():
+    """BTC and ETH, read a second time: what each hunted in the four bars up to every hunt by either, and to the 4 bars after it."""
+    engines, own, starts, ends, seen, wrong = [], [], [], [], Counter(), []
+    for name in ("BTC", "ETH"):
+        b = R["load"](next(f for f in FILES if Path(f).name.startswith(name)))
+        e, plain = L.Engine(), Plain(b)
+        for x in b:
+            e.add(x)
+        engines.append(e)
+        own.append({(v["name"], v["t"]) for i in range(14, len(b)) for v in plain.events(i) if v["event"] == "hunt"})
+        starts.append(b[126][0])
+        ends.append(b[-1][0])
+    for name, t in sorted({(name, t + k * L.BAR) for q in own for name, t in q for k in range(5)}):
+        if max(starts) <= t <= min(ends):
+            did = [next((t - k * L.BAR for k in range(4) if (name, t - k * L.BAR) in q), False) for q in own]
+            answer = ("neither", "one", "both")[sum(x is not False for x in did)]
+            seen[name.rsplit(" ", 1)[0], answer] += 1
+            if L.shared(dict(t=t, name=name), *engines) != dict(BTC=did[0], ETH=did[1], shared=answer):
+                wrong.append((name, t, did))
+    return seen, wrong
+
+
 def on_stored_bars():
     with Pool(os.cpu_count()) as pool:
+        pair = pool.apply_async(majors)
         got = pool.map(asset, FILES, chunksize=1)
+        seen, wrong = pair.get()
     ok("20 assets", len(FILES) == 20, FILES)
     record = (HERE / "RESULTS.md").read_text().splitlines()
     for k in TESTS:
@@ -822,6 +858,9 @@ def on_stored_bars():
        " the end, equal those of engines that never saw more", not any(g[1] for g in got), [g[1] for g in got if g[1]])
     ok(f"a second reading of the definitions says the same of {sum(g[3] for g in got):,} bars: every level and event, and none"
        " missing", not any(g[2] for g in got), [g[2] for g in got if g[2]])
+    ok(f"and gives the same {sum(seen.values()):,} answers on BTC and ETH, every hunt by either among them: "
+       + ", ".join(f"{sum(v for (_, y), v in seen.items() if y == x):,} {x}" for x in ("both", "one", "neither")), not wrong and all(
+           seen[k, x] for k in ("prior day", "prior week", "equal") for x in ("both", "one", "neither")), (seen, wrong[:3]))
 
 
 if __name__ == "__main__":
