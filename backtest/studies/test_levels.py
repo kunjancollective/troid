@@ -249,6 +249,8 @@ def by_hand():
     ok("a down leg retraces up", [(round(x["price"], 9), x["leg"]) for x in f] == [(97.64, "down"), (100.0, "down"), (102.36, "down"),
                                                                                    (105.72, "down")], f)
     ok("none before both swings are known", not pick(view(flat(33, spikes={20: 90.0, 30: 110.0})), "fibonacci"))
+    f = [[x["bars"] for x in pick(view(flat(400, spikes={20: a, 30: b})), "fibonacci")] for a, b in ((90.0, 110.0), (110.0, 90.0))]
+    ok("a leg stands until a newer swing, however old", f == [[[at(20), at(30)]] * 4] * 2, f)
 
     # order blocks: a swing high at 104, a pullback, its last bearish candle, then a close above 104
     base = flat(40, spikes={30: 104.0})
@@ -479,6 +481,9 @@ def edges():
     both = [x["event"] for x in run(flat(48, spikes=three) + [(100.0, 104.25, 99.75, 100.0)])[1] if x["t"] == at(48)]
     ok("one bar's hunts come before its bounce", both == ["hunt", "bounce"], both)
 
+    ok("and none for a bounce, a break or a name no hunt has", all("no hunt's level" in (refused(lambda x=x: L.shared(dict(  # noqa: E731
+        t=at(170), name=x), btc, btc)) or "") for x in ("support", "resistance", "zone", "prior day")))
+
     # Fibonacci and the tools that need volume
     both = flat(30) + [(100.0, 110.0, 90.0, 100.0)] + flat(20)
     e = run(flat(30, spikes={20: 101.0}) + leg(100.0, 110.0) + flat(20, 110.0, {8: 105.0}))[0]
@@ -557,6 +562,10 @@ def edges():
         99.79, 99.81, 100.0, 100.5)] == [(True, None)] + [(False, close)] * 3 and says(-1, 99.5, 98.0) == (False, close)
        and [L.targets(1, 1000.0, x, at_(1010.0))["study"] for x in (998.0, 997.99)] == [False, True])
     ok("and it says why", (says(1, 99.0, 100.6), says(1, 99.0, 99.5)) == ((False, "TP1 pays less than 1R after fees"), (False, "no opposing level")))
+    nan = float("nan")
+    ok("a missing entry, stop or fee, or a direction that is neither up nor down, is refused, never a study", all(
+        "no trade to aim" in (refused(lambda x=x: L.targets(*x[:3], at_(102.0), fee=x[3])) or "") for x in (
+            (1, nan, 99.0, 0.0), (1, 100.0, nan, 0.0), (1, 100.0, 99.0, nan), (0, 100.0, 99.0, 0.0), (2, 100.0, 99.0, 0.0))))
 
 
 # ---- the stored bars --------------------------------------------------------------------------------------------------
@@ -788,7 +797,7 @@ def asset(f):
                 own[k].append((v["t"], q[0]))
                 busy[k] = q[1]
     # no look-ahead: what the engine said at a bar, kept while it reads on to the end, against engines that never saw more
-    rng = random.Random(f)
+    rng = random.Random(Path(f).name)                                    # the same bars wherever the folder is
     cuts = sorted(rng.sample(range(300, len(b) - 1), 8))
     e, said, fault, seen, plain = L.Engine(), {}, None, 0, Plain(b)
     for i, x in enumerate(b):

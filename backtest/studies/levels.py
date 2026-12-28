@@ -28,6 +28,7 @@ ROLE_ATR = 0.25                            # a close further than this beyond a 
 EQUAL_BARS, EQUAL_ATR = 120, 0.25
 WICK_STOP_ATR, ZONE_STOP_ATR = 0.1, 0.5
 SHARED_BARS = 3                            # BTC and ETH: the same bar or the 3 before it
+HUNTED = ("prior day high", "prior day low", "prior week high", "prior week low", "equal highs", "equal lows")
 FIBONACCI = (0.382, 0.5, 0.618, 0.786)
 WAVE_ATR = 3.0                             # waves turn when price closes 3 ATR back from the extreme (wave_test.py, k = 3)
 SAME_ATR = 0.25                            # two targets this close are one
@@ -375,7 +376,9 @@ def levels(bars, clock=time.time) -> dict:
 def shared(hunt: dict, btc: Engine, eth: Engine) -> dict:
     """Whether BTC and ETH each hunted their own matching level (the same name: early in a day or week theirs may be the prior
     one's) in the hunt's bar or the 3 before it: both, one or neither. A hunt by BTC or ETH itself counts as its own. None where
-    either engine lacks those bars, or the 120 and a swing before them that its levels need."""
+    either engine lacks those bars, or the 120 and a swing before them that its levels need. Only a hunt has a matching level."""
+    if hunt["name"] not in HUNTED:
+        raise ValueError(f"no hunt's level: {hunt['name']}")
     first, out = hunt["t"] - SHARED_BARS * BAR, {}
     for name, e in (("BTC", btc), ("ETH", eth)):
         known = bool(e.bars) and e.bars[0][0] <= first - (EQUAL_BARS + SWING) * BAR and hunt["t"] <= e.bars[-1][0]
@@ -391,6 +394,8 @@ def targets(direction: int, entry: float, stop: float, view: dict, fee: float = 
     where no second level is left.
     study: whether TP1 pays 1R or more; why: what is wrong if it isn't. A stop the next open has already passed, or left within
     0.2% of the entry, is no study: the tests took no such trade."""
+    if direction not in (1, -1) or not (entry > 0 and stop > 0 and fee >= 0):
+        raise ValueError(f"no trade to aim: direction {direction}, entry {entry}, stop {stop}, fee {fee}")
     side, edge, ahead = "high" if direction > 0 else "low", "lo" if direction > 0 else "hi", []
     risk = (entry - stop) * direction
     if risk <= MIN_STOP * entry:
