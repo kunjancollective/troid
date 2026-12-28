@@ -151,12 +151,30 @@ def regressions():
       {"dB": 4000, "ddB": 5000, "eff": 4000}, equity=99000, daystart=99000)
     r("bind", "a tie, blocked: the reasons and the binding limit named", "bitfunded", "1step",
       {"v": "BLOCK", "dB": 5000, "ddB": 5000}, equity=99000, daystart=98000, stop=60600)
-    # the isolated note (F5): a 1x long has no liquidation above zero, so it gets n_isolated_none and not n_isolated;
-    # a 3x short has one, and gets n_isolated
+    # the isolated note (F5): a 1x long has no liquidation above zero, a 3x short has one. Which note each gets is R9's:
+    # on both the daily limit comes next, so it is named
     r("F5", "isolated long at 1x, cross-checked against the notes", "bitfunded", "1step", {"liq_none": True},
       mode="isolated", lev=1, stop=59700)
-    r("F5", "isolated short at 3x: liquidation shown, n_isolated", "bitfunded", "1step", {"liq_none": False},
+    r("F5", "isolated short at 3x: liquidation shown", "bitfunded", "1step", {"liq_none": False},
       mode="isolated", lev=3, side=-1, stop=60300)
+    # R9 (2026-12-28): what comes next past the stop, long and short, on Bitfunded's 1-Step at $100,000 and $500 of risk.
+    # Worked by hand: notional = risk / (s + 0.0004 (2 - s)) long, (2 + s) short, s the stop distance as a fraction of
+    # entry; a limit is its budget / notional away; the exchange (0.2 - 0.005) / 0.995 long, / 1.005 short, at 5x
+    for side, word, at in ((1, "long", ((12.6352, 18.9528), (16.6336, 24.9504), (31.8275, 47.7413), 19.598)),
+                           (-1, "short", ((12.6448, 18.9672), (16.6464, 24.9696), (31.8525, 47.7787), 19.403))):
+        for s, order, (d, f) in zip((0.015, 0.02, 0.039), ("daily limit, floor, exchange", "daily limit, exchange, floor",
+                                                           "exchange, daily limit, floor"), at):
+            r("R9", f"isolated {word} at 5x, {s * 100:g}% stop: {order}", "bitfunded", "1step",
+              {"v": "OK", "ddist": d, "fdist": f, "liq": at[3], "liq_none": False}, mode="isolated", side=side,
+              stop=round(60000 * (1 - side * s), 6))
+    r("R9", "isolated long, equity and day start $96,000: the floor comes next", "bitfunded", "1step",
+      {"risk": 480, "ddist": 13.1617, "fdist": 6.5808, "liq": 19.598}, mode="isolated", equity=96000, daystart=96000, stop=59100)
+    r("R9", "isolated short, equity and day start $96,000: the floor comes next", "bitfunded", "1step",
+      {"risk": 480, "ddist": 13.1717, "fdist": 6.5858, "liq": 19.403}, mode="isolated", side=-1, equity=96000, daystart=96000, stop=60900)
+    r("R9", "isolated long at 1x, 15% stop: no limit and no liquidation above zero", "bitfunded", "1step",
+      {"ddist": 120.592, "fdist": 180.888, "liq_none": True}, mode="isolated", lev=1, stop=51000)
+    r("R9", "isolated short at 1x, 15% stop: the exchange comes next", "bitfunded", "1step",
+      {"ddist": 120.688, "fdist": 181.032, "liq": 99.005, "liq_none": False}, mode="isolated", lev=1, side=-1, stop=69000)
     # SPEC.md's changes after the review (2026-09-30)
     # R1/R2: equity and day start bounded; an account out of range computes nothing and gives no link (R4)
     r("R1", "equity 0", "bitfunded", "1step", {"v": "BLOCK", "range": ["equity"], "dF": None, "link": False}, equity=0)

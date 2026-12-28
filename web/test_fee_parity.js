@@ -4,6 +4,8 @@
 // the audit's own derivation of every figure the desk shows, which audit/run.py holds the built desk to each week) and
 // the MCP server (mcp/server.py) give the same quantity, notional and loss at the stop on p-size's inputs and on the
 // audit's fixed long and short cases (audit/cases.py, F6 and edge 05).
+// And what comes next past the stop on isolated margin (2026-12-28), named the same by ask troid, the MCP server and the desk
+// skill's script (risk.py); web/test_desk.py holds the desk's own note to it.
 //   node web/test_fee_parity.js
 "use strict";
 const path = require("path");
@@ -91,5 +93,56 @@ ok("live p-size: 1.621583, $126,275.91, margin $25,255.18, fees $101.17 (21.08%)
 const src = require("fs").readFileSync(path.join(__dirname, "api", "troid.js"), "utf8"), TR = require("fs").readFileSync(path.join(ROOT, "TROID.md"), "utf8");
 ok("no entry × fee × 2 left in ask troid's tools or the live TROID.md", !/entry × \$\{p\.fee\}% × 2|"entry × " \+ fee \+ "% × 2|entry \* fee \* 2|entry \* \(fee \|\| 0\) \/ 100 \* 2|entry × fee × 2|round-trip fee/.test(src)
    && /fee_unit   = fee_per_side × \(entry \+ stop\)/.test(TR) && !/entry × fee_per_side × 2/.test(TR));
+
+// --- isolated margin: the note names what comes next past the stop, by the order audit/model.py works out. Until 2026-12-28
+// all three said the exchange liquidates "before the floor", also where the daily limit comes first and fails the account; at
+// 1×, where a long has no liquidation above zero, ask troid said only that and the other two said nothing
+const ISO = [[1.5, "daily", {}], [2, "daily", {}], [3.9, "liq", {}], [1.5, "floor", { equity: 96000, daystart: 96000 }], [1.5, "daily", { lev: 1 }], [15, "far", { lev: 1 }]]
+  .flatMap(([pct, next, x]) => [1, -1].map((side) => [pct, next, Object.assign({}, BASE, { side, entry: 100, stop: 100 * (1 - side * pct / 100), mode: "isolated" }, x)]));
+const PY2 = PY.slice(0, PY.indexOf("out = []")) + `
+sys.path.insert(0, ".claude/skills/prop-trading-desk/scripts")
+import risk as R
+cfg = json.load(open(".claude/skills/prop-trading-desk/config.example.json"))
+cfg["rules"]["margin_mode"] = "isolated"
+def skill(x, qty, notional, stop=None):
+    cfg["account"].update(initial_balance=x["quota"], current_balance=x["equity"], current_equity=x["equity"], day_start_balance=x["daystart"])
+    return R.circuit_breakers(cfg, x["side"], x["entry"], stop or x["stop"], qty, x["equity"], notional, x["lev"])["warnings"]
+out = []
+for x in json.loads(sys.argv[1]):
+    d = M.model("bitfunded", "1step", x)
+    t = S.size_trade(quota=x["quota"], equity=x["equity"], day_start_balance=x["daystart"], side="long" if x["side"] > 0 else "short",
+                     entry=x["entry"], stop=x["stop"], target_r=x["targetR"], risk_pct_of_balance=x["riskPct"], leverage=x["lev"],
+                     profile="1step", margin_mode=x["mode"])
+    at = {"stop": d["dist"] / x["entry"] * 100, "daily": d["ddist"], "floor": d["fdist"], "liq": 1e9 if d["liq_none"] else d["liq"]}
+    out.append({"order": sorted(at, key=at.get), "at": at, "mcp": [n for n in t["notes"] if "margin:" in n], "skill": skill(x, d["qty"], d["notional"])})
+x = dict(json.loads(sys.argv[1])[0], stop=97)          # $200,000 of notional: the daily limit, 2% away, is inside a 3% stop
+out.append({"mcp": S._breakers("isolated", 1, 100, 97, 100000, 200000, 5, 4000, 6000)["warnings"], "skill": skill(x, 2000, 200000)})
+print(json.dumps(out))
+`;
+const iso = JSON.parse(execFileSync("python3", ["-c", PY2, JSON.stringify(ISO.map(([, , x]) => x))], { cwd: ROOT, encoding: "utf8" }));
+ISO.forEach(([pct, next, x], i) => {
+  const { order, at, mcp, skill } = iso[i], side = x.side > 0 ? "long" : "short", d2 = (v) => v.toFixed(2), liq = at.liq;
+  const ask = ["live", "candidate"].map((v) => RC("size_trade", { firm: "bitfunded", product: "1step", quota: x.quota, equity: x.equity, day_start: x.daystart, side, entry: x.entry,
+    stop: x.stop, risk_pct: x.riskPct, leverage: x.lev, margin_mode: "isolated" }, v).notes.filter((n) => /^isolated/.test(n)));
+  // a 15% stop is $3,317 of notional: a long's daily limit sits 120% below entry, so nothing is reached above zero; a
+  // short's price can rise that far, and the exchange (99%) comes before it
+  const none = liq === 1e9, nxt = next !== "far" ? next : side === "short" ? "liq" : null;
+  const [ours, theirs] = { daily: ["daily limit", "daily loss limit"], floor: ["max-loss floor", "max loss floor"] }[nxt] || [];
+  const want = nxt === "liq"
+    ? [`isolated: exchange liquidates at ${liq.toFixed(1)}% for the position's own margin, before the floor`,
+       `Isolated margin: the exchange liquidates this position at ${liq.toFixed(1)}% adverse for its own margin, before the firm's daily limit and floor.`]
+    : nxt === null ? ["isolated at 1×: no liquidation above zero — the position's own margin covers a fall to zero"]
+    : [none ? `isolated at 1×: no liquidation above zero — past your stop, the ${ours} comes next, at ${d2(at[nxt])}%, and fails the account`
+            : `isolated: past your stop, the ${ours} comes next, at ${d2(at[nxt])}%; it fails the account before the exchange would liquidate at ${d2(liq)}%`,
+       `Isolated margin: past your stop, the ${theirs} comes next, at ${d2(at[nxt])}% adverse, and fails the account. ` + (none ? "At 1x the exchange has no liquidation price above zero."
+         : `The exchange would liquidate this position later, at ${d2(liq)}%.`)];
+  ok(`isolated ${side} at ${x.lev}×, ${pct}% stop${x.equity < 100000 ? ", equity $96,000" : ""}: ask troid, the MCP server and the skill's script ${nxt === null ? "name nothing past the stop: no limit is reached above zero" : "name the " + (nxt === "liq" ? "exchange" : ours) + " next"}`,
+     order[0] === "stop" && (nxt === null ? at.daily >= 100 && at.floor >= 100 && none : order[1] === nxt) && ask.every((ns) => ns.length === 1 && ns[0] === want[0])
+     && (nxt === null ? !mcp.length && !skill.length : mcp.length === 1 && mcp[0] === want[1] && skill.length === 1
+       && (nxt === "liq" ? skill[0].includes(`liquidate this position at ${liq.toFixed(1)}% adverse for its own $`) && skill[0].endsWith("before the firm's daily limit and floor. A runaway costs the margin, not the account.")
+          : skill[0] === want[1] + " A runaway costs the account, not only the margin.")), { order, at, want, ask, mcp, skill });
+});
+{ const { mcp, skill } = iso[ISO.length];
+  ok("isolated, the daily limit inside the stop: the DANGER line alone, in both", [mcp, skill].every((w) => w.length === 1 && /^DANGER: daily loss limit binds at 2\.00% adverse/.test(w[0])), { mcp, skill }); }
 console.log(`RESULT: ${bad ? "FAILED" : "0 failed"} (${n} checks)`);
 process.exitCode = bad ? 1 : 0;
