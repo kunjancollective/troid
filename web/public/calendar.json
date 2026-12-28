@@ -1,38 +1,21 @@
 {
  "_note": "Scheduled US releases for troid's calendar strip, from the agencies' own schedules (backtest/fetch_calendar.py, weekly). Times in UTC. No forecasts.",
- "read": "2026-12-21",
+ "read": "2026-12-28",
  "reads": {
-  "bls:cpi": "2026-12-21",
-  "bls:ppi": "2026-12-21",
-  "bls:jobs": "2026-12-21",
-  "bls:jolts": "2026-12-21",
-  "bea": "2026-12-21",
-  "fed": "2026-12-21"
+  "bls:cpi": "2026-12-28",
+  "bls:ppi": "2026-12-28",
+  "bls:jobs": "2026-12-28",
+  "bls:jolts": "2026-12-28",
+  "bea": "2026-12-28",
+  "fed": "2026-12-28"
  },
  "events": [
-  {
-   "kind": "gdp",
-   "estimate": "third",
-   "period": "2026-Q3",
-   "utc": "2026-12-23T13:30Z",
-   "source": "BEA",
-   "url": "https://www.bea.gov/news/schedule",
-   "read": "2026-12-21"
-  },
-  {
-   "kind": "pce",
-   "period": "2026-11",
-   "utc": "2026-12-23T13:30Z",
-   "source": "BEA",
-   "url": "https://www.bea.gov/news/schedule",
-   "read": "2026-12-21"
-  },
   {
    "kind": "minutes",
    "utc": "2026-12-30T19:00Z",
    "source": "Federal Reserve",
    "url": "https://www.federalreserve.gov/newsevents/calendar.htm",
-   "read": "2026-12-21"
+   "read": "2026-12-28"
   },
   {
    "kind": "jolts",
@@ -40,7 +23,7 @@
    "utc": "2027-01-05T15:00Z",
    "source": "BLS",
    "url": "https://www.bls.gov/schedule/news_release/jolts.htm",
-   "read": "2026-12-21"
+   "read": "2026-12-28"
   },
   {
    "kind": "jobs",
@@ -48,7 +31,7 @@
    "utc": "2027-01-08T13:30Z",
    "source": "BLS",
    "url": "https://www.bls.gov/schedule/news_release/empsit.htm",
-   "read": "2026-12-21"
+   "read": "2026-12-28"
   },
   {
    "kind": "cpi",
@@ -56,7 +39,7 @@
    "utc": "2027-01-13T13:30Z",
    "source": "BLS",
    "url": "https://www.bls.gov/schedule/news_release/cpi.htm",
-   "read": "2026-12-21"
+   "read": "2026-12-28"
   },
   {
    "kind": "ppi",
@@ -64,7 +47,7 @@
    "utc": "2027-01-14T13:30Z",
    "source": "BLS",
    "url": "https://www.bls.gov/schedule/news_release/ppi.htm",
-   "read": "2026-12-21"
+   "read": "2026-12-28"
   },
   {
    "kind": "gdp",
@@ -73,7 +56,7 @@
    "utc": "2027-01-28T13:30Z",
    "source": "BEA",
    "url": "https://www.bea.gov/news/schedule",
-   "read": "2026-12-21"
+   "read": "2026-12-28"
   },
   {
    "kind": "pce",
@@ -81,7 +64,7 @@
    "utc": "2027-01-28T13:30Z",
    "source": "BEA",
    "url": "https://www.bea.gov/news/schedule",
-   "read": "2026-12-21"
+   "read": "2026-12-28"
   },
   {
    "kind": "jolts",
@@ -89,7 +72,7 @@
    "utc": "2027-02-02T15:00Z",
    "source": "BLS",
    "url": "https://www.bls.gov/schedule/news_release/jolts.htm",
-   "read": "2026-12-21"
+   "read": "2026-12-28"
   },
   {
    "kind": "jobs",
@@ -97,7 +80,7 @@
    "utc": "2027-02-05T13:30Z",
    "source": "BLS",
    "url": "https://www.bls.gov/schedule/news_release/empsit.htm",
-   "read": "2026-12-21"
+   "read": "2026-12-28"
   },
   {
    "kind": "cpi",
@@ -105,7 +88,7 @@
    "utc": "2027-02-11T13:30Z",
    "source": "BLS",
    "url": "https://www.bls.gov/schedule/news_release/cpi.htm",
-   "read": "2026-12-21"
+   "read": "2026-12-28"
   },
   {
    "kind": "ppi",
@@ -113,7 +96,24 @@
    "utc": "2027-02-12T13:30Z",
    "source": "BLS",
    "url": "https://www.bls.gov/schedule/news_release/ppi.htm",
-   "read": "2026-12-21"
+   "read": "2026-12-28"
+  },
+  {
+   "kind": "gdp",
+   "estimate": "second",
+   "period": "2026-Q4",
+   "utc": "2027-02-25T13:30Z",
+   "source": "BEA",
+   "url": "https://www.bea.gov/news/schedule",
+   "read": "2026-12-28"
+  },
+  {
+   "kind": "pce",
+   "period": "2027-01",
+   "utc": "2027-02-25T13:30Z",
+   "source": "BEA",
+   "url": "https://www.bea.gov/news/schedule",
+   "read": "2026-12-28"
   }
  ]
 }
