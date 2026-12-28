@@ -102,10 +102,9 @@ def refused(f):
 def by_hand():
     zone = ("support", "resistance", "zone")
     # swings
-    e, _ = run(flat(10, spikes={3: 104.0}))
-    early, _ = run(flat(6, spikes={3: 104.0}))
-    ok("a swing high is known 3 bars later, not before", early.last_high is None and e.last_high == (3, 104.0),
-       (early.last_high, e.last_high))
+    e = run(flat(10, spikes={3: 104.0}))[0]
+    known = [run(flat(k + 1, spikes={3: 104.0}))[0].last_high for k in (5, 6)]
+    ok("a swing high is known at the close of the third bar after it, not before", known == [None, (3, 104.0)] and e.last_high == (3, 104.0), known)
     ok("a swing low the same, and a tie within the 3 bars is no swing",
        run(flat(10, spikes={3: 96.0}))[0].last_low == (3, 96.0)
        and run(flat(12, spikes={3: 104.0, 6: 104.0}))[0].last_high is None
@@ -198,7 +197,11 @@ def by_hand():
     e = L.Engine()
     for x in part:
         e.add(x)
-    ok("a day or week seen only in part has no high or low", e.prior_week is None and "prior week high" not in {
+    d, days = L.Engine(), []
+    for k, x in enumerate(flat(10)):                                    # from a day's 4th bar on: its 3 bars are no prior day
+        d.add((at(k + 3), *x))
+        days.append(d.prior_day is not None)
+    ok("a day or week seen only in part has no high or low", days == [False] * 9 + [True] and e.prior_week is None and "prior week high" not in {
         x["name"] for x in pick(e.levels(), "liquidity")})
 
     eq = flat(60, spikes={20: 104.25, 30: 104.0})
@@ -356,6 +359,12 @@ def by_hand():
             q[k] = float(what)
             bad[f"{what} {price}"] = [(at(0), *q)]
     ok("bad bars are refused, not patched: " + ", ".join(bad), all(refused(lambda x=x: L.levels(x)) for x in bad.values()))
+    e, words = run(flat(5))[0], L.Engine()
+    said = [refused(lambda x=x: e.add((at(5), *x))) for x in ((100.0, 100.5, 99.5, None), (100.0, 100.5, 99.5, "n/a"), (100.0, 100.5, 99.5))]
+    for x in b[:3]:
+        words.add((x[0], *map(str, x[1:])))
+    ok("prices sent as text are read as numbers; a price that is none is refused, and nothing of its bar is kept", all(said)
+       and "not a 4-hour candle" in said[0] and words.bars == b[:3] and len(e.bars) == len(e.tr) == 5, (said, words.bars))
     ok("a bar that has not closed is refused, up to its last second",
        "not closed" in (refused(lambda: L.levels(b, clock=lambda: at(5) - 1)) or "") and L.levels(b, clock=lambda: at(5))["t"] == at(4))
     now = int(time.time() + 1) // L.BAR * L.BAR                 # the bar trading now; in its last second, the next one
@@ -568,9 +577,10 @@ def edges():
        and (t["study"], t["why"]) == (False, "the stop is not above zero") and says(1, 0.0, 250.0) == (False, "the stop is not above zero")
        and says(1, 0.5, 250.0) == (True, None), (did, t))
     nan = float("nan")
-    ok("a missing entry, stop or fee, or a direction that is neither up nor down, is refused, never a study", all(
+    ok("a missing entry, stop or fee, an entry of 0, a fee below 0, or a direction neither up nor down, is refused, never a study", all(
         "no trade to aim" in (refused(lambda x=x: L.targets(*x[:3], at_(102.0), fee=x[3])) or "") for x in (
-            (1, nan, 99.0, 0.0), (1, 100.0, nan, 0.0), (1, 100.0, 99.0, nan), (0, 100.0, 99.0, 0.0), (2, 100.0, 99.0, 0.0))))
+            (1, nan, 99.0, 0.0), (1, 100.0, nan, 0.0), (1, 100.0, 99.0, nan), (-1, 0.0, 1.0, 0.0), (1, 100.0, 99.0, -0.5),
+            (0, 100.0, 99.0, 0.0), (2, 100.0, 99.0, 0.0))))
 
 
 # ---- the stored bars --------------------------------------------------------------------------------------------------
@@ -804,7 +814,7 @@ def asset(f):
     # no look-ahead: what the engine said at a bar, kept while it reads on to the end, against engines that never saw more
     rng = random.Random(Path(f).name)                                    # the same bars wherever the folder is
     cuts = sorted(rng.sample(range(300, len(b) - 1), 8))
-    e, said, fault, seen, plain = L.Engine(), {}, None, 0, Plain(b)
+    e, said, fault, seen, still, plain = L.Engine(), {}, None, 0, 0, Plain(b)
     for i, x in enumerate(b):
         did = e.add(x)
         if i in cuts:
@@ -812,6 +822,7 @@ def asset(f):
         if (i < 60 or i % 23 == 0) and not fault:
             seen += 1
             v = e.levels()
+            still += v["atr"] == 0
             fault = same((did, v), (plain.events(i), plain.levels(i)))
             for ev, zones in ((ev, zones) for ev in did for zones in (True, False) if i + 1 < len(b)):
                 trade = ev["direction"], b[i + 1][1], ev["stop"], v
@@ -824,7 +835,7 @@ def asset(f):
             did = fresh.add(x)
         if (did, fresh.levels()) != said[i] or L.levels(b[i - 2000 if i > 2000 else 0:i + 1])["atr"] != said[i][1]["atr"]:
             moved.append((Path(f).name, b[i][0]))
-    return own, moved, fault, seen, len(cuts)
+    return own, moved, fault, seen, len(cuts), still
 
 
 def majors():
@@ -871,7 +882,7 @@ def on_stored_bars():
     ok(f"no later bar changes a level or an event: {sum(g[4] for g in got)} views across the assets, kept while the engine read to"
        " the end, equal those of engines that never saw more", not any(g[1] for g in got), [g[1] for g in got if g[1]])
     ok(f"a second reading of the definitions says the same of {sum(g[3] for g in got):,} bars: every level and event, and none"
-       " missing", not any(g[2] for g in got), [g[2] for g in got if g[2]])
+       f" missing ({sum(g[5] for g in got)} of them flat bars that fill TRX's and XRP's gaps)", not any(g[2] for g in got), [g[2] for g in got if g[2]])
     ok(f"and gives the same {sum(seen.values()):,} answers on BTC and ETH, every hunt by either among them: "
        + ", ".join(f"{sum(v for (_, y), v in seen.items() if y == x):,} {x}" for x in ("both", "one", "neither")), not wrong and all(
            seen[k, x] for k in ("prior day", "prior week", "equal") for x in ("both", "one", "neither")), (seen, wrong[:3]))

@@ -8,10 +8,12 @@ that made it. A level is drawn by a rule fixed here, never by eye.
     view = e.levels()                #   what stands at its close, for the bar about to open
 
 It can't look ahead: an Engine holds only the bars it has been given, so what it says of one bar is the same whatever comes
-after, and it refuses a bar that has not closed. A gap, a repeat or a broken candle is refused too, never patched. Give it 500
-bars or more: a level can rest on the last 180 and on swings before them.
+after, and it refuses a bar that has not closed. A gap, a repeat or a broken candle is refused too, never patched; a gap that
+came already filled with flat bars looks like a quiet market, and passes. Give it 500 bars or more: a level can rest on the last
+180 and on swings before them.
 
 Hunts, bounces and breaks are levels_test.py's rules exactly: test_levels.py makes its trades in RESULTS.md again from this file.
+So a distance of exactly 0.25 or 0.5 ATR can fall either way by a float's last digit, as it did there (19 of the stored bars).
 Nothing else here has been tested on history as drawn. A level is a place on a chart, not a forecast.
 """
 from __future__ import annotations
@@ -57,7 +59,8 @@ class Engine:
     def add(self, bar) -> list:
         """What this bar did: hunts, then a bounce or a break. direction: 1 up, -1 down. Two events of one bar can point opposite
         ways, and a bar that hunts two levels the same way, with one stop, is one trade."""
-        t, o, h, l, c = bar
+        t, *prices = bar
+        o, h, l, c = (float("nan" if p is None else p) for p in prices)       # a feed can send them as text, or leave one out
         B, i = self.bars, len(self.bars)
         if t + BAR > self.clock():
             raise ValueError(f"bar {t} has not closed yet")
@@ -239,7 +242,8 @@ class Engine:
         """Support and resistance. Zones share no swing: the one with most is taken first (then the narrower, then the one
         touched last, then the lower). Their width is in today's ATR, so one can come or go without a new swing. A zone with
         price inside, or just past it without the close that changes its role, is only a zone. was, changed: a change of role
-        since it had three swings. The role it had then can come from an earlier close; an earlier change was not this zone's."""
+        since it had three swings. The role it had then can come from an earlier close; an earlier change was not this zone's.
+        changed is a date on the chart: the zone may only have been drawn later, so a test on history acts on an event's turned."""
         i, c = len(self.bars) - 1, self.bars[-1][4]
         pool = sorted([(p, j, "high") for j, p in self.highs] + [(p, j, "low") for j, p in self.lows])
         out = []
@@ -285,8 +289,8 @@ class Engine:
 
     def _liquidity(self):
         """The prior UTC day's and week's high and low, and equal highs and lows: from price outward, the outer of two unbroken
-        swings within 0.25 ATR, named with every other within 0.25 ATR of it. taken: the bar that has since traded through it,
-        if one has."""
+        swings within 0.25 ATR, named with every other within 0.25 ATR of it on either side. taken: the bar that has since traded
+        through it, if one has."""
         i, out = len(self.bars) - 1, []
         opens = self.bars[i][0] + BAR                           # at a day's last close, the day just ended is the prior day
         for name, key, full in (("day", opens // DAY, 6), ("week", (opens // DAY + 3) // 7, 42)):
@@ -390,8 +394,8 @@ def shared(hunt: dict, btc: Engine, eth: Engine) -> dict:
 def targets(direction: int, entry: float, stop: float, view: dict, fee: float = FEE, zones: bool = True) -> dict:
     """TP1 and TP2: the next two opposing levels past the entry, those within 0.25 ATR of each other as one: liquidity not yet
     taken and, unless zones is False, the near edge of a zone. Order blocks, Fibonacci and wave counts are not aimed at.
-    pays: the reward in R (R is the entry to the stop) less the fees in R. tp2 can lie inside the zone that is tp1, and is None
-    where no second level is left.
+    pays: the reward in R (R is the entry to the stop) less the fees in R. tp1 can be a drawn zone that shares swings with the
+    event's own; tp2 can lie inside the zone that is tp1, and is None where no second level is left.
     study: whether TP1 pays 1R or more; why: what is wrong if it isn't. A stop the next open has already passed, or left within
     0.2% of the entry, is no study: the tests took no such trade. Nor is one below zero, which a crash inside 14 bars can give."""
     if direction not in (1, -1) or not (entry > 0 and fee >= 0) or stop != stop:                         # nan is not itself
