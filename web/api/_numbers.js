@@ -65,52 +65,77 @@ function arithHolds(L, R, approx) {
 // with 0, 1, 2 and 100, which every answer uses without computing anything
 const PUBLISHED_NUMBERS = [0, 1, 2, 100, 100000, 0.008, 504, 498, 0.016, 95, 1.96, 0.033, 78, 30, 0.046, 0.093];
 const MONTHS = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*";
-// a clause of a firm's Terms, as Bitfunded has numbered its own since 8 December 2026 (9.1(g), 12.2): with its letter,
-// anywhere; without one, after "Terms", "ToU", "clause" or "section" or in a list after one, and, in a sentence that names the
-// Terms, alone in brackets or before what it says ("4.4 prohibits a VPN")
-const CLAUSE = "\\d{1,2}\\.\\d{1,2}(?:\\([a-z]+\\))*(?![\\d(]|\\.\\d|\\s?(?:%|R\\b|[×x]))", NAMED = "(?<=\\b(?:Terms|ToU)\\b(?:(?!\\.\\s)[^\\n]){0,160})";
-const CLAUSES = [new RegExp(`${NAMED}\\(${CLAUSE}(?=[,)])`, "g"),
-  new RegExp(`${NAMED}\\b${CLAUSE}(?=,? (?:also )?(?:prohibits?|bars?|bans?|forbids?|says?|states?|covers?|requires?)\\b)`, "g"),
-  new RegExp(`(?:\\bTerms(?: of (?:Use|Service)| and Conditions)?|\\bToU|\\b[Cc]lauses?|\\b[Ss]ections?|§)[,:]?\\s*\\(?§?\\s*${CLAUSE}` +
+// A clause of a firm's Terms is a citation, not a figure (Bitfunded has numbered its own 9.1(g), 12.2 since 8 December 2026).
+// Two ways to be one. Written out, anywhere: with its letter, after "Terms", "clause" or "section", "4.4 of the Terms".
+const UNIT = "[\\s-]?(?:%|R\\b|[×x]|(?:units?|lots?|contracts?|coins?|losses|points?|times|weeks?|(?!VPN|KYC)[A-Z]{3,5})\\b)";
+const CLAUSE = `\\d{1,2}\\.\\d{1,2}(?:\\([a-z]+\\))*(?![\\d(]|\\.\\d|${UNIT})`;
+const CLAUSES = [new RegExp(`\\b\\d{1,2}\\.\\d{1,2}(?:(?:,| and| or|, and| to) \\d{1,2}\\.\\d{1,2})* (?:of|in) (?:the|its|their|Bitfunded['’]s)(?: \\w+)? (?:Terms|ToU)\\b`, "g"),
+  /\b[Cc]lause (?:\w+ ){0,3}is \d{1,2}\.\d{1,2}(?![\d%]|\.\d)/g,
+  new RegExp(`(?:\\bTerms(?: of (?:Use|Service)| and Conditions)?|\\bToU|\\b[Cc]lauses?|\\b[Cc]ls?\\.|\\b[Cc]l[aá]usulas?|\\b[Ss]ections?|§)[,:]?\\s*(?:at |in )?\\(?§?\\s*${CLAUSE}` +
     `(?:(?:,| and| or|, and|, or| &| to|;)\\s*${CLAUSE})*`, "g"),
-  /\b\d{1,2}\.\d{1,2}(?:\((?:[a-z]|[ivx]+)\))+/g];   // in this order: each needs the words the next one takes out
-// Bitfunded's clauses that troid's own material cites, each with what it is about. Right answers that put a clause in a second
-// sentence ("a VPN breaches 4.4") were sent back for a figure from no tool. In an answer that names the Terms, one of these is a
-// citation when its subject stands near it or in the question; after a word for a figure ("your ratio is 4.2", "the size (4.4)") or before a unit it is
-// still checked. test_assistant.js holds the list to TROID.md and the tools.
+  /\b\d{1,2}\.\d{1,2}(?:\((?:[a-z]|[ivx]+)\))+/g];
+// Or bare, in an answer that names the Terms ("a VPN breaches 4.4"): only a clause troid's own material cites, written as a
+// citation is, with what the clause is about near it or in the question, and not where a figure stands ("your ratio (4.2)",
+// "the stop is 4.4 away"). A right answer sent back costs a second try; a figure let through reaches the reader, so in doubt it is
+// one. test_assistant.js holds the list to TROID.md and the tools.
 const CLAUSE_SUBJECT = {
-  "4.1": /\b(?:laws?|legal|eligib\w*|permitted|countr\w+|years old|adults?)\b/i,
-  "4.2": /\b(?:restricted|resident|residents|residence|located|location|countr\w+|jurisdictions?|places?|nationality|passport)\b/i,
-  "4.4": /\b(?:VPNs?|prox(?:y|ies)|conceal\w*|hid(?:e|es|ing|den)|location|restricted)\b/i,
+  "4.1": /\b(?:laws?|legal|eligib\w*|permitted|years old|age|adults?)\b/i,
+  "4.2": /\b(?:where you(?:['’]re)? (?:live|are|living)|restricted|residents?|residence|located|location|countr\w+|jurisdictions?|places?|nationality|passport)\b/i,
+  "4.4": /\b(?:VPNs?|prox(?:y|ies)|conceal\w*|mask\w*|disguis\w*|hid(?:e|es|ing|den)|location|restricted)\b/i,
   "5.1": /\b(?:profiles?|one (?:account|person)|per person|shar(?:e|es|ed|ing) (?:an?|the|your|their) (?:account|profile))\b/i,
   "6.3": /\bTrader Stage accounts?\b|\bfunded accounts?\b|\b(?:per|each|every|same) (?:account )?size\b/i,
-  "9.1": /\b(?:signals?|bots?|automat\w+|cop(?:y|ied|ies|ying)|mirror\w*|coordinat\w+|opposite|hedg\w+)\b/i,
+  "9.1": /\b(?:prohibited conduct|signals?|bots?|automat\w+|cop(?:y|ied|ies|ying)|mirror\w*|coordinat\w+|opposite|hedg\w+)\b/i,
   "12.2": /\b(?:refund\w*|reimburs\w*|fees? (?:back|comes?)|third (?:successful )?payout)\b/i,
-  "14.2": /\b(?:splits?|profit shares?|shares? of (?:the )?profits?|performance rewards?)\b/i,
+  "14.2": /\b(?:splits?|profit(?: is)? share[sd]?|shares? of (?:the )?profits?|performance rewards?)\b|\b(?:80|60)\s?%/i,
   "28.1": /\b(?:Rules|prevails?|conflict\w*|disagree\w*|contradict\w*|documents?)\b/i };
-const TERMS_CLAUSES = Object.keys(CLAUSE_SUBJECT);
-const CLAUSE_NO = new RegExp(`(?<![\\d.,$])\\b(${TERMS_CLAUSES.map((k) => k.replace(".", "\\.")).join("|")})(?![\\d(]|:\\d|[.,]\\d|\\s?[%×]|\\s?(?:[Rx]|to 1|units?|BTC|ETH|SOL|times|points?|losses|wins|days?|hours?|thousand|in a row|of (?:margin|the (?:account|budget|stop)))\\b)`, "g");
-const AFTER_FIGURE = new RegExp(`(?:[=≈~×÷+−]|\\b(?:(?<!\\bclause (?:\\w+ ){0,3})(?:is|are|was|be)|(?<!\\b(?:breach|violation|scope|words?|wording|text|meaning|top) )of|(?<!\\baccording )to|than|about|roughly|nearly|get|gets|give|gives|makes?|leaves?|takes?|holds?|` +
-  `need|needs|risks?|(?<!\\b(?:per|each|every|same|account) )sizes?|ratios?|payoffs?|multiples?|factors?|leverage|position|buffer|room|stop|units|quantity|wins?|loss|losses|averages?|results?|figures?|numbers?|answers?|odds|` +
-  `multiple around|ratio around|size (?:around|under)|(?:keep|hold|stay|cap)(?: \\w+){0,2} (?:under|around|at)))[:\\s]*\\(?$`, "i");
-const CLAUSE_NAMED = [new RegExp(`\\b\\d{1,2}\\.\\d{1,2}(?:(?:,| and| or|, and) \\d{1,2}\\.\\d{1,2})* of (?:the|its|their|Bitfunded['’]s)(?: \\w+)? (?:Terms|ToU)\\b`, "g"),
-  /\b[Cc]lause (?:\w+ ){0,3}is \d{1,2}\.\d{1,2}(?![\d%]|\.\d)/g, new RegExp(`(?<![\\d.,$])\\b(?:${TERMS_CLAUSES.map((k) => k.replace(".", "\\.")).join("|")})(?=,? \\(?read (?:on )?\\d{4}-\\d{2})`, "g")];   // "4.4 of the Terms", "the clause is 4.4", "12.2 (read 2026-12-24)"
-const dropCitedClauses = (t, asked) => (/\b(?:Terms|ToU)\b/.test(t) ? CLAUSE_NAMED.reduce((x, rx) => x.replace(rx, " "), t).replace(CLAUSE_NO, (m, n, i, all) =>
-  CLAUSE_SUBJECT[n].test(all.slice(Math.max(0, i - 240), i + 160) + " " + asked) && !AFTER_FIGURE.test(all.slice(Math.max(0, i - 40), i)) ? " " : m) : t);
-const NOT_FIGURES = [...CLAUSES, /https?:\/\/\S+/g, /\b\d{4}-\d{2}-\d{2}\b/g, new RegExp(`\\b\\d{1,2} ${MONTHS},? \\d{4}\\b`, "g"),
+const TERMS_CLAUSES = Object.keys(CLAUSE_SUBJECT), ONE = `(?:${TERMS_CLAUSES.map((k) => k.replace(".", "\\.")).join("|")})(?![\\d(]|[.,:]\\d|\\s?[–-]\\s?\\d)`;
+const LISTED = new RegExp(`(?<![\\d.,$])\\b${ONE}(?:(?:,| and| or|, and|, or| &|;| to| on top of) ${ONE})*`, "g");
+// what stands right before a figure ("same size" and "copied trades" name a rule, not one)
+const FIGURE_BEFORE = new RegExp(`(?:[=≈~×÷+−]|\\b(?:ratios?|odds|payoffs?|multiples?|factors?|expectancy|averages?|wins?|loss(?:es)?|(?<!\\b(?:per|each|every|same|account) )sizes?|leverage|units?|lots?|contracts?|quantity|distance|width|stops?|risks?|` +
+  `rewards?|reward-to-risk|margin|buffer|room|move|gains?|cushion|target|error|deviation|score|returns?|(?<!\\b(?:opposite|cop(?:y|ied|ying)|mirror(?:ed|ing)|coordinated|automated|hedged) )(?:positions?|trades?)|entry|exit|price|notional|budget|balance|equity|` +
+  `results?|figures?|numbers?|values?|answers?|total|count|streak|ATR|volatility|correlation|days?|hours?|R)(?: (?:is|of|at|to|under|over|below|above|around|near))?)[:\\s]*\\(?$`, "i");
+// how a bare citation is written: what comes before it with what may follow, or what it says
+const CITE_BEFORE = /(?:(?<![A-Za-z√])\((?:[^()\n]{0,60}[,;] ?)?|\[|\b(?:break(?:s|ing)?|broken?|(?:wording|text|words) of|(?:set out|found|listed|written) at|read|check|breach(?:es|ed|ing)?(?: of)?|violat(?:es?|ed|ing|ions? of)|lifts?|overrides?|against|under|per|see|by|from|(?:way|gets?|getting|work) (?:a?round)|in|look at|as) )$/i;
+const CITE_NEXT = /^(?:\s*(?:$|[,.;:)\]!?—–\n]|\((?!\d))|\s+(?:and|or|an?|any|no|you|if you want|the|for the|too|as well|because|since|which|read|bars?|prohibits?)\b)/i;
+const CLAUSE_SAYS = new RegExp(`^,? (?:which |that )?(?:also |both |separately |then )?(?:prohibits?|bars?|bans?|forbids?|rules? (?:it |that |this )?out|sets? (?:out|the (?:age|split|order|refund))|says?|states?|covers?|requires?|permits?|names?|asks?|limits?|appl(?:y|ies)|decides?|settles?|lists?|refunds?|puts? it|allows? (?:one|only|no)\\b|gives?\\b(?! you)|looks? at|counts?\\b(?! as)|leaves?\\b(?! you| room| about| no)|treats?|deals? with|turns? on|talks? about|speaks? (?:of|to)|excludes?|exempts?|mentions?|refers? to|describes?|defines?|cares? about|goes by|answers?|` +
+  `(?:is|are) (?:the (?:clause|one|rule|part|section|place)\\b|what (?:bars?|prohibits?|covers?|says?)\\b|about (?!right|half|twice|double|average|normal|enough|what you|the same|the (?:size|most)|[\\d$]))|(?:is |are )?on (?:where|who|hiding|residen\\w*|location|VPNs?|signals?|refunds?)\\b|for (?:the |your )?(?:profit split|split|refund|entry fee|fee|age)\\b|(?:an?|any|no) VPN\\b)|^,? \\(?read (?:on )?\\d{4}-\\d{2}`, "i");
+// a table's own column of clauses: the cell above it, in the header, says so
+function clauseColumn(all, start, line) {
+  if (!/^\s*\|/.test(line)) return false;
+  const rows = all.slice(0, start).split("\n"); rows.pop();
+  let k = rows.length; while (k > 0 && /^\s*\|/.test(rows[k - 1])) k--;
+  return /^[\s:|-]+$/.test(rows[k + 1] || "") && /\b(?:clauses?|sections?|Terms|ToU)\b/i.test(rows[k].split("|")[line.split("|").length - 1] || "");
+}
+function dropCitedClauses(text, asked) {
+  let t = text.replace(/\[([^\]\n]{1,200})\]\([^)\s]{0,400}\)/g, "$1");   // a link is its words
+  const named = /\b(?:Terms|ToU)\b/.test(t);
+  for (const rx of CLAUSES) t = t.replace(rx, " ");
+  if (!named) return t;
+  return t.replace(LISTED, (m, i, all) => {
+    const start = all.lastIndexOf("\n", i - 1) + 1, line = all.slice(start, i), before = all.slice(Math.max(0, i - 80), i), after = all.slice(i + m.length, i + m.length + 120);
+    if (clauseColumn(all, start, line)) return " ";
+    const is = (where) => m.match(/\d+\.\d+/g).some((k) => CLAUSE_SUBJECT[k].test(where)), label = (line.match(/^\s*(?:[-*•]\s*|\d+[.)]\s*)?([^:|]{3,80})[:—–]\s*$/) || [])[1];
+    const cited = (/^\s*(?:[-*•]\s*|\d+[.)]\s*|#+\s*)?$/.test(line) && /^\s*[:—–]/.test(after)) || /\bnothing in $/i.test(before) || CLAUSE_SAYS.test(after) || ((CITE_BEFORE.test(before) || /\bthat one(?:['’]s| is) $/i.test(before)) && CITE_NEXT.test(after)) ||
+      (label && /^[.,;]?\s*(?:\n|$)/.test(after) && is(label)) || is((after.match(/^ \(([^)]*)\)/) || [])[1] || "") || (i === 0 && /^\./.test(after) && /\b(?:clause|section|rule|part)\b/i.test(asked));
+    return cited && !FIGURE_BEFORE.test(before) && is(all.slice(Math.max(0, i - 240), i + 160) + " " + asked) ? " " : m;
+  });
+}
+const NOT_FIGURES = [/https?:\/\/\S+/g, /\b\d{4}-\d{2}-\d{2}\b/g, new RegExp(`\\b\\d{1,2} ${MONTHS},? \\d{4}\\b`, "g"),
   new RegExp(`\\b${MONTHS} \\d{1,2},? \\d{4}\\b`, "g"), /\b\d{1,2}:\d{2}\b/g, /\bUTC\s?[+−-]\s?\d+\b/g, /\b\d+(?:\([a-z]+\))+/g,
   /\b[sS]\.\s?\d+\b/g, /\b\d+\.[ivx]+\b/g, /\b\d\s?-?\s?(?:step|phase)\b/gi, /\b(?:stage|step|phase|level|section|tier|part|rule)\s\d+\b/gi,
   /^\s*(?:#+\s*)?\d+[.)]\s/gm, /(?<![$\d,.])\b(?:19|20)\d\d\b(?![,.]?\d)/g];
 const NUM_RX = /(?<![\p{L}\p{N}_.])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?=(?:\s?%|R|x|×|k)?(?![\p{L}\p{N}_]))/gu;
 const numbersIn = (t) => [...String(t || "").matchAll(NUM_RX)].map((m) => ({ s: m[1], v: +m[1].replace(/,/g, ""), dec: (m[1].split(".")[1] || "").length }));
-// every number in the tools' inputs and results: [{ input, result }]
-const toolNumbers = (log) => [...new Set((JSON.stringify((log || []).map((t) => [t.input, t.result])).match(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/g) || [])
+// every number in the tools' inputs and results: [{ input, result }]. A clause a tool quotes ("ToU 9.1(b)") is no figure there
+// either: its digits would let "the position is 9.1 units" through
+const TOOL_CLAUSES = [...CLAUSES, new RegExp(`\\(${ONE}(?=[),])`, "g")];
+const toolNumbers = (log) => [...new Set((TOOL_CLAUSES.reduce((s, rx) => s.replace(rx, " "), JSON.stringify((log || []).map((t) => [t.input, t.result]))).match(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/g) || [])
   .map((s) => s.replace(/,/g, "")))];
 
 function unsupportedNumbers(text, allowedTexts, allowedNums) {
   // "min(480,700)" is two numbers, not 480,700
   let t = String(text || "").replace(/\*\*|__|`/g, "").replace(/\b(min|max)\((\d[\d.]*),(\d[\d.]*)\)/g, "$1($2, $3)");
-  t = dropCitedClauses(t, (allowedTexts || []).join(" "));   // before CLAUSES takes the word "Terms" out
+  t = dropCitedClauses(t, (allowedTexts || []).join(" "));
   for (const rx of NOT_FIGURES) t = t.replace(rx, " ");
   const allowed = [...PUBLISHED_NUMBERS, ...(allowedNums || []).map((x) => +String(x).replace(/,/g, "")),
                    ...(allowedTexts || []).flatMap((x) => numbersIn(x).map((n) => n.v))].filter((v) => Number.isFinite(v));

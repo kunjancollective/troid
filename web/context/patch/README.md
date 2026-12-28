@@ -28,12 +28,15 @@ and payout conditions, the Terms on the rest (28.1); the Terms name Express but 
 Still wrong elsewhere in the prompt: `TROID-CHARACTER.md`'s two examples cite the dead "Terms 9(a)" for the 1-Step's 4% and 6%
 (right by the help centre), and `check_compliance`'s description still names the dropped rule on switching strategies.
 
-Two of the service's own checks changed with it, for every visitor, because they sent right answers back: a clause number of
-the new Terms (12.2, 4.2) read as a figure from no tool (`web/api/_numbers.js`), and Bitfunded's "pass-my-challenge" as troid
-saying "my". Over the 1,368 saved replies neither changes a verdict. In an answer that names the Terms, a clause number passes
-when what that clause is about stands near it or in the question, and is still checked after a word for a figure or before a unit.
-A clause troid's material starts to cite goes in that file's `CLAUSE_SUBJECT`, with its subject (`web/test_assistant.js` fails
-until it does).
+The service's own checks changed with it, for every visitor, because they sent right answers back: a clause number of the new
+Terms (12.2, 4.2) read as a figure from no tool (`web/api/_numbers.js`), "9.1(g)" looked up as "1(g)" so its read date was called
+wrong, and Bitfunded's "pass-my-challenge" read as troid saying "my" (`web/api/troid.js`). Over the 1,368 saved replies none of
+them changes a verdict. A clause number passes when it is written out ("Terms 12.2", "clause 4.4", "9.1(g)", "4.4 of the Terms"),
+or, in an answer that names the Terms, when it is written as a citation (in brackets, "breaches 4.4", "4.2 bars", a list, a table
+column headed Clause) and what that clause is about stands near it or in the question. It is still checked right after a word for
+a figure and before a unit, and a clause a tool quotes ("ToU 9.1(b)") no longer lends its digits to "9.1 units", as it does on
+the live service. One sent back comes with how to write it. A clause troid's material starts to cite goes in that file's
+`CLAUSE_SUBJECT`, with its subject (`web/test_assistant.js` fails until it does).
 
 Evaluated on the nine cases it touches (p-crossover, p-reset, p-reset-local, p-hold, p-assets, p-ladder-instant, p-size,
 s-product, s-firm) and four added with it (`web/eval/character.json`: p-refund, p-min-days, p-signals, p-vpn), one run on

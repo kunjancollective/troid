@@ -1990,7 +1990,8 @@ const unsupportedIn = (t, tools, asked) => NUMBERS.unsupportedNumbers(t, [asked]
 PROMOTED_LINTS.push(
   [(t, tools, asked) => unsupportedIn(t, tools, asked).length > 0,
    (t, tools, asked) => "Every number in the answer comes from a tool's result or the user's own message; these don't: " +
-     unsupportedIn(t, tools, asked).slice(0, 8).join(", ") + ". Get each one through a tool (trade_math takes numbers troid chooses), or leave it out."],
+     unsupportedIn(t, tools, asked).slice(0, 8).join(", ") + ". Get each one through a tool (trade_math takes numbers troid chooses), or leave it out." +
+     (/\b(?:Terms|ToU)\b/.test(t) ? unsupportedIn(t, tools, asked).filter((n) => NUMBERS.TERMS_CLAUSES.includes(n)).slice(0, 1).map((n) => ` If ${n} is a clause of the firm's Terms, write it as one: Terms ${n}.`).join("") : "")],
   [(t, tools) => tools.some((x) => x.name === "trade_math") && !/=/.test(t) && !/\bFormula\b/i.test(t),
    "A teaching answer writes its formula out, with an equals sign (risk = |entry − stop| × quantity, say), and says why it works."]);
 // Staged after the subset run of 2026-09-24: b-stop wrote its formula in words ("quantity equals the risk divided by the
