@@ -124,8 +124,9 @@ def by_hand():
        and not pick(view(flat(60, spikes={**three, 30: 104.51})), *zone))
     s = pick(view(flat(60, spikes={20: 96.0, 25: 95.75, 30: 95.5})), *zone)
     ok("support: the same below price", len(s) == 1 and (s[0]["kind"], s[0]["lo"], s[0]["hi"]) == ("support", 95.5, 96.0), s)
-    ok("a zone holds swing highs and lows alike", len(pick(view(
-        flat(40, spikes={20: 104.0, 25: 104.25}) + leg(100.0, 108.0) + flat(30, 108.0, {10: 104.5})), "support")) == 1)
+    flip = lambda *more: pick(view(flat(40, spikes={20: 104.0, 25: 104.25, **{30: x for x in more}}) + leg(  # noqa: E731
+        100.0, 108.0) + flat(30, 108.0, {10: 104.5})), "support")
+    ok("a zone holds swing highs and lows alike", [len(x["bars"]) for x in flip()] == [3], flip())
     first = lambda *p: [(x["lo"], x["hi"], len(x["bars"])) for x in pick(view(flat(  # noqa: E731
         70, spikes={20 + 5 * k: x for k, x in enumerate(p)})), *zone)]
     ok("of zones that share swings, the one with most is drawn; then the narrower; then the one touched last",
@@ -143,6 +144,13 @@ def by_hand():
     z = pick(e.levels(), *zone)
     ok("role change: a close more than 0.25 ATR beyond turns resistance into support, from that bar", len(z) == 1
        and (z[0]["kind"], z[0]["was"], z[0]["changed"]) == ("support", "resistance", at(40)), z)
+    ok("a close beyond two swings is no change of role: there was no zone yet; beyond three it is",
+       ([x["was"] for x in flip()], [x["changed"] for x in flip()], [x["was"] for x in flip(104.125)]) == ([None], [None], ["resistance"]),
+       (flip(), flip(104.125)))
+    late = pick(view(flat(40, spikes={20: 104.0, 25: 104.25}) + [(100.0, 104.7, 99.9, 104.65)] + [(104.65, 104.75, 104.55, 104.65)] * 3
+                     + [(104.65, 108.1, 104.5, 108.0)] + flat(10, 108.0)), "support")
+    ok("nor is one at the bar that makes the third swing, which nobody knows of for 3 bars", [(x["bars"][2], x["was"]) for x in late]
+       == [(at(44), None)], late)
     edge = lambda more: run(flat(40, spikes=three) + [(100.0, 107.0, 99.5, 104.5 + 0.25 * e.atrs[40] + more)])  # noqa: E731
     ok("a close exactly 0.25 ATR beyond is not further than 0.25 ATR: no break, no change of role",
        not [x for x in edge(0.0)[1] if x["event"] == "break"] and [x["kind"] for x in pick(edge(0.0)[0].levels(), *zone)] == ["zone"]
@@ -365,7 +373,7 @@ def right(v, b, k, i_of):
                 s = 1 if x["kind"] == "support" else -1
                 a = sum(max(H(j), C(j - 1)) - min(Lo(j), C(j - 1)) for j in range(m - 13, m + 1)) / 14
                 edge = x["hi"] if s > 0 else x["lo"]
-                if (C(m) - edge) * s <= .25 * a / near or (C(m - 1) - edge) * s > .25 * a * 1.5:
+                if (C(m) - edge) * s <= .25 * a / near or (C(m - 1) - edge) * s > .25 * a * 1.5 or m < js[2] + 3:
                     return "role change", x
         elif x["kind"] == "liquidity" and "prior" in x["name"]:
             unit = 86400 if "day" in x["name"] else 604800

@@ -143,8 +143,9 @@ class Engine:
 
     def _zone_event(self, i, atr):
         """A bounce (price entered a zone and closed back out on the side it came from) or a break (a close more than 0.25 ATR
-        beyond it, from inside or from its other side). One a bar: the lowest zone that qualifies, as tested. turned: whether
-        the break changed the zone's role; a support that price only dipped into was support before and after."""
+        beyond it, from inside or from its other side). One a bar: the lowest zone that qualifies, as tested. levels() draws
+        zones that share no swing, so the event's own zone can overlap a drawn one without being it: a study shows the event's.
+        turned: whether the break changed the zone's role; a support that price only dipped into was support before and after."""
         t, _, h, l, c = self.bars[i]
         pc, P = self.bars[i - 1][4], sorted(p for q in (self.highs, self.lows) for _, p in q)
         for a in range(len(P) - ZONE_SWINGS + 1):
@@ -215,7 +216,8 @@ class Engine:
 
     def _zones(self):
         """Support and resistance. Zones share no swing: the one with most is taken first (then the narrower, then the one
-        touched last). A zone with price inside, or just past it without the close that changes its role, is only a zone."""
+        touched last). A zone with price inside, or just past it without the close that changes its role, is only a zone. was,
+        changed: a change of role since it had three swings; a close beyond it before that changed no zone."""
         i, c = len(self.bars) - 1, self.bars[-1][4]
         pool = sorted([(p, j, "high") for j, p in self.highs] + [(p, j, "low") for j, p in self.lows])
         out = []
@@ -233,6 +235,8 @@ class Engine:
             del pool[best[1]:best[2]]
             lo, hi, made = swings[0][0], swings[-1][0], sorted(s[1] for s in swings)
             here, (last, changed) = (c > hi) - (c < lo), self._role(lo, hi, made[0], i)
+            if changed is not None and changed < made[ZONE_SWINGS - 1] + SWING:
+                changed = None
             zone = dict(kind="support" if here > 0 else "resistance", lo=lo, hi=hi, bars=self._times(made),
                         was=None if changed is None else "resistance" if last > 0 else "support",
                         changed=None if changed is None else self.bars[changed][0])
