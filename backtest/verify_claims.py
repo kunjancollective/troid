@@ -592,8 +592,8 @@ else:
     print("  [DERIVED ] --    audit.json not published yet: the desk's audit line stays hidden")
 # the line as the build writes it (regions.desk_audit, 2026-10-12), for a reader or a crawler without audit.js: it names
 # an audit whose report is in the repo, with that report's run date and count, and no week later than audit.json's. It
-# may trail audit.json by a day (a week's pull request changes audit.json alone; the daily build catches the page up,
-# and audit.js does on load), so it is held to its own report, never to audit.json's figures
+# is held to its own report here; web/test_audit_line.py holds it to audit.json, which a week's pull request moves
+# together with the page (audit.yml; until 2026-12-28 it moved audit.json alone and the page trailed it)
 import regions as _regions
 _al = _re.search(r'<p class="audit" id="audit"([^>]*)>(.*?)</p>', _read("web/public/index.html"), _re.S)
 if _SB.SITE.get("calc_audit") and _al:
