@@ -58,7 +58,7 @@ jobs:
       - name: Every test
         shell: bash
         run: |
-          PY="backtest/test_shadow2.py backtest/phone_check.py
+          PY="backtest/test_shadow2.py backtest/phone_check.py backtest/studies/test_levels.py
               web/test_audit_line.py web/test_calendar_fetch.py web/test_calendar_page.py web/test_chat_page.py
               web/test_compare_static.py web/test_desk.py web/test_desk_aff.py web/test_desk_links.py
               web/test_firm_pages.py web/test_geo.py web/test_glossary_page.py web/test_lang_redirect.py
@@ -77,7 +77,7 @@ jobs:
             echo "::endgroup::"
           done
           # a test file this list does not name is a test no one runs: say so
-          for f in web/test_*.py web/test_*.js backtest/test_*.py; do
+          for f in web/test_*.py web/test_*.js backtest/test_*.py backtest/studies/test_*.py; do
             case " $PY $(printf 'web/%s ' $JS) web/test_desk_webkit.py " in *" $f "*) ;; *) failed="$failed $f(not-listed-in-tests.yml)";; esac
           done
           if [ -n "$failed" ]; then

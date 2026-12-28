@@ -58,6 +58,10 @@ Bitfunded rewrote its Terms on 2026-12-08 (read 2026-12-24): every older clause 
   renders `/sources`; `figures.json` holds the canonical figures and where each is read from; `claim_check.py`, run by
   `verify_claims.py`, fails on a public number with no tier and source, a claim word with no citation, or a page that
   disagrees with `figures.json` (challenge-proof audit, 2026-09-26; exceptions in `claim_allow.json`, each with why).
+- `backtest/studies/` — the daily studies' research, MEASURED and exploratory (`RESULTS.md`, from `sweep_test.py`,
+  `wave_test.py` and `levels_test.py`), and their level engine, `levels.py`: closed 4h bars in, levels out with the bars that
+  made them. It holds no future bar, so no level can look ahead. `test_levels.py` makes RESULTS.md's hunts, bounces and breaks
+  again from it: change a definition and that is a new test, not a fix. Nothing about the studies is published.
 - `.github/workflows/` — `shadow.yml` is the daily loop (16:20 UTC, commits the diff, only on `RESULT: 0 failed`);
   `tests.yml` runs every page and tool test (`web/test_*`, `backtest/test_shadow2.py`, `phone_check.py`) on every pull
   request and fails on a test file it does not list;
