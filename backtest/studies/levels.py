@@ -195,7 +195,7 @@ class Engine:
                 continue
             self.broken[side] = swing
             m = next((x for x in range(i - 1, max(i - ZONE_BARS, -1), -1) if (B[x][4] - B[x][1]) * side < 0), None)
-            if m is None or any(b["candle"] == m and b["side"] == side for b in self.blocks):
+            if m is None or any(b["candle"] == m for b in self.blocks):
                 continue
             lo, hi = B[m][3], B[m][2]
             if not any((B[x][4] < lo if side > 0 else B[x][4] > hi) for x in range(m + 1, i)):
@@ -210,7 +210,7 @@ class Engine:
         if self.far is None or (B[i][price] - B[self.far][price]) * d > 0:
             self.far = i
         elif (B[self.far][price] - B[i][4]) * d >= WAVE_ATR * atr:
-            self.turns = self.turns[-7:] + [(self.far, B[self.far][price])]
+            self.turns = self.turns[-5:] + [(self.far, B[self.far][price])]      # six make a count
             self.leg, back = -d, 3 if d > 0 else 2
             self.far = (min if d > 0 else max)(range(self.far + 1, i + 1), key=lambda x: B[x][back])
 

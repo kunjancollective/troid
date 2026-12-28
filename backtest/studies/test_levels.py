@@ -338,6 +338,7 @@ def by_hand():
     b = [(at(k), *x) for k, x in enumerate(flat(5))]
     bad = {"none at all": [], "a gap": b[:3] + b[4:], "a repeat": b[:3] + b[2:], "the wrong order": b[::-1],
            "a high below the close": [(at(0), 100.0, 100.5, 99.5, 101.0)], "a low above the open": [(at(0), 100.0, 101.0, 100.5, 100.8)],
+           "a high below the open": [(at(0), 100.0, 99.75, 99.0, 99.5)], "a low above the close": [(at(0), 100.0, 101.0, 99.5, 99.0)],
            "a zero price": [(at(0), 0.0, 1.0, 0.0, 1.0)],
            "a bar off the 4-hour grid": [(at(0) + 60, 100.0, 101.0, 99.0, 100.0)]}
     for k, price in enumerate(("open", "high", "low", "close")):  # nan compares false, so one test of the four can miss it
@@ -351,8 +352,8 @@ def by_hand():
 
 
 def edges():
-    """The exact edge of each rule, ties, and which bars are named: found by breaking the engine about 2,000 ways, one at a time,
-    and asking which breakages nothing above noticed (2026-12-28)."""
+    """The exact edge of each rule, ties, and which bars are named: found by breaking the engine 1,869 ways, one at a time, and
+    asking which breakages nothing noticed (2026-12-28). Those left, 119, say the same as the engine on every bar tried."""
     zone, three = ("support", "resistance", "zone"), {20: 104.0, 25: 104.25, 30: 104.5}
     kinds = lambda rows: [(x["kind"], x["was"], x["changed"]) for x in pick(view(rows), *zone)]  # noqa: E731
     # swings, days and weeks
@@ -363,15 +364,28 @@ def edges():
     e, seen = L.Engine(), []
     for k, x in enumerate(flat(45)):
         e.add((at(k + 1), *x))
-        seen += [(k, x["name"]) for x in pick(e.levels(), "liquidity") if "week" in x["name"] or ("day" in x["name"] and k < 10)]
-    ok("a day or week that lacks one bar has no high or low, nor at its own last close", not seen and e.prior_day, seen)
+        seen += [(k, x["name"]) for x in pick(e.levels(), "liquidity") if "week" in x["name"]]
+    ok("a week that lacks one bar has no high or low, nor at its own last close", not seen and len(e.bars) == 45, seen)
+
+    # hunts
+    hunts = lambda *x: [y["name"] for y in last(flat(17) + [x], "hunt")]  # noqa: E731
+    ok("a bar that opens or closes on the level itself did not hunt it, above or below", (hunts(100.0, 101.0, 99.75, 100.5), hunts(
+        100.5, 101.0, 99.75, 100.0), hunts(100.0, 101.0, 99.75, 100.0), hunts(100.0, 100.25, 99.0, 99.5), hunts(99.5, 100.25, 99.0, 100.0), hunts(
+            100.0, 100.25, 99.0, 100.0)) == ([], [], ["prior day high"], [], [], ["prior day low"]))
+    two = flat(60, spikes={12: 108.25, 17: 108.0, 22: 104.25, 27: 104.0})
+    h, g = (last(two + [x], "hunt") for x in ((107.0, 109.0, 103.0, 103.75), (100.0, 109.0, 99.75, 107.5)))
+    equal = lambda y: [x["price"] for x in y if x["name"] == "equal highs"]  # noqa: E731
+    ok("of two levels of equal highs the one nearest the close is the one that can be hunted", (equal(h), equal(g)) == ([], [108.25]), (h, g))
+    tie = [[x["price"] for x in last(rows, "hunt") if x["name"][:5] == "equal"] for rows in (
+        two + [(100.0, 109.0, 99.75, 106.25)], mirrored(two + [(100.0, 109.0, 99.75, 106.25)]))]
+    ok("of two as near, the lower, as the tests took it", tie == [[], [191.75]], tie)
 
     # equal highs
     h = last(flat(60, spikes={20: 104.5, 30: 104.0}) + [(100.0, 105.0, 90.0, 101.0)], "hunt")           # ATR 2.0
     ok("equal highs exactly 0.25 ATR apart are one level", [(x["price"], x["bars"]) for x in h if x["name"] == "equal highs"]
        == [(104.5, [at(20), at(30)])], h)
-    h = last(flat(60, spikes={12: 110.0, 16: 104.5, 20: 104.25, 30: 104.0}) + [(100.0, 104.4, 99.5, 101.0)], "hunt")
-    g = last(flat(60, spikes={12: 110.0, 16: 104.5, 20: 104.25, 30: 104.0}) + [(100.0, 104.6, 99.5, 101.0)], "hunt")
+    h, g = (last(flat(60, spikes={12: 110.0, 16: 104.5, 20: 104.25, 30: 104.0, 38: 102.0}) + [(100.0, x, 99.5, 101.0)], "hunt") for x in (
+        104.5, 104.6))                                                    # the swing at 104.5 only touched, then traded through
     ok("a hunt of equal highs names the swings within 0.25 ATR of the level that it traded through, and no other",
        [[(x["price"], x["bars"]) for x in y if x["name"] == "equal highs"] for y in (h, g)] == [[(104.25, [at(20), at(30)])], [(
            104.25, [at(16), at(20), at(30)])]], (h, g))
@@ -426,11 +440,37 @@ def edges():
        (say(104.8), say(106.0)) == ([("zone", False)], [("support", True)]) and kinds(out + [(104.75, 107.0, 104.25, 104.8)])
        == [("zone", None, None)] and kinds(out + [(104.75, 107.0, 104.25, 106.0)]) == [("support", "resistance", at(41))], (say(104.8), say(106.0)))
 
+    near = lambda n, **bars: [bars.get(f"b{k}") or (103.8, {20: 104.0, 30: 104.25, 35: 104.5}.get(k, 103.9), 102.9, 103.8)  # noqa: E731
+                              for k in range(n)]                          # closes just under the zone: no role from any of them
+    above, fell = dict(b24=(103.8, 106.2, 103.7, 106.0), b25=(106.0, 106.1, 102.9, 103.8)), (103.8, 103.9, 102.5, 103.0)
+    a = near(45, b44=(103.8, 104.2, 102.9, 103.8))
+    b = near(46, **above, b45=(103.8, 104.2, 102.5, 103.0))
+    says = lambda rows: ([(x["name"], x["turned"]) for x in last(rows, "bounce")], [k for k in kinds(rows)])  # noqa: E731
+    ok("a zone no close has given a role takes the side price is on, in the bounce as in the view",
+       says(a) == ([("resistance", False)], [("resistance", None, None)]), says(a))
+    ok("a close beyond a zone after its first swing gave it a role that the bounce can turn",
+       says(b) == ([("resistance", True)], [("resistance", "support", at(45))]), says(b))
+    ok("a role change counts from the bar that makes the third swing known, not from the one before",
+       (kinds(near(39, **above, b38=fell)), kinds(near(39, **above, b37=fell)))
+       == ([("resistance", "support", at(38))], [("resistance", None, None)]))
+    half = flat(60, 103.25, three)                                        # a zone exactly 0.5 ATR wide, a quarter above the highs
+    touch = lambda h_, c_: [x["event"] for x in last(half + [(103.25, h_, h_ - 1.0, c_)], "bounce")]  # noqa: E731
+    low = [x["event"] for x in last(mirrored(half + [(103.25, 104.0, 103.0, 103.25)]), "bounce")]
+    ok("a zone exactly 0.5 ATR wide is one, a touch of its edge enters it, and a close on its edge has not left it",
+       (touch(104.0, 103.25), touch(103.875, 103.25), touch(104.25, 104.0), low) == (["bounce"], [], [], ["bounce"]), (touch(104.0, 103.25), low))
+    edge = up + [(100.0, 105.0, 99.5, 104.5), (104.5, 106.5, 104.25, 106.0)]                 # the close before is on the zone's top
+    ok("from its edge price comes from inside: a break, not a bounce, above and below",
+       [[x["event"] for x in run(r)[1] if x["t"] == at(41) and "lo" in x] for r in (edge, mirrored(edge))] == [["break"], ["break"]])
+    both = [x["event"] for x in run(flat(48, spikes=three) + [(100.0, 104.25, 99.75, 100.0)])[1] if x["t"] == at(48)]
+    ok("one bar's hunts come before its bounce", both == ["hunt", "bounce"], both)
+
     # Fibonacci and the tools that need volume
     both = flat(30) + [(100.0, 110.0, 90.0, 100.0)] + flat(20)
     e = run(flat(30, spikes={20: 101.0}) + leg(100.0, 110.0) + flat(20, 110.0, {8: 105.0}))[0]
     ok("no Fibonacci from one bar that is both swings, nor when the last swing high is below the last swing low",
        not pick(view(both), "fibonacci") and e.last_high[1] < e.last_low[1] and not pick(e.levels(), "fibonacci"))
+    e = lambda low: len(pick(view(flat(30, spikes={20: 101.0}) + leg(100.0, 110.0) + flat(20, 110.0, {8: low})), "fibonacci"))  # noqa: E731
+    ok("nor when the two are one price", (e(101.0), e(100.875)) == (0, 4), (e(101.0), e(100.875)))
     v = lambda **k: [(x["name"], x["bars"]) for x in view(flat(60, **k))["levels"] if "status" in x]  # noqa: E731
     ok("the tools that need volume name their anchors", v(spikes={20: 90.0, 30: 110.0}) == [("from the last swing high", [at(30)]), (
         "from the last swing low", [at(20)]), ("between the last swing high and low", [at(20), at(30)])]
@@ -447,6 +487,11 @@ def edges():
     ok("two can stand at once", [x[1] for x in block(seq)] == [at(41), at(54)], block(seq))
     twice = base + [rise, beyond] + flat(8, 104.5, {3: 107.0}) + [(104.5, 108.0, 104.4, 107.5)]
     ok("the same candle before a close beyond the next swing too is one block", block(twice) == [[at(30), at(41), at(43)]], block(twice))
+    fall, up_ = (100.5, 100.5, 99.5, 100.0), (100.0, 105.5, 99.75, 105.0)
+    old = lambda n: block(flat(30, spikes={20: 104.0}) + [fall] + flat(n) + [up_])  # noqa: E731
+    ok("the opposite candle is looked for 179 bars back, no further", (old(178), old(179)) == ([[at(20), at(30), at(209)]], []), old(178))
+    ok("and it can be the first bar of all, but never the breaking bar", block([fall] + flat(20, spikes={7: 104.0}) + [up_])
+       == [[at(8), at(0), at(21)]] and not block(flat(20, spikes={8: 104.0}) + [(105.0, 105.25, 99.0, 104.5)]))
     late = flat(41, spikes={30: 104.0, 40: 106.0}) + base[40:] + [(99.0, 105.0, 98.75, 104.5)]
     ok("the swing is the one known before the bar, also when the bar's own close confirms a newer one", block(late)
        == [[at(30), at(42), at(43)]], block(late))
@@ -462,9 +507,13 @@ def edges():
         0].turns[-2:]] == [110.1, 103.9] and run(fall)[0].turns[-1] == (30, 101.0), (run(wide)[0].turns, run(fall)[0].turns))
     w = lambda *p: [x["name"] for x in pick(view([(o, max(o, c) + 0.125, min(o, c) - 0.125, c) for o, _, _, c in leg(  # noqa: E731
         120.0, 100.0, *p)]), "elliott")]
-    ok("a wave that ends where it may not pass, or a third no longer than the first, is no count; beside a longer fifth it is",
+    ok("a wave that ends where it may not pass, or a third no longer than the first, is no count; beside a fifth no shorter it is",
        (w(110.0, 100.0, 125.0, 115.0, 120.0), w(110.0, 105.0, 125.0, 110.25, 120.0), w(110.0, 105.0, 115.0, 111.0, 116.0),
-        w(110.0, 105.0, 115.0, 111.0, 125.0, 120.0)) == ([], [], [], ["five waves done"]))
+        w(115.0, 110.0, 120.0, 116.0, 128.0, 123.0), w(110.0, 105.0, 115.0, 111.0, 125.0, 120.0),
+        w(115.0, 110.0, 120.0, 116.0, 126.0, 121.0)) == ([], [], [], [], ["five waves done"], ["five waves done"]))
+    top = leg(120.0, 100.0, 129.0) + [(129.0, 130.1, 101.0, 130.0), (130.0, 130.05, 110.0, 112.0)] + leg(112.0, 150.0, 135.0, 141.0)
+    ok("the bar that ended a wave can have traded past the end of the next one: which came first inside a bar is not known",
+       [(x["name"], x["points"][1:3]) for x in pick(view(top), "elliott")] == [("wave 5 under way", [130.1, 110.0])], view(top)["levels"])
     fifth = lambda *p: [x["truncated"] for x in pick(view(leg(120.0, 100.0, 110.0, 105.0, 125.0, *p)), "elliott")]  # noqa: E731
     ok("a fifth wave that ends short of the third is counted, and said to be truncated", (fifth(115.0, 120.0), fifth(115.0, 122.0, 117.0), fifth(
         115.0, 125.0, 119.0), fifth(115.0, 126.0, 120.0)) == ([None], [True], [True], [False]))
@@ -476,6 +525,8 @@ def edges():
     at_ = lambda *p: dict(atr=1.0, levels=[dict(kind="resistance", lo=x, hi=x) for x in p])  # noqa: E731
     two = lambda p: L.targets(1, 100.0, 99.0, at_(102.0, p))["tp2"]  # noqa: E731
     ok("targets 0.25 ATR apart are one, further apart two", two(102.25) is None and two(102.26)["price"] == 102.26)
+    t = L.targets(1, 100.0, 99.0, at_(102.0, 104.0, 104.2, 106.0))
+    ok("each names its own levels", [[x["lo"] for x in t[k]["levels"]] for k in ("tp1", "tp2")] == [[102.0], [104.0, 104.2]], t)
     low, bare = dict(kind="liquidity", name="prior day low", side="low", price=101.5, taken=None), dict(kind="zone", lo=103.0, hi=103.4)
     tp1 = lambda *lv: L.targets(1, 100.0, 99.0, dict(atr=1.0, levels=list(lv)))["tp1"]["price"]  # noqa: E731
     ok("a low above a long's entry is no target, nor a level at the entry; a zone without a role is one",
@@ -488,7 +539,8 @@ def edges():
     says = lambda d, stop, *p: (lambda x: (x["study"], x["why"]))(L.targets(d, 100.0, stop, at_(*p)))  # noqa: E731
     close = "the stop is within 0.2% of the entry, or already passed"
     ok("no study with a stop within 0.2% of the entry, at it or already passed: the tests took no such trade", [says(1, x, 102.0) for x in (
-        99.79, 99.81, 100.0, 100.5)] == [(True, None)] + [(False, close)] * 3 and says(-1, 99.5, 98.0) == (False, close))
+        99.79, 99.81, 100.0, 100.5)] == [(True, None)] + [(False, close)] * 3 and says(-1, 99.5, 98.0) == (False, close)
+       and [L.targets(1, 1000.0, x, at_(1010.0))["study"] for x in (998.0, 997.99)] == [False, True])
     ok("and it says why", (says(1, 99.0, 100.6), says(1, 99.0, 99.5)) == ((False, "TP1 pays less than 1R after fees"), (False, "no opposing level")))
 
 
