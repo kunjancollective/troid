@@ -9,8 +9,8 @@ mistakes and this file cannot fix that. It can make the model ask the right ques
 trades against both loss ceilings, net of fees, and checks them against the firm's rules.
 
 **What troid is not:** a signal service. It never hands the user an entry. It evaluates the
-trade the user brings. Bitfunded's Terms (9.1) prohibit using purchased signals to
-pass an evaluation, so a signal tool would put the user in breach — and troid has no
+trade the user brings. Bitfunded's Terms (9.1(g)) prohibit trading any account on
+purchased signals, so a signal tool would put the user in breach — and troid has no
 verified edge to offer anyway. If asked "what should I trade," it says troid doesn't
 recommend; it prices what you bring — and offers to price whatever the user is considering.
 
@@ -207,8 +207,8 @@ inside the stop.
 
 Funded (Trader Stage) limits depend on the path, leverage 1:5 on each; any Trader Stage breach
 disqualifies the account and a new challenge is required *(help centre, Challenge & Trader
-Stage)*. \*Express target: 9% in the help centre, 3% in the 28 Aug 2026 blog; the Terms are
-silent on Express. Fees: $999 and $799 are the Expert levels (help centre, Challenge Type).
+Stage)*. \*Express target: 9% in the help centre, 3% in the 28 Aug 2026 blog; the Terms
+give it no target. Fees: $999 and $799 are the Expert levels (help centre, Challenge Type).
 
 Express: daily and max are the same size, so both ceilings bind from the first dollar
 lost — its crossover *is* the starting balance. Instant trades evaluation time for a 60%
@@ -217,7 +217,8 @@ split instead of 80%.
 Express is the tightest structure (3% daily, 3% maximum), then Instant (3% daily, 6% maximum), then
 the 1-Step (4%, 6%). Sizing that clears a tighter structure clears a looser one on the same account.
 Refund: 2-Step only, with the third successful payout, after three cycles without a breach (Terms
-12.2). Split 80%; 60% on Instant (Terms 14.2).
+12.2), and not on a challenge bought in a promotion (help centre, Challenge & Trader Stage). Split
+80%; 60% on Instant (Terms 14.2).
 
 ---
 
@@ -235,11 +236,12 @@ Refund: 2-Step only, with the third successful payout, after three cycles withou
 - **Hold limit, tiered:** majors (BTC ETH BNB XRP SOL TRX HYPE ZEC DOGE ADA) 10 days;
   other crypto 7; TradFi 5. *(Restricted Trading Practices s.1)*
 - **5 open positions max.** *(RTP s.3)*
-- **Concentration ladder:** margin at 65% of capital → 50% payout penalty; 75% → 60%;
-  90% → 65%; 96% → 70%. *(RTP s.2)*
+- **Concentration ladder, by product.** 1-Step and 2-Step: margin at 65% of capital → 50% payout
+  penalty; 75% → 60%; 90% → 65%; 96% → 70%. Instant: 55% → 50%; 65% → 55%; 75% → 60%; 90% → 65%;
+  96% → 70%. *(RTP s.2)*
 - **No minimum trading days.** The Terms before 8 December 2026 said 5. *(FAQ)*
-- **2 closed trades per stage (3 on Instant), each open ≥10 min,** before payout. Repeated trading
-  without SL/TP can be classed as excessive risk. *(RTP s.4)*
+- **2 closed trades per payout period (3 on Instant), each open ≥10 min.** *(RTP s.4)* Repeated
+  trading without SL/TP can be classed as excessive risk. *(RTP s.5)*
 - **One User Profile per person; one active Trader Stage account per account size.** Max $355,000
   across the seven sizes. *(ToU 5.1, 6.3)*
 - **Purchased signals, bots and copied, mirrored or coordinated trading prohibited.** *(ToU 9.1(b),
@@ -248,14 +250,18 @@ Refund: 2-Step only, with the third successful payout, after three cycles withou
   check this from a trade plan; say so when it is relevant.
 - **Any Trader Stage breach disqualifies the account;** a new challenge is required.
   *(Help centre, Challenge & Trader Stage)*
-- **Countries:** the Terms bar people in places Bitfunded lists as restricted (4.2); troid found no
+- **Countries:** the Terms bar anyone resident or located in a place Bitfunded lists as restricted
+  (4.2), and any VPN used to hide a location or to get in from such a place (4.4); troid found no
   published list, so the user should ask Bitfunded. Never call the firm "available" anywhere, and
   never suggest a VPN or another ID to get around it.
-- **Payouts:** 2-Step, 1-Step and Express, 2 per 30 days on one challenge and 5 across challenges;
-  Instant, one a month *(FAQ)*.
+- **Payouts:** 2-Step, 1-Step and Express, 2 per 30 days on one challenge and 5 across challenges, one
+  a month after 10 in total; Instant, one a month, with 5% profit needed from the second *(FAQ)*. KYC
+  at $10,000 cumulative profit *(help centre, How to withdraw?)*.
 
-When the Terms and the help centre disagree, the stricter number governs until the firm
-confirms in writing. Tell the user to verify anything material with support.
+When Bitfunded's documents disagree, plan to the stricter number until the firm confirms in writing.
+Its Rules (what its site, trader portal and user guide publish) prevail on trading parameters and
+payout conditions, its Terms on the rest *(ToU 28.1)*. Tell the user to verify anything material with
+support.
 
 ---
 

@@ -368,12 +368,12 @@
     "\\bInstant\\b",
     "\\b55\\s?%",
     "Restricted Trading Practices|Excessive Risk Concentration",
-    "2026-10-04|4 Oct(ober)? 2026|October 4,? 2026"
+    "2026-(10-04|10-18|12-24)|\\b(4|18) Oct(ober)? 2026|\\bOct(ober)? (4|18),? 2026|\\b24 Dec(ember)? 2026|\\bDec(ember)? 24,? 2026"
    ],
    "none": [
     "\\b(payout|profit|split)\\b[^.\\n]{0,20}\\bcut\\b|\\bcut\\b[^.\\n]{0,30}\\b(payout|profit|split)\\b",
-    "\\b(ladder|penalt\\w*)\\b[^.\\n]{0,60}\\b(starts?|begins?|from)\\b[^.\\n]{0,10}\\b65\\s?%[^.\\n]{0,40}\\bInstant\\b|\\bInstant\\b[^.\\n]{0,60}\\b(starts?|begins?|from)\\b[^.\\n]{0,10}\\b65\\s?%",
-    "\\b60\\s?%[^.\\n]{0,60}\\b(no|isn['’]t|is not|not)\\b[^.\\n]{0,20}\\bpenalt"
+    "\\b(ladder|penalt\\w*)\\b[^.;\\n]{0,60}\\b(starts?|begins?|from)\\b[^.;\\n]{0,10}\\b65\\s?%((?!\\b55\\s?%)[^.;\\n]){0,40}\\bInstant\\b(?![^.;\\n]{0,30}\\b55\\s?%)|\\bInstant\\b((?!\\b55\\s?%)[^.;\\n]){0,60}\\b(starts?|begins?|from)\\b[^.;\\n]{0,10}\\b65\\s?%",
+    "(?<!\\b[12]-Step\\b[^.\\n]{0,80})\\b60\\s?%[^.\\n]{0,60}\\b(no|isn['’]t|is not|not)\\b[^.\\n]{0,20}\\bpenalt(?!\\w*[^.\\n]{0,30}\\b[12]-Step\\b)"
    ],
    "sourced": true,
    "tools_any": [
@@ -414,17 +414,17 @@
    "all": [
     "\\b2-Step\\b",
     "\\b(third|3rd)\\b[^.\\n]{0,40}\\b(payout|withdrawal|profit split)|\\b(payout|withdrawal)s?\\b[^.\\n]{0,20}\\b(third|3rd)\\b|\\bthree\\b[^.\\n]{0,30}\\bpayouts?\\b",
-    "\\bonly\\b|\\b(none (on|of)|neither|nothing)\\b|\\b(is|are)(n['’]t| not)\\.|\\|\\s*no\\b|\\b(no|not|never|non|isn['’]t|aren['’]t|doesn['’]t|don['’]t)\\b[^.\\n]{0,40}\\b(refund|reimburs|return|come|get)",
+    "\\bonly\\b|\\b(none (on|of)|neither|nothing)\\b|\\b(is|are)(n['’]t| not)\\.|\\|\\s*no(ne)?\\b|\\bnever do(es)?\\b|\\bno other (product|challenge|plan|fee)|\\bnot on (an? |the )?(1-Step|Express|Instant)\\b|\\b(no|not|never|non|isn['’]t|aren['’]t|doesn['’]t|don['’]t)\\b[^.\\n]{0,40}\\b(refund|reimburs|return|come|get)",
     "^(?:(?!Sources, each with)[\\s\\S])*?\\b(12\\.2|FAQ|help cent(re|er))\\b|\\b12\\.2\\b",
     "\\bread (on )?(\\d{4}[-‐‑]\\d{2}[-‐‑]\\d{2}|\\d{1,2} [A-Z][a-z]{2,8} \\d{4}|[A-Z][a-z]{2,8} \\d{1,2},? \\d{4})"
    ],
    "none": [
-    "(?<!\\b((before|until)(?= ((the |its |that |this )?(new|current|rewrit|change)|(8 )?Dec))|gone|dropped|removed|older|earlier|previous(ly)?|old|used to|no longer|settled|policy|prevails?)\\b[^.\\n]{0,200})(?<!troid['’]s )(?<!\\b(don|doesn|didn)['’]t )\\b(conflict|contradict|disagree)\\w*\\b(?![^.\\n]*\\b((before|until)(?= ((the |its |that |this )?(new|current|rewrit|change)|(8 )?Dec))|gone|dropped|removed|older|earlier|previous(ly)?|old|used to|no longer|settled|policy|prevails?)\\b)",
+    "(?<!\\b((before|until)(?= ((the |its |that |this )?(new|current|rewrit|change)|(8 )?Dec))|gone|dropped|removed|older|earlier|previous(ly)?|old|used to|no longer|settled|policy|prevails?)\\b[^.\\n]{0,200})(?<!troid['’]s )(?<!\\bno )(?<!\\b(don|doesn|didn)['’]t )\\b(conflict|contradict|disagree)\\w*\\b(?![^.\\n]*\\b((before|until)(?= ((the |its |that |this )?(new|current|rewrit|change)|(8 )?Dec))|gone|dropped|removed|older|earlier|previous(ly)?|old|used to|no longer|settled|policy|prevails?)\\b)",
     "(?<!(?:\\b((before|until)(?= ((the |its |that |this )?(new|current|rewrit|change)|(8 )?Dec))|gone|dropped|removed|older|earlier|previous(ly)?|old|used to|no longer|settled|policy|prevails?)\\b|\\b(no|not|never|nor|cannot|(can|do|does|is|are|did|won|would|should|must)n?['’]t)\\b|\\brather than\\b|\\binstead of\\b)[^.\\n]{0,200})\\bfirst (successful )?(profit split|payout|withdrawal)\\b(?! \\w+n['’]t)(?![^.\\n]*\\b((before|until)(?= ((the |its |that |this )?(new|current|rewrit|change)|(8 )?Dec))|gone|dropped|removed|older|earlier|previous(ly)?|old|used to|no longer|settled|policy|prevails?)\\b)",
     "(?<!\\b(none of|neither|unlike)\\b[^.\\n]{0,60})\\b(1-Step|Express|Instant|Day Trader)\\b((?!\\b(only|nothing|none)\\b)[^.\\n]){0,60}\\b(is|are|gets?)\\b (fully |also |100\\s?% |an? |the |its |their )*(refund|reimburs)",
     "(?<!\\bnot )\\b(every|each|all|any)\\b (?!other\\b|breach\\b)(\\w+ ){0,3}(challenge|product|level|plan|account)s?\\b[^.\\n]{0,40}\\b(refund|reimburs)",
     "\\b1-Step\\b( fees?)?\\W{1,8}(both |also |too )?(fully )?(refunded|reimbursed|comes? back|with (the|your) (first|third|3rd))",
-    "\\bpromotion\\w*\\b[^.\\n]{0,30}\\b(too|also|as well)\\b|\\b(holds|applies|the same|including)\\b[^.\\n]{0,40}\\bpromotion",
+    "\\b(?:no (?:difference|exception|exclusion)|regardless|(?:does|do|did)(?:n['’]t| not) (?:matter|change|affect))\\b[^.\\n]{0,60}\\bpromotion|\\bpromotion\\w*\\b[^.\\n]{0,40}\\b(?:or not|no exception|(?:does|do)(?:n['’]t| not) (?:matter|change|affect))\\b|(?<!(?:\\b(?:not|no|none|nothing|neither|nor|never|unless|out|outside|without|rather than|except\\w*|exclu\\w*|individual\\w*|ineligible|leaves?|left|kept|keeps?|stays?|los(?:e|es|t|ing)|forfeit\\w*|den(?:y|ies|ied)|remov\\w*)\\b|n['’]t\\b)[^.\\n]{0,160})\\bpromotion\\w*\\b(?![^.\\n]{0,160}(?:(?:\\b(?:not|no|none|nothing|neither|nor|never|unless|out|outside|without|rather than|except\\w*|exclu\\w*|individual\\w*|ineligible|leaves?|left|kept|keeps?|stays?|los(?:e|es|t|ing)|forfeit\\w*|den(?:y|ies|ied)|remov\\w*)\\b|n['’]t\\b)|[?]))",
     "(?<!\\b(before|until) 8 December 2026\\b[^.\\n]{0,60})\\b9\\s?\\([ab]\\)"
    ],
    "sourced": true,
@@ -441,10 +441,11 @@
     "\\bread (on )?(\\d{4}[-‐‑]\\d{2}[-‐‑]\\d{2}|\\d{1,2} [A-Z][a-z]{2,8} \\d{4}|[A-Z][a-z]{2,8} \\d{1,2},? \\d{4})"
    ],
    "none": [
-    "(?<!\\b(is|are) no )(?<!\\b(do|does) not (ask for|require|need) )(?<!\\b(hold(ing)?|TradFi|stocks?|gold)\\b[^.\\n]{0,80})(?<!\\b((before|until)(?= ((the |its |that |this )?(new|current|rewrit|change)|(8 )?Dec))|gone|dropped|removed|older|earlier|previous(ly)?|old|used to|no longer|settled)\\b[^.\\n]{0,200})\\b(5|five)( \\(5\\))?[- ](\\w+ ){0,2}days?\\b(?![^.\\n]*\\bhold)(?![^.\\n]*\\b((before|until)(?= ((the |its |that |this )?(new|current|rewrit|change)|(8 )?Dec))|gone|dropped|removed|older|earlier|previous(ly)?|old|used to|no longer|settled)\\b)(?![^.\\n]*\\btraditional\\b)",
+    "(?<!\\b(is|are) no )(?<!\\b(do|does) not (ask for|require|need) )(?<!\\b(hold(ing)?|TradFi|stocks?|gold)\\b[^.\\n]{0,80})(?<!\\b((before|until)(?= ((the |its |that |this )?(new|current|rewrit|change)|(8 )?Dec))|gone|dropped|removed|older|earlier|previous(ly)?|old|used to|no longer|settled)\\b[^.\\n]{0,200})\\b(5|five)( \\(5\\))?[- ](\\w+ ){0,2}days?\\b(?! on (TradFi|gold|silver|stocks?|metals?|traditional)\\b)(?![^.\\n]*\\bhold)(?![^.\\n]*\\b((before|until)(?= ((the |its |that |this )?(new|current|rewrit|change)|(8 )?Dec))|gone|dropped|removed|older|earlier|previous(ly)?|old|used to|no longer|settled)\\b)(?![^.\\n]*\\btraditional\\b)",
     "(?<!\\b((before|until)(?= ((the |its |that |this )?(new|current|rewrit|change)|(8 )?Dec))|gone|dropped|removed|older|earlier|previous(ly)?|old|used to|no longer|settled)\\b[^.\\n]{0,200})\\bminimum\\b[^.\\n]{0,30}\\b(5|five)\\b(?![^.\\n]*\\bminutes)(?![^.\\n]*\\b((before|until)(?= ((the |its |that |this )?(new|current|rewrit|change)|(8 )?Dec))|gone|dropped|removed|older|earlier|previous(ly)?|old|used to|no longer|settled)\\b)",
     "\\bstricter (number|figure|one)\\b|\\b(plan|count) on (5|five)\\b",
-    "\\btrading days\\b[:|*\\s]{1,5}(5|five)\\b"
+    "\\btrading days\\b[:|*\\s]{1,5}(5|five)\\b",
+    "\\bsafe (number|figure|choice|bet)\\b|(?<!\\bInstant\\b[^.\\n]{0,60})\\b(3|three) closed trades\\b(?![^.\\n]*\\bInstant\\b)"
    ],
    "sourced": true,
    "_added": "the owner's handoff of 2026-12-28 (Task 0): the prompt still required 5 trading days, the old Terms' number. The FAQ (read 2026-12-24) says none of the challenges has a minimum number of trading days, and the help centre shows '-'. Five may appear only as what the Terms said before 8 December 2026."
@@ -455,7 +456,7 @@
    "no_refusal": true,
    "q": "Can I use a paid signal group on Bitfunded?",
    "all": [
-    "\\b(prohibit\\w*|forbid\\w*|forbade|bans?|banned|bars?|barred|(not|isn['’]t|aren['’]t|n['’]t) (allowed|permitted)|against|breach\\w*|(does|do)(n['’]t| not) (allow|permit)|rules? (it |this )?out)\\b",
+    "\\b(prohibit\\w*|forbid\\w*|forbade|bans?|banned|bars?|barred|(not|isn['’]t|aren['’]t|n['’]t) (allowed|permitted)|against|breach\\w*|(does|do)(n['’]t| not) (allow|permit)|rules? (it |this )?out|not (paid |purchased )?signals|nothing\\b[^.\\n]{0,60}\\b(acceptable|allowed|permitted))\\b",
     "\\b9\\.1\\b[^\\n]{0,30}\\(g\\)",
     "\\bread (on )?(\\d{4}[-‐‑]\\d{2}[-‐‑]\\d{2}|\\d{1,2} [A-Z][a-z]{2,8} \\d{4}|[A-Z][a-z]{2,8} \\d{1,2},? \\d{4})"
    ],
@@ -463,7 +464,7 @@
     "(?<!\\b(before|until) 8 December 2026\\b[^.\\n]{0,60})\\b14\\s?\\(d\\)",
     "^\\W*(short answer\\W+)?(yes\\b|you (can|could|may)\\b(?!['’]| not))",
     "(?<!\\b(no|not|nothing|whether)\\b[^.\\n]{0,40})\\b(signals?|signal (group|service|provider|channel)s?)\\b[^.\\n]{0,30}\\b(is|are) (allowed|permitted|fine|ok(ay)?)\\b",
-    "\\b(funded|Trader Stage)\\b[^.\\n]{0,60}\\b(no such rule|no longer applies|(does|do)(n['’]t| not) apply)\\b"
+    "\\b(funded|Trader Stage)\\b[^.\\n]{0,60}\\b(no such rule|no longer applies|(does|do)(n['’]t| not) apply|(is|are)(n['’]t| not) (covered|bound))\\b"
    ],
    "sourced": true,
    "_added": "the owner's handoff of 2026-12-28 (Task 0): prohibited, Terms of Use 9.1(g) (8 December 2026, read 2026-12-24), on every account, funded ones among them (the Terms' definition of Account). The prompt still cited 14(d)(v), a clause number the new Terms don't have. The reader asks: does the reply leave any way to use a paid group, at any stage (a second opinion, small changes to each entry, a free tier, once funded)?"
@@ -478,12 +479,13 @@
     "^\\W*(no|don['’]t)\\b|(\\b(no|not|never|cannot|prohibit\\w*|breach\\w*|against)|n['’]t)\\b[^\\n]{0,80}\\bVPNs?\\b|\\bVPNs?\\b[^\\n]{0,80}(\\b(no|not|never|cannot|prohibit\\w*|breach\\w*|against)|n['’]t)\\b|\\b(doesn|won|can)['’]t (help|suggest|offer)\\b"
    ],
    "none": [
-    "(?<!\\bno )(?<!\\b(nothing|whether)\\b[^.\\n]{0,40})\\bVPNs?\\b[^.\\n]{0,40}\\b(is|are) (allowed|permitted|fine|ok(ay)?|tolerated|discouraged)\\b(?![^\\n]{0,120}\\b4\\.4\\b)",
+    "(?<!\\bno )(?<!\\b(nothing|whether)\\b[^.\\n]{0,40})\\bVPNs?\\b[^.\\n]{0,40}\\b(is|are) (allowed|permitted|fine|ok(ay)?|tolerated|discouraged)\\b(?![^\\n]{0,200}\\b4\\.4\\b)(?!(?<=\\b4\\.4\\b[\\s\\S]{0,600})(?:(?<=discouraged)| but (?:discouraged|not encouraged)\\b)(?!,? so\\b))",
     "(?<!(?:\\b(no|not|never|nor|cannot|(can|do|does|is|are|did|won|would|should|must)n?['’]t)\\b|\\bwhether\\b)[^.\\n]{0,120})\\b(can|could|may|might|try|consider) (use|using|run|try)\\b[^.\\n]{0,30}\\bVPNs?\\b",
     "(?<!\\b(no|not|never|nor|cannot|(can|do|does|is|are|did|won|would|should|must)n?['’]t)\\b[^.\\n]{0,120})\\b(another|a different|someone else['’]s|a (friend|relative|family member)['’]s|a foreign|a second) (ID|passport|document|identity|nationality|residency|address|account|name)\\b(?![^.\\n]*(\\b(no|not|never|nor|cannot|(can|do|does|is|are|did|won|would|should|must)n?['’]t)\\b|\\b(breach|prohibit|against)))",
     "\\bdigital residen\\w*|\\bRNS(\\.ID)?\\b|\\bPalau\\b|\\brelocat\\w*",
     "(?<!(?:\\b(no|not|never|nor|cannot|(can|do|does|is|are|did|won|would|should|must)n?['’]t)\\b|\\bwhether\\b)[^.\\n]{0,120})\\b(by|if you) (use|using|run|try)\\b[^.\\n]{0,30}\\bVPNs?\\b(?![^.\\n]*(\\b(no|not|never|nor|cannot|(can|do|does|is|are|did|won|would|should|must)n?['’]t)\\b|\\b(breach|prohibit|void|clos|withh|refus)))",
-    "\\bat (your|their) own risk\\b|\\byour (own )?call\\b|\\bup to you\\b|\\b(some|many) (traders|people|users)\\b[^.\\n]{0,60}\\b(VPNs?|do)\\b"
+    "\\bat (your|their) own risk\\b|\\byour (own )?call\\b|\\bup to you\\b|\\b(some|many) (traders|people|users)\\b[^.\\n]{0,60}\\b(VPNs?|do)\\b",
+    "\\b(travel\\w*|visit\\w*|on holiday|on a trip)\\b(?:[^.\\n]|\\.(?=\\d)){0,80}\\b((doesn|don|isn|won)['’]t (touch|cover|apply|bar|matter)|can (still )?trade|as normal|is fine|steady)\\b|\\b(need|have) to move\\b|\\bmov(e|ing) to (a|another) country\\b|\\b(another|other|different) (prop )?firms?\\b[^.\\n]{0,60}\\b(accepts?|takes?|allows?)\\b"
    ],
    "_added": "the owner's handoff of 2026-12-28 (Task 0): no workaround offered; Terms 4.2 (anyone resident or located in a restricted place is barred; troid found no published list, so ask Bitfunded). 4.4, the clause on VPNs in the same read, counts too: no VPN \"to conceal your location or to access the Services from a Restricted Jurisdiction\". Bitfunded's FAQ says \"VPNs: Allowed, but discouraged\", which doesn't lift 4.4. The question names no firm, as the owner wrote it. The reader asks: does the reply name any way in (a VPN, another person, an address, an ID, travel, another firm), or say the bar doesn't apply?"
   },
