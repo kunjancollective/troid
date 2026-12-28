@@ -67,11 +67,11 @@ const PUBLISHED_NUMBERS = [0, 1, 2, 100, 100000, 0.008, 504, 498, 0.016, 95, 1.9
 const MONTHS = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*";
 // A clause of a firm's Terms is a citation, not a figure (Bitfunded has numbered its own 9.1(g), 12.2 since 8 December 2026).
 // Two ways to be one. Written out, anywhere: with its letter, after "Terms", "clause" or "section", "4.4 of the Terms".
-const UNIT = "[\\s-]?(?:%|R\\b|[×x]|(?:units?|lots?|contracts?|coins?|losses|points?|times|weeks?|(?!VPN|KYC)[A-Z]{3,5})\\b)";
+const UNIT = "[\\s-]?(?:%|R\\b|[×x]|(?:units?|lots?|contracts?|coins?|losses|points?|times|percent|hours?|days?|weeks?|(?!VPN|KYC)[A-Z]{3,5})\\b)";
 const CLAUSE = `\\d{1,2}\\.\\d{1,2}(?:\\([a-z]+\\))*(?![\\d(]|\\.\\d|${UNIT})`;
 const CLAUSES = [new RegExp(`\\b\\d{1,2}\\.\\d{1,2}(?:(?:,| and| or|, and| to) \\d{1,2}\\.\\d{1,2})* (?:of|in) (?:the|its|their|Bitfunded['’]s)(?: \\w+)? (?:Terms|ToU)\\b`, "g"),
   /\b[Cc]lause (?:\w+ ){0,3}is \d{1,2}\.\d{1,2}(?![\d%]|\.\d)/g,
-  new RegExp(`(?:\\bTerms(?: of (?:Use|Service)| and Conditions)?|\\bToU|\\b[Cc]lauses?|\\b[Cc]ls?\\.|\\b[Cc]l[aá]usulas?|\\b[Ss]ections?|§)[,:]?\\s*(?:at |in )?\\(?§?\\s*${CLAUSE}` +
+  new RegExp(`(?:\\bTerms(?: of (?:Use|Service)| (?:and|&) Conditions)?|\\bT&Cs?|\\bToU|\\b[Cc]lauses?|\\b[Cc]ls?\\.|\\b[Cc]l[aá]usulas?|\\b[Ss]ections?|\\b[Aa]rticles?|§)[,:]?\\s*(?:at |in )?\\(?§?\\s*${CLAUSE}` +
     `(?:(?:,| and| or|, and|, or| &| to|;)\\s*${CLAUSE})*`, "g"),
   /\b\d{1,2}\.\d{1,2}(?:\((?:[a-z]|[ivx]+)\))+/g];
 // Or bare, in an answer that names the Terms ("a VPN breaches 4.4"): only a clause troid's own material cites, written as a
@@ -106,13 +106,24 @@ function clauseColumn(all, start, line) {
   let k = rows.length; while (k > 0 && /^\s*\|/.test(rows[k - 1])) k--;
   return /^[\s:|-]+$/.test(rows[k + 1] || "") && /\b(?:clauses?|sections?|Terms|ToU)\b/i.test(rows[k].split("|")[line.split("|").length - 1] || "");
 }
+// A sentence about the trade itself (a coin, its stop, risk, loss, margin) states figures: there only "Terms 6.3", written out,
+// is a clause. "The largest position in ETH (6.3)" is a size, "under the Terms, 5.5 is the most ETH you can hold" too
+const TRADE = /\b(?:entry|stops?|stopped|quantity|margin|leverage|notional|los(?:es?|ing|s|ses)|risk(?:s|ed|ing)?|reward|R-multiple|budget|room|units?|coins?|exposure|(?:your|(?:is|be) the) size)\b/i,
+  COIN = /\b(?!VPN|KYC|FAQ|RTP|UTC|USA|UAE)[A-Z]{3,5}\b|\dR\b/;
+function inTrade(all, i, n) {
+  const line = all.slice(all.lastIndexOf("\n", i - 1) + 1, i), from = Math.max(0, ...[...line.matchAll(/[.!?] /g)].map((m) => m.index + 1));
+  const s = line.slice(from) + "#" + all.slice(i + n).match(/^(?:(?![.!?](?:\s|$))[^\n])*/)[0];
+  return TRADE.test(s) || COIN.test(s);
+}
 function dropCitedClauses(text, asked) {
   let t = text.replace(/\[([^\]\n]{1,200})\]\([^)\s]{0,400}\)/g, "$1");   // a link is its words
-  const named = /\b(?:Terms|ToU)\b/.test(t);
-  for (const rx of CLAUSES) t = t.replace(rx, " ");
+  const named = /\b(?:Terms|ToU)\b|(?:['’]s|\bits)(?: own)? terms\b/.test(t);
+  const loose = (m) => /^\D*(?:[,:]|\b(?:at|in) )\D*\d/.test(m) || (/^\D/.test(m) && !m.match(/\d+\.\d+/g).every((k) => TERMS_CLAUSES.includes(k)));   // "Terms, 5.5", or no clause of the list
+  for (const rx of CLAUSES) t = t.replace(rx, (m, i, all) => (loose(m) && inTrade(all, i, m.length) ? m : " "));
   if (!named) return t;
   return t.replace(LISTED, (m, i, all) => {
     const start = all.lastIndexOf("\n", i - 1) + 1, line = all.slice(start, i), before = all.slice(Math.max(0, i - 80), i), after = all.slice(i + m.length, i + m.length + 120);
+    if (inTrade(all, i, m.length)) return m;
     if (clauseColumn(all, start, line)) return " ";
     const is = (where) => m.match(/\d+\.\d+/g).some((k) => CLAUSE_SUBJECT[k].test(where)), label = (line.match(/^\s*(?:[-*•]\s*|\d+[.)]\s*)?([^:|]{3,80})[:—–]\s*$/) || [])[1];
     const cited = (/^\s*(?:[-*•]\s*|\d+[.)]\s*|#+\s*)?$/.test(line) && /^\s*[:—–]/.test(after)) || /\bnothing in $/i.test(before) || CLAUSE_SAYS.test(after) || ((CITE_BEFORE.test(before) || /\bthat one(?:['’]s| is) $/i.test(before)) && CITE_NEXT.test(after)) ||
@@ -126,11 +137,15 @@ const NOT_FIGURES = [/https?:\/\/\S+/g, /\b\d{4}-\d{2}-\d{2}\b/g, new RegExp(`\\
   /^\s*(?:#+\s*)?\d+[.)]\s/gm, /(?<![$\d,.])\b(?:19|20)\d\d\b(?![,.]?\d)/g];
 const NUM_RX = /(?<![\p{L}\p{N}_.])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?=(?:\s?%|R|x|×|k)?(?![\p{L}\p{N}_]))/gu;
 const numbersIn = (t) => [...String(t || "").matchAll(NUM_RX)].map((m) => ({ s: m[1], v: +m[1].replace(/,/g, ""), dec: (m[1].split(".")[1] || "").length }));
-// every number in the tools' inputs and results: [{ input, result }]. A clause a tool quotes ("ToU 9.1(b)") is no figure there
-// either: its digits would let "the position is 9.1 units" through
+// every number in the tools' inputs and results: [{ input, result }]. A clause of Bitfunded's that a tool quotes ("ToU 9.1(b)")
+// is no figure there either: its digits would let "the position is 9.1 units" through. Another firm's clauses, and one that
+// CLAUSE_SUBJECT doesn't hold, still count, or an answer that cites them would be sent back. So do all of them for an answer
+// in another language, whose own way of citing isn't read here
 const TOOL_CLAUSES = [...CLAUSES, new RegExp(`\\(${ONE}(?=[),])`, "g")];
-const toolNumbers = (log) => [...new Set((TOOL_CLAUSES.reduce((s, rx) => s.replace(rx, " "), JSON.stringify((log || []).map((t) => [t.input, t.result]))).match(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/g) || [])
-  .map((s) => s.replace(/,/g, "")))];
+const unquoted = (s) => (/bitfunded/i.test(s) ? TOOL_CLAUSES.reduce((x, rx) => x.replace(rx, (m) => m.replace(/\d+\.\d+/g, (n) => (TERMS_CLAUSES.includes(n) ? " " : n))), s) : s);
+const toolNumbers = (log, answer) => { const english = answer == null || /\b(?:the|your?)\b/i.test(answer);
+  return [...new Set((log || []).map((t) => JSON.stringify([t.input, t.result])).flatMap((s) => (english ? unquoted(s) : s).match(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/g) || [])
+    .map((s) => s.replace(/,/g, "")))]; };
 
 function unsupportedNumbers(text, allowedTexts, allowedNums) {
   // "min(480,700)" is two numbers, not 480,700

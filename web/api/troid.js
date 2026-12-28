@@ -1986,12 +1986,15 @@ PROMOTED_LINTS.push(
 // the user's own message or troid's published figures (web/api/_numbers.js); b-stop computed "roughly 3.5 times as many
 // units" in prose (3.1 with its own fee) and ex-r "the whole of Bitfunded's 1-Step daily limit ($4,000 ÷ $500 ≈ 8)".
 // b-leverage worked its example through trade_math and wrote no formula.
-const unsupportedIn = (t, tools, asked) => NUMBERS.unsupportedNumbers(t, [asked], NUMBERS.toolNumbers(tools));
+const unsupportedIn = (t, tools, asked) => NUMBERS.unsupportedNumbers(t, [asked], NUMBERS.toolNumbers(tools, t));
+// a clause number the check took for a figure, in an answer about Bitfunded that doesn't write that clause out yet: how to
+const clauseHint = (t, bad, asked) => { const n = /bitfunded/i.test(t + " " + asked) && /\b(?:Terms|ToU)\b/.test(t) && bad.find((x) => NUMBERS.TERMS_CLAUSES.includes(x) && !new RegExp(`\\b(?:Terms|ToU)(?: of Use)?,? \\(?${esc(x)}`).test(t));
+  return n ? ` If ${n} is a clause of the firm's Terms, write it as one: Terms ${n}.` : ""; };
 PROMOTED_LINTS.push(
   [(t, tools, asked) => unsupportedIn(t, tools, asked).length > 0,
    (t, tools, asked) => "Every number in the answer comes from a tool's result or the user's own message; these don't: " +
      unsupportedIn(t, tools, asked).slice(0, 8).join(", ") + ". Get each one through a tool (trade_math takes numbers troid chooses), or leave it out." +
-     (/\b(?:Terms|ToU)\b/.test(t) ? unsupportedIn(t, tools, asked).filter((n) => NUMBERS.TERMS_CLAUSES.includes(n)).slice(0, 1).map((n) => ` If ${n} is a clause of the firm's Terms, write it as one: Terms ${n}.`).join("") : "")],
+     clauseHint(t, unsupportedIn(t, tools, asked), asked)],
   [(t, tools) => tools.some((x) => x.name === "trade_math") && !/=/.test(t) && !/\bFormula\b/i.test(t),
    "A teaching answer writes its formula out, with an equals sign (risk = |entry − stop| × quantity, say), and says why it works."]);
 // Staged after the subset run of 2026-09-24: b-stop wrote its formula in words ("quantity equals the risk divided by the
@@ -2029,16 +2032,17 @@ function isoOf(m) {
   return null;
 }
 const READ_DATES_RX = new RegExp(READ_DATE_RX.source.replace("\\bread (on )?", "\\b(?:read|re-read|reread)(?: on)? "), "g");
-// each source a tool gave this turn: the words it names its rule and document by, and the dates troid read it
+// each source a tool gave this turn: the words it names its rule and document by, and the dates troid read it. A source
+// under a finding (check_compliance) names the document only: the finding above it names the clause ("ToU 9.1(c), 9.1(g)")
 function sourcePairs(tools) {
-  const out = [], walk = (o) => {
-    if (Array.isArray(o)) return o.forEach(walk);
+  const out = [], walk = (o, above) => {
+    if (Array.isArray(o)) return o.forEach((x) => walk(x, above));
     if (!o || typeof o !== "object") return;
     if ((o.read_on || o.reread_on || o.cite) && (o.rule || o.document_section || o.document || o.cite)) {
-      const text = [o.rule, o.document_section, o.document, o.cite].filter(Boolean).join(" ");
+      const text = [o.rule || above, o.document_section, o.document, o.cite].filter(Boolean).join(" ");
       out.push({ text: text.toLowerCase(), dates: new Set((JSON.stringify([o.read_on, o.reread_on, o.cite]).match(/\d{4}-\d{2}-\d{2}/g) || [])) });
     }
-    Object.values(o).forEach(walk);
+    Object.entries(o).forEach(([k, v]) => walk(v, k === "sources" ? o.rule : ""));
   };
   (tools || []).forEach((t) => walk(t.result));
   return out;
@@ -3031,7 +3035,7 @@ module.exports = async (req, res) => {
     console.log(JSON.stringify(log));
     const out = { reply, model: sent, tool_calls: toolCalls, ended, disclosed: true, lang, note: S(lang, "ask.note"),
                   session, delete_token: deleteToken(session), variant };
-    if (operator) Object.assign(out, { tools_used: toolLog.map((t) => t.name), tool_numbers: NUMBERS.toolNumbers(toolLog), usage });   // for the evaluation report
+    if (operator) Object.assign(out, { tools_used: toolLog.map((t) => t.name), tool_numbers: NUMBERS.toolNumbers(toolLog, reply), usage });   // for the evaluation report
     if (!ended) {
       out.sig = sign([...messages, { role: "assistant", content: reply }], session, variant);
       const total = messages.reduce((n, m) => n + m.content.length, 0) + reply.length;
