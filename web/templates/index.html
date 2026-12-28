@@ -566,10 +566,13 @@ function compute(rng){
   ord.sort(function(a,b){return a[1]-b[1]});
   if(ord[0][2]!=="stopd")notes.push(F(T.n_danger,{what:ord[0][0],pct:fx(ord[0][1],2)}));
   else if(mode==="cross")notes.push(T.n_cross);
-  // isolated: what comes next past the stop, by the order above. Either the exchange, which takes the position's own margin,
-  // or a limit of the firm's, which fails the account; until 2026-12-28 the note said the first of both
+  // isolated: what comes next past the stop, by the order above. The exchange, which takes the position's own margin, a loss
+  // that can be large enough to reach a limit by itself; or a limit of the firm's, which fails the account. Until 2026-12-28
+  // the note said "before the floor" of every one of these. Two figures that round alike are written to a finer place
   else if(nil)notes.push(isFinite(ord[1][1])?F(T.n_isolated_none_limit,{lev:levUsed,what:ord[1][0],pct:fx(ord[1][1],2)}):F(T.n_isolated_none,{lev:levUsed}));
-  else notes.push(ord[1][2]==="liq"?F(T.n_isolated,{pct:fx(liq,1)}):F(T.n_isolated_limit,{what:ord[1][0],pct:fx(ord[1][1],2),liq:fx(liq,2)}));
+  else if(ord[1][2]==="liq")notes.push(margin>=eff-1e-9?F(T.n_isolated_margin,{pct:fx(liq,1),what:bind===T.bind_daily?T.br_daily:B.ddName}):F(T.n_isolated,{pct:fx(liq,1)}));
+  else{var at=ord[1][1],dp=2;while(dp<4&&fx(at,dp)===fx(liq,dp))dp++;
+    notes.push(F(T.n_isolated_limit,{what:ord[1][0],pct:fx(at,dp),liq:fx(liq,dp)}));}
   var brk=ord.map(function(e){return term(e[2],e[0])+" "+(e[3]||(isFinite(e[1])?fx(e[1],2)+"%":"—"))}).join("  →  ");
   var sizeF=F(feeKnown?T.f_size:T.f_size_nofee,{risk:n("riskPct"),cap:n("capPct"),fee:p.fee})+(cut?"; "+F(T.f_margin_cut,{lev:levUsed}):"");
   var v=reduced||cut?"REDUCE":"OK";

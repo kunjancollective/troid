@@ -167,6 +167,30 @@ def regressions():
             r("R9", f"isolated {word} at 5x, {s * 100:g}% stop: {order}", "bitfunded", "1step",
               {"v": "OK", "ddist": d, "fdist": f, "liq": at[3], "liq_none": False}, mode="isolated", side=side,
               stop=round(60000 * (1 - side * s), 6))
+    # the floor before the daily limit, and the exchange between them or first: $95,000 is $1,000 above the floor, so the 35%
+    # cap holds the risk to $350
+    for side, word, at in ((1, "long", ((58.0343, 14.5086), (92.3063, 23.0766), 19.598)),
+                           (-1, "short", ((58.08, 14.52), (92.3794, 23.0949), 19.403))):
+        for s, order, (d, f) in zip((0.05, 0.08), ("floor, exchange, daily limit", "exchange, floor, daily limit"), at):
+            r("R9", f"isolated {word} at 5x, {s * 100:g}% stop, equity and day start $95,000: {order}", "bitfunded", "1step",
+              {"v": "REDUCE", "risk": 350, "ddist": d, "fdist": f, "liq": at[2], "liq_none": False}, mode="isolated", side=side,
+              equity=95000, daystart=95000, stop=round(60000 * (1 - side * s), 6))
+    # the exchange first, and the margin it takes is the room or more, so that loss reaches the limit too
+    for side, word, m, d, f, liq in ((1, "long", 4033.82, 19.8323, 29.7485, 19.598), (-1, "short", 4030.7, 19.8477, 29.7715, 19.403)):
+        r("R9", f"isolated {word} at 5x, 2.4% stop: the exchange next, its margin more than the day's $4,000", "bitfunded", "1step",
+          {"v": "OK", "margin": m, "dB": 4000, "ddist": d, "fdist": f, "liq": liq}, mode="isolated", side=side,
+          stop=round(60000 * (1 - side * 0.024), 6))
+    for side, word, m, f, liq in ((1, "long", 1010.5, 19.7922, 19.598), (-1, "short", 1009.7, 19.8078, 19.403)):
+        r("R9", f"isolated {word} at 5x, 6.85% stop, equity and day start $95,000: its margin more than the $1,000 above the floor",
+          "bitfunded", "1step", {"risk": 350, "margin": m, "ddB": 1000, "fdist": f, "liq": liq}, mode="isolated", side=side,
+          equity=95000, daystart=95000, stop=round(60000 * (1 - side * 0.0685), 6))
+    r("R9", "isolated long at 5x, 2% stop: the exchange next, its margin the day's $5,000 exactly", "brightfunded", "2step_classic_s1",
+      {"margin": 5000, "dB": 5000, "ddist": 20, "fdist": 40, "liq": 19.598}, mode="isolated", stop=58800)
+    r("R9", "isolated long at 5x: a trailing floor comes next, and is called one", "brightfunded", "1step",
+      {"dB": 3000, "ddB": 1500, "ddist": 9.4241, "fdist": 4.712, "liq": 19.598, "trailing": True}, mode="isolated", equity=95500,
+      daystart=95500, hirollover=95500, hwm=100000, stop=59100)
+    r("R9", "isolated long at 20x: the daily limit and the exchange 0.004 points apart, both 4.52% to two decimals", "crypto_fund_trader",
+      "1phase", {"ddist": 4.5187, "liq": 4.5226}, mode="isolated", lev=20, hwm=100000, stop=59700)
     r("R9", "isolated long, equity and day start $96,000: the floor comes next", "bitfunded", "1step",
       {"risk": 480, "ddist": 13.1617, "fdist": 6.5808, "liq": 19.598}, mode="isolated", equity=96000, daystart=96000, stop=59100)
     r("R9", "isolated short, equity and day start $96,000: the floor comes next", "bitfunded", "1step",

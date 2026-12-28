@@ -96,53 +96,103 @@ ok("no entry × fee × 2 left in ask troid's tools or the live TROID.md", !/entr
 
 // --- isolated margin: the note names what comes next past the stop, by the order audit/model.py works out. Until 2026-12-28
 // all three said the exchange liquidates "before the floor", also where the daily limit comes first and fails the account; at
-// 1×, where a long has no liquidation above zero, ask troid said only that and the other two said nothing
-const ISO = [[1.5, "daily", {}], [2, "daily", {}], [3.9, "liq", {}], [1.5, "floor", { equity: 96000, daystart: 96000 }], [1.5, "daily", { lev: 1 }], [15, "far", { lev: 1 }]]
+// 1×, where a long has no liquidation above zero, ask troid said only that and the other two said nothing.
+// next: "daily" or "floor", that limit; "liq", the exchange, for the position's own margin; "all", the exchange, whose margin
+// is a loss that reaches the limit by itself; "far", nothing above zero for a long, the exchange for a short
+const AT95 = { equity: 95000, daystart: 95000 };
+const ISO = [[1.5, "daily", {}], [2, "daily", {}], [3.9, "liq", {}], [1.5, "floor", { equity: 96000, daystart: 96000 }], [5, "floor", AT95], [8, "liq", AT95],
+  [2.4, "all", {}], [6.85, "all", AT95], [1.5, "daily", { lev: 1 }], [15, "far", { lev: 1 }]]
   .flatMap(([pct, next, x]) => [1, -1].map((side) => [pct, next, Object.assign({}, BASE, { side, entry: 100, stop: 100 * (1 - side * pct / 100), mode: "isolated" }, x)]));
+const EN = JSON.parse(require("fs").readFileSync(path.join(__dirname, "i18n", "en.json"), "utf8"));
+// the desk's own sentence, from en.json, with these figures in it, its apostrophe written as ask troid writes it
+const desk = (k, v) => EN["index.js." + k].replace(/\{(\w+)\}/g, (_, x) => v[x]).replace(/’/g, "'");
 const PY2 = PY.slice(0, PY.indexOf("out = []")) + `
 sys.path.insert(0, ".claude/skills/prop-trading-desk/scripts")
-import risk as R
+import risk as R, run as A
+L = A.Lang("en")
 cfg = json.load(open(".claude/skills/prop-trading-desk/config.example.json"))
 cfg["rules"]["margin_mode"] = "isolated"
 def skill(x, qty, notional, stop=None):
     cfg["account"].update(initial_balance=x["quota"], current_balance=x["equity"], current_equity=x["equity"], day_start_balance=x["daystart"])
     return R.circuit_breakers(cfg, x["side"], x["entry"], stop or x["stop"], qty, x["equity"], notional, x["lev"])["warnings"]
-out = []
-for x in json.loads(sys.argv[1]):
+def audit(x, d, notes):
+    """What the calculator audit's comparison says of a desk that shows these isolated notes on this trade."""
+    got = {"text": "", "v": d["v"], "rows": [], "notes": notes, "want_firm": "bitfunded", "want_product": "1step", "x": x}
+    return [w for w, _, _ in A.compare(d, got, L) if w.startswith("note: n_isolated")]
+out, asked = [], json.loads(sys.argv[1])
+for x in asked["trades"]:
     d = M.model("bitfunded", "1step", x)
     t = S.size_trade(quota=x["quota"], equity=x["equity"], day_start_balance=x["daystart"], side="long" if x["side"] > 0 else "short",
                      entry=x["entry"], stop=x["stop"], target_r=x["targetR"], risk_pct_of_balance=x["riskPct"], leverage=x["lev"],
                      profile="1step", margin_mode=x["mode"])
     at = {"stop": d["dist"] / x["entry"] * 100, "daily": d["ddist"], "floor": d["fdist"], "liq": 1e9 if d["liq_none"] else d["liq"]}
-    out.append({"order": sorted(at, key=at.get), "at": at, "mcp": [n for n in t["notes"] if "margin:" in n], "skill": skill(x, d["qty"], d["notional"])})
-x = dict(json.loads(sys.argv[1])[0], stop=97)          # $200,000 of notional: the daily limit, 2% away, is inside a 3% stop
-out.append({"mcp": S._breakers("isolated", 1, 100, 97, 100000, 200000, 5, 4000, 6000)["warnings"], "skill": skill(x, 2000, 200000)})
-print(json.dumps(out))
+    out.append({"order": sorted(at, key=at.get), "at": at, "margin": d["margin"], "eff": d["eff"], "mcp": [n for n in t["notes"] if "margin:" in n],
+                "skill": skill(x, d["qty"], d["notional"])})
+x = dict(asked["trades"][0], stop=97)          # $200,000 of notional: the daily limit, 2% away, is inside a 3% stop
+last = {"mcp": S._breakers("isolated", 1, 100, 97, 100000, 200000, 5, 4000, 6000)["warnings"], "skill": skill(x, 2000, 200000),
+        "cross": S.explain_rule("cross")}
+for i, notes in asked["audit"]:
+    out[i].setdefault("audit", []).append(audit(asked["trades"][i], M.model("bitfunded", "1step", asked["trades"][i]), notes))
+print(json.dumps(out + [last]))
 `;
-const iso = JSON.parse(execFileSync("python3", ["-c", PY2, JSON.stringify(ISO.map(([, , x]) => x))], { cwd: ROOT, encoding: "utf8" }));
+const run2 = (audit) => JSON.parse(execFileSync("python3", ["-c", PY2, JSON.stringify({ trades: ISO.map(([, , x]) => x), audit })], { cwd: ROOT, encoding: "utf8" }));
+const iso = run2([]), d2 = (v) => v.toFixed(2), usd2 = (v) => "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const DESK = [];                                                              // each trade's five sentences: the right one, each other, each other beside it
 ISO.forEach(([pct, next, x], i) => {
-  const { order, at, mcp, skill } = iso[i], side = x.side > 0 ? "long" : "short", d2 = (v) => v.toFixed(2), liq = at.liq;
+  const { order, at, margin, eff, mcp, skill } = iso[i], side = x.side > 0 ? "long" : "short", liq = at.liq;
   const ask = ["live", "candidate"].map((v) => RC("size_trade", { firm: "bitfunded", product: "1step", quota: x.quota, equity: x.equity, day_start: x.daystart, side, entry: x.entry,
     stop: x.stop, risk_pct: x.riskPct, leverage: x.lev, margin_mode: "isolated" }, v).notes.filter((n) => /^isolated/.test(n)));
   // a 15% stop is $3,317 of notional: a long's daily limit sits 120% below entry, so nothing is reached above zero; a
   // short's price can rise that far, and the exchange (99%) comes before it
-  const none = liq === 1e9, nxt = next !== "far" ? next : side === "short" ? "liq" : null;
-  const [ours, theirs] = { daily: ["daily limit", "daily loss limit"], floor: ["max-loss floor", "max loss floor"] }[nxt] || [];
-  const want = nxt === "liq"
-    ? [`isolated: exchange liquidates at ${liq.toFixed(1)}% for the position's own margin, before the floor`,
-       `Isolated margin: the exchange liquidates this position at ${liq.toFixed(1)}% adverse for its own margin, before the firm's daily limit and floor.`]
-    : nxt === null ? ["isolated at 1×: no liquidation above zero — the position's own margin covers a fall to zero"]
-    : [none ? `isolated at 1×: no liquidation above zero — past your stop, the ${ours} comes next, at ${d2(at[nxt])}%, and fails the account`
-            : `isolated: past your stop, the ${ours} comes next, at ${d2(at[nxt])}%; it fails the account before the exchange would liquidate at ${d2(liq)}%`,
-       `Isolated margin: past your stop, the ${theirs} comes next, at ${d2(at[nxt])}% adverse, and fails the account. ` + (none ? "At 1x the exchange has no liquidation price above zero."
-         : `The exchange would liquidate this position later, at ${d2(liq)}%.`)];
-  ok(`isolated ${side} at ${x.lev}×, ${pct}% stop${x.equity < 100000 ? ", equity $96,000" : ""}: ask troid, the MCP server and the skill's script ${nxt === null ? "name nothing past the stop: no limit is reached above zero" : "name the " + (nxt === "liq" ? "exchange" : ours) + " next"}`,
-     order[0] === "stop" && (nxt === null ? at.daily >= 100 && at.floor >= 100 && none : order[1] === nxt) && ask.every((ns) => ns.length === 1 && ns[0] === want[0])
-     && (nxt === null ? !mcp.length && !skill.length : mcp.length === 1 && mcp[0] === want[1] && skill.length === 1
-       && (nxt === "liq" ? skill[0].includes(`liquidate this position at ${liq.toFixed(1)}% adverse for its own $`) && skill[0].endsWith("before the firm's daily limit and floor. A runaway costs the margin, not the account.")
-          : skill[0] === want[1] + " A runaway costs the account, not only the margin.")), { order, at, want, ask, mcp, skill });
+  const none = liq === 1e9, nxt = next !== "far" ? next : side === "short" ? "liq" : null, lim = at.daily <= at.floor ? "daily" : "floor";
+  const [ours, theirs] = { daily: ["daily limit", "daily loss limit"], floor: ["max-loss floor", "max loss floor"] }[lim];
+  const l1 = liq.toFixed(1), say = {
+    liq: [`isolated: exchange liquidates at ${l1}% for the position's own margin, before the floor`,
+       `Isolated margin: the exchange liquidates this position at ${l1}% adverse for its own margin, before the firm's daily limit and floor.`,
+       `Isolated margin: the exchange would liquidate this position at ${l1}% adverse for its own $${Math.round(margin).toLocaleString("en-US")} margin, before the firm's daily limit and floor. A runaway costs the margin, not the account.`],
+    all: [`isolated: exchange liquidates at ${l1}% for the position's own margin, and that loss reaches the ${ours}: the account fails too`,
+       `Isolated margin: the exchange liquidates this position at ${l1}% adverse for its own margin, ${usd2(margin)}, and that loss reaches the ${theirs}: the account fails too.`,
+       `Isolated margin: the exchange would liquidate this position at ${l1}% adverse for its own $${Math.round(margin).toLocaleString("en-US")} margin, and that loss reaches the ${theirs}. A runaway costs the account, not only the margin.`],
+    limit: [`isolated: past your stop, the ${ours} comes next, at ${d2(at[lim])}%; it fails the account before the exchange would liquidate at ${d2(liq)}%`,
+       `Isolated margin: past your stop, the ${theirs} comes next, at ${d2(at[lim])}% adverse, and fails the account. The exchange would liquidate this position later, at ${d2(liq)}%.`],
+    none: [`isolated at ${x.lev}×: no liquidation above zero — the position's own margin covers a fall to zero`],
+    none_limit: [`isolated at ${x.lev}×: no liquidation above zero — past your stop, the ${ours} comes next, at ${d2(at[lim])}%, and fails the account`,
+       `Isolated margin: past your stop, the ${theirs} comes next, at ${d2(at[lim])}% adverse, and fails the account. At ${x.lev}x the exchange has no liquidation price above zero.`] };
+  const kind = nxt === null ? "none" : nxt === "liq" || nxt === "all" ? nxt : none ? "none_limit" : "limit", want = say[kind];
+  if (/^(limit|none_limit)$/.test(kind)) want[2] = want[1] + " A runaway costs the account, not only the margin.";
+  ok(`isolated ${side} at ${x.lev}×, ${pct}% stop${x.equity < 100000 ? ", equity $" + x.equity.toLocaleString("en-US") : ""}: ask troid, the MCP server and the skill's script `
+     + ({ none: "name nothing past the stop: no limit is reached above zero", liq: "name the exchange next", all: `name the exchange next, and that its margin reaches the ${ours}` }[kind] || `name the ${ours} next`),
+     order[0] === "stop" && (nxt === null ? at.daily >= 100 && at.floor >= 100 && none : order[1] === (nxt === "all" ? "liq" : nxt)) && (kind !== "liq" || margin < eff) && (kind !== "all" || margin >= eff)
+     && ask.every((ns) => ns.length === 1 && ns[0] === want[0]) && (nxt === null ? !mcp.length && !skill.length : mcp.length === 1 && mcp[0] === want[1] && skill.length === 1 && skill[0] === want[2]),
+     { order, at, margin, want, ask, mcp, skill });
+  // the desk's five sentences for this trade, from en.json: the one it shows says what ask troid says, word for word
+  const v = { pct: l1, what: ours, lev: x.lev, liq: d2(liq) }, words = { liq: desk("n_isolated", v), all: desk("n_isolated_margin", v),
+    limit: desk("n_isolated_limit", { ...v, pct: d2(at[lim]) }), none: desk("n_isolated_none", v), none_limit: desk("n_isolated_none_limit", { ...v, pct: d2(at[lim]) }) };
+  ok(`  the desk's words for it are ask troid's`, words[kind] === want[0], { desk: words[kind], ask: want[0] });
+  const real = (t) => t.replace("'", "’");
+  DESK.push([i, [real(words[kind])]], ...Object.keys(words).filter((k) => k !== kind).flatMap((k) => [[i, [real(words[k])]], [i, [real(words[kind]), real(words[k])]]]));
 });
-{ const { mcp, skill } = iso[ISO.length];
-  ok("isolated, the daily limit inside the stop: the DANGER line alone, in both", [mcp, skill].every((w) => w.length === 1 && /^DANGER: daily loss limit binds at 2\.00% adverse/.test(w[0])), { mcp, skill }); }
+// and the calculator audit's comparison (audit/run.py) accepts that sentence alone: each of the other four, or a second one beside
+// it, is a mismatch
+{ const verdicts = run2(DESK).slice(0, ISO.length).map((r) => r.audit);
+  ok("the audit accepts the right isolated note on every trade, and refuses each other one and a second one",
+     verdicts.every((v) => v.length === 9 && !v[0].length && v.slice(1).every((w) => w.length)), verdicts.map((v, i) => [ISO[i][0], ISO[i][1], v.map((w) => w.length)])); }
+{ const { mcp, skill, cross } = iso[ISO.length];
+  ok("isolated, the daily limit inside the stop: the DANGER line alone, in both", [mcp, skill].every((w) => w.length === 1 && /^DANGER: daily loss limit binds at 2\.00% adverse/.test(w[0])), { mcp, skill });
+  ok("the MCP server's explanation of cross margin says when isolated margin saves the account, not that it always does",
+     /Under isolated, the exchange would liquidate at ~20% for the position's own margin, and the account survives only if that comes before the daily limit and the floor, and takes less than either has left/.test(JSON.stringify(cross)), cross); }
+// ask troid where the desk and the script have no case above: the DANGER line alone; a trailing floor by its own name; two figures
+// that round alike told apart; a floor whose type is pending, which has no place in the order
+{ const T = (x) => RC("size_trade", { quota: 100000, equity: 100000, day_start: 100000, side: "long", entry: 60000, risk_pct: 0.5, leverage: 5, margin_mode: "isolated", ...x }, "live").notes.filter((n) => /^isolated|^DANGER/.test(n));
+  const eq = (name, x, want) => ok(name, JSON.stringify(T(x)) === JSON.stringify([want]), T(x));
+  eq("ask troid, isolated at 100× with a 1.5% stop: the DANGER line alone", { firm: "crypto_fund_trader", product: "1phase", high_water_mark: 100000, stop: 59100, leverage: 100 }, "DANGER — exchange liquidation (isolated) binds at 0.50% adverse, inside your stop");
+  eq("ask troid, BrightFunded's 1-Step at $95,500: the trailing floor by its name", { firm: "brightfunded", product: "1step", equity: 95500, day_start: 95500, high_at_rollover: 95500, high_water_mark: 100000, stop: 59100 },
+     "isolated: past your stop, the trailing floor comes next, at 4.71%; it fails the account before the exchange would liquidate at 19.60%");
+  eq("ask troid, a limit and a liquidation both 4.52% to two decimals: written to three", { firm: "crypto_fund_trader", product: "1phase", high_water_mark: 100000, stop: 59700, leverage: 20 },
+     "isolated: past your stop, the daily limit comes next, at 4.519%; it fails the account before the exchange would liquidate at 4.523%");
+  const off = "; the max-loss floor, whose drawdown type is pending for this firm, isn't in this order and can come first", cft = { firm: "crypto_fund_trader", product: "instant", quota: 10000, equity: 9500, day_start: 9500 };
+  eq("ask troid, Crypto Fund Trader's Instant, a 1.5% stop: the daily limit, and the pending floor can come first", { ...cft, stop: 59100 },
+     "isolated: past your stop, the daily limit comes next, at 12.52%; it fails the account before the exchange would liquidate at 19.60%" + off);
+  eq("ask troid, the same, a 3.9% stop: before the daily limit, never \"before the floor\"", { ...cft, stop: 57660 }, "isolated: exchange liquidates at 19.6% for the position's own margin, before the daily limit" + off); }
 console.log(`RESULT: ${bad ? "FAILED" : "0 failed"} (${n} checks)`);
 process.exitCode = bad ? 1 : 0;

@@ -39,9 +39,20 @@ ok("ref2 cross liq 75.15 on this short: (equity ÷ notional − MMR) ÷ (1 + MMR
   const same = (x, want) => JSON.stringify(x.assumptions) === JSON.stringify(want), none = B({}), gave = B({ day_start: 102000 });
   ok("check_budget, no day start given: $5,000 left, and the assumption it rests on", none.effective_budget === 5000 && same(none, [DAY]) && /rests on an entry under assumptions/.test(none.tier), none);
   ok("check_budget, a day that began at $102,000: $1,000 past the limit, nothing assumed", gave.effective_budget === -1000 && gave.daily_floor === 97000 && !("assumptions" in gave) && !/assumption/.test(gave.tier), gave);
+  // BrightFunded measures the day from the higher of balance and equity at the rollover: a day start given alone stands in for
+  // it, and says so (a review of #93: $2,000 of room from a day start of $97,000; -$1,000 once the high was $100,000)
   const bf = { firm: "brightfunded", product: "1step" };
-  ok("check_budget, BrightFunded's 1-Step: the high at the last rollover and the high-water mark, each only when it isn't given", same(B(bf), [HIGH, HWM]) && same(B({ ...bf, day_start: 97000 }), [HWM])
-     && same(B({ ...bf, high_at_rollover: 97000 }), [HWM]) && same(B({ ...bf, high_at_rollover: 97000, high_water_mark: 101000 }), undefined), [B(bf).assumptions, B({ ...bf, day_start: 97000 }).assumptions]);
+  const HIGH97 = "high at the last rollover $97,000 — not given, so troid used the day start; a balance or equity that was higher at the rollover leaves less daily room";
+  ok("check_budget, BrightFunded's 1-Step: the high at the last rollover and the high-water mark, each only when it isn't given", same(B(bf), [HIGH, HWM]) && same(B({ ...bf, day_start: 97000 }), [HIGH97, HWM])
+     && same(B({ ...bf, high_at_rollover: 97000 }), [HWM]) && same(B({ ...bf, day_start: 96000, high_at_rollover: 97000 }), [HWM]) && same(B({ ...bf, high_at_rollover: 97000, high_water_mark: 101000 }), undefined),
+     [B(bf).assumptions, B({ ...bf, day_start: 97000 }).assumptions]);
+  const lock = { ...bf, equity: 107000, high_at_rollover: 107000 };
+  ok("check_budget, a trailing floor already locked: no word on the high-water mark, since a higher one changes nothing", same(B(lock), undefined) && B(lock).trailing_locked === true
+     && B(lock).dd_budget === 7000 && B({ ...lock, high_water_mark: 130000 }).dd_budget === 7000, B(lock));
+  const cft = { firm: "crypto_fund_trader", product: "1phase" };
+  ok("check_budget, Crypto Fund Trader's 1-Phase (a share of the day start, a trailing floor): both lines, each only when it isn't given", same(B(cft), [DAY, HWM])
+     && same(B({ ...cft, day_start: 97000 }), [HWM]) && same(B({ ...cft, day_start: 97000, high_water_mark: 100000 }), undefined), [B(cft).assumptions, B({ ...cft, day_start: 97000 }).assumptions]);
+  ok("check_budget, equity with cents: the line writes both of them", same(B({ equity: 96000.5 }), [DAY.replace("$96,000", "$96,000.50")]), B({ equity: 96000.5 }).assumptions);
   const S = (x) => T.size_trade({ firm: "bitfunded", product: "2step_s1", quota: 100000, equity: 96000, side: "long", entry: 100, stop: 98, risk_pct: 0.5, leverage: 5, margin_mode: "cross", budget_cap_pct: 35, target_r: 2, ...x });
   ok("size_trade: the same line, after its other assumptions; none when the day start is given; a refused trade says so too",
      same(S({}), ["exchange liquidation uses a 0.5% maintenance margin — troid's assumption, no firm source", DAY]) && S({ day_start: 96000 }).assumptions.length === 1
@@ -796,6 +807,18 @@ ok("support.md: section 4 keeps the refusal word for word, then teaches", /> tro
      handler._labelledFigureSlips("At 2×, margin = $30,136.22 ÷ 2 = $15,068.11, and the quantity is 0.386997.", lev.run19, "10x or 2x?").length === 0
      && JSON.stringify(handler._labelledFigureSlips("At 2×, margin is $16,000.", lev.run19, "q")) === JSON.stringify([{ s: "$16,000", kind: "margin" }])
      && handler._labelledFigureSlips("≈1.43 independent bets.", [], "q").length === 0 && handler._labelledFigureSlips("Risking $2,500 of margin.", [], "I risk $2,500").length === 0);
+  // the isolated note since 2026-12-28 puts a limit's distance beside the word "liquidate": the limit's own figure, named, isn't
+  // a slip (a review of #93: 7 of 10 right wordings were sent back); a figure of one thing given to another still is
+  { const x = { firm: "bitfunded", product: "1step", quota: 100000, equity: 100000, day_start: 100000, side: "long", entry: 60000, stop: 59100, risk_pct: 0.5, leverage: 5, margin_mode: "isolated" };
+    const log = [{ name: "size_trade", input: x, result: handler._runTool("size_trade", x, "live") }], slip = (t) => handler._labelledFigureSlips(t, log, "Size it.").map((y) => y.s);
+    const right = ["Past the stop, the daily limit comes next, at 12.64%, before the exchange would liquidate at 19.60%.", "The daily limit fails the account at 12.64%, before the exchange liquidates at 19.60%.",
+      "The daily limit is reached 12.64% below entry, ahead of the liquidation at 19.60%.", "Next after the stop is the daily limit at 12.64%, then the floor at 18.95%, then liquidation at 19.60%.",
+      "stop 1.50% → daily limit 12.64% → max-loss floor 18.95% → exchange liquidation 19.60%", "The stop is 1.50% away, the daily limit 12.64% and the maximum loss 18.95%, all before liquidation at 19.60%.",
+      "It is 12.64% to the daily limit, before liquidation at 19.60%.", "Your stop sits at 1.50%, well inside liquidation at 19.60%.", log[0].result.notes.find((n) => /^isolated/.test(n))];
+    const wrong = { "Liquidation comes first, at 12.64%, before the daily limit at 19.60%.": "12.64%", "The exchange would liquidate at 12.64%, before the daily limit.": "12.64%", "The daily limit comes next, at 18.95%, before the exchange would liquidate at 19.60%.": "18.95%",
+      "The floor comes next, at 12.64%, before the exchange would liquidate at 19.60%.": "12.64%", "The daily limit comes next, at 15.00%, before the exchange would liquidate at 19.60%.": "15.00%", "The daily limit is fine; liquidation at 12.64% is what closes it.": "12.64%" };
+    ok("the figure check: a limit's or the stop's own distance beside \"liquidate\" passes, in nine wordings; one thing's figure given to another is still sent back, in six",
+       right.every((t) => slip(t).length === 0) && Object.entries(wrong).every(([t, s]) => slip(t).includes(s)), { right: right.filter((t) => slip(t).length), wrong: Object.keys(wrong).filter((t) => !slip(t).includes(wrong[t])) }); }
   // the backstops
   const fixed = (c) => handler._outOfScopeFixed(handler._resetInUtcOnly(handler._withoutEchoedQuestion(c.reply, c.q), c.q), c.q, (c.tools_used || []).map((name) => ({ name })));
   const resets = ["run17", "run18", "run19", "run20"].flatMap((n) => ["p-reset", "p-reset-local"].map((id) => [n + " " + id, body17({ reply: fixed(at17(n, id)) })]));
