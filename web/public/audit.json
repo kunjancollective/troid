@@ -1,11 +1,11 @@
 {
- "date": "2026-12-14",
- "week": "2026-W51",
- "commit": "5ff1bbac279561987c2c2586f4bf5f3fd3b1f5d2",
+ "date": "2026-12-28",
+ "week": "2026-W52",
+ "commit": "d56dbd509770dad918bacd379827519941e78ee6",
  "checks": 2402,
  "passed": 2402,
  "failed": 0,
- "report": "audit/reports/2026-W51.md",
+ "report": "audit/reports/2026-W52.md",
  "pages": [
   "/"
  ],
@@ -13,293 +13,59 @@
   "ar"
  ],
  "cases": 1177,
- "seed": "2026-W51",
+ "seed": "2026-W52",
  "rules_read": {
   "from": "2026-10-18",
-  "to": "2026-11-24"
+  "to": "2026-12-24"
  },
  "stale_rules": [
   {
-   "firm": "bitfunded",
-   "product": "1step",
+   "firm": "brightfunded",
+   "product": "2step_classic_s1",
    "rule": "daily_pct",
-   "read": "2026-10-18"
+   "read": "2026-11-04"
   },
   {
-   "firm": "bitfunded",
-   "product": "1step",
+   "firm": "brightfunded",
+   "product": "2step_classic_s1",
    "rule": "max_pct",
-   "read": "2026-10-18"
+   "read": "2026-11-04"
   },
   {
-   "firm": "bitfunded",
-   "product": "1step",
+   "firm": "brightfunded",
+   "product": "2step_classic_s1",
    "rule": "daily_basis",
-   "read": "2026-10-18"
+   "read": "2026-11-04"
   },
   {
-   "firm": "bitfunded",
-   "product": "1step",
+   "firm": "brightfunded",
+   "product": "2step_classic_s1",
    "rule": "drawdown",
-   "read": "2026-10-18"
+   "read": "2026-11-04"
   },
   {
-   "firm": "bitfunded",
-   "product": "1step",
-   "rule": "fee_per_side_pct",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "1step",
-   "rule": "max_leverage",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "2step_s1",
+   "firm": "brightfunded",
+   "product": "2step_classic_s2",
    "rule": "daily_pct",
-   "read": "2026-10-18"
+   "read": "2026-11-04"
   },
   {
-   "firm": "bitfunded",
-   "product": "2step_s1",
+   "firm": "brightfunded",
+   "product": "2step_classic_s2",
    "rule": "max_pct",
-   "read": "2026-10-18"
+   "read": "2026-11-04"
   },
   {
-   "firm": "bitfunded",
-   "product": "2step_s1",
+   "firm": "brightfunded",
+   "product": "2step_classic_s2",
    "rule": "daily_basis",
-   "read": "2026-10-18"
+   "read": "2026-11-04"
   },
   {
-   "firm": "bitfunded",
-   "product": "2step_s1",
+   "firm": "brightfunded",
+   "product": "2step_classic_s2",
    "rule": "drawdown",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "2step_s1",
-   "rule": "fee_per_side_pct",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "2step_s1",
-   "rule": "max_leverage",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "2step_s2",
-   "rule": "daily_pct",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "2step_s2",
-   "rule": "max_pct",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "2step_s2",
-   "rule": "daily_basis",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "2step_s2",
-   "rule": "drawdown",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "2step_s2",
-   "rule": "fee_per_side_pct",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "2step_s2",
-   "rule": "max_leverage",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "express",
-   "rule": "daily_pct",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "express",
-   "rule": "max_pct",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "express",
-   "rule": "daily_basis",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "express",
-   "rule": "drawdown",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "express",
-   "rule": "fee_per_side_pct",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "express",
-   "rule": "max_leverage",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "instant",
-   "rule": "daily_pct",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "instant",
-   "rule": "max_pct",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "instant",
-   "rule": "daily_basis",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "instant",
-   "rule": "fee_per_side_pct",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "instant",
-   "rule": "max_leverage",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "trader_1step",
-   "rule": "daily_pct",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "trader_1step",
-   "rule": "max_pct",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "trader_1step",
-   "rule": "daily_basis",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "trader_1step",
-   "rule": "drawdown",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "trader_1step",
-   "rule": "fee_per_side_pct",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "trader_1step",
-   "rule": "max_leverage",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "trader_express",
-   "rule": "daily_pct",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "trader_express",
-   "rule": "max_pct",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "trader_express",
-   "rule": "daily_basis",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "trader_express",
-   "rule": "drawdown",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "trader_express",
-   "rule": "fee_per_side_pct",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "trader_express",
-   "rule": "max_leverage",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "trader_2step",
-   "rule": "daily_pct",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "trader_2step",
-   "rule": "max_pct",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "trader_2step",
-   "rule": "daily_basis",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "trader_2step",
-   "rule": "drawdown",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "trader_2step",
-   "rule": "fee_per_side_pct",
-   "read": "2026-10-18"
-  },
-  {
-   "firm": "bitfunded",
-   "product": "trader_2step",
-   "rule": "max_leverage",
-   "read": "2026-10-18"
+   "read": "2026-11-04"
   },
   {
    "firm": "crypto_fund_trader",
