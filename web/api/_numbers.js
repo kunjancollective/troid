@@ -65,7 +65,16 @@ function arithHolds(L, R, approx) {
 // with 0, 1, 2 and 100, which every answer uses without computing anything
 const PUBLISHED_NUMBERS = [0, 1, 2, 100, 100000, 0.008, 504, 498, 0.016, 95, 1.96, 0.033, 78, 30, 0.046, 0.093];
 const MONTHS = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*";
-const NOT_FIGURES = [/https?:\/\/\S+/g, /\b\d{4}-\d{2}-\d{2}\b/g, new RegExp(`\\b\\d{1,2} ${MONTHS},? \\d{4}\\b`, "g"),
+// a clause of a firm's Terms, as Bitfunded has numbered its own since 8 December 2026 (9.1(g), 12.2): with its letter,
+// anywhere; without one, after "Terms", "ToU", "clause" or "section" or in a list after one, and, in a sentence that names the
+// Terms, alone in brackets or before what it says ("4.4 prohibits a VPN")
+const CLAUSE = "\\d{1,2}\\.\\d{1,2}(?:\\([a-z]+\\))*(?![\\d(]|\\.\\d|\\s?(?:%|R\\b|[×x]))", NAMED = "(?<=\\b(?:Terms|ToU)\\b(?:(?!\\.\\s)[^\\n]){0,160})";
+const CLAUSES = [new RegExp(`${NAMED}\\(${CLAUSE}(?=[,)])`, "g"),
+  new RegExp(`${NAMED}\\b${CLAUSE}(?=,? (?:also )?(?:prohibits?|bars?|bans?|forbids?|says?|states?|covers?|requires?)\\b)`, "g"),
+  new RegExp(`(?:\\bTerms(?: of (?:Use|Service)| and Conditions)?|\\bToU|\\b[Cc]lauses?|\\b[Ss]ections?|§),?\\s*\\(?§?\\s*${CLAUSE}` +
+    `(?:(?:,| and| or|, and|, or| &| to|;)\\s*${CLAUSE})*`, "g"),
+  /\b\d{1,2}\.\d{1,2}(?:\((?:[a-z]|[ivx]+)\))+/g];   // in this order: each needs the words the next one takes out
+const NOT_FIGURES = [...CLAUSES, /https?:\/\/\S+/g, /\b\d{4}-\d{2}-\d{2}\b/g, new RegExp(`\\b\\d{1,2} ${MONTHS},? \\d{4}\\b`, "g"),
   new RegExp(`\\b${MONTHS} \\d{1,2},? \\d{4}\\b`, "g"), /\b\d{1,2}:\d{2}\b/g, /\bUTC\s?[+−-]\s?\d+\b/g, /\b\d+(?:\([a-z]+\))+/g,
   /\b[sS]\.\s?\d+\b/g, /\b\d+\.[ivx]+\b/g, /\b\d\s?-?\s?(?:step|phase)\b/gi, /\b(?:stage|step|phase|level|section|tier|part|rule)\s\d+\b/gi,
   /^\s*(?:#+\s*)?\d+[.)]\s/gm, /(?<![$\d,.])\b(?:19|20)\d\d\b(?![,.]?\d)/g];

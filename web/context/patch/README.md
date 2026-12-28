@@ -8,23 +8,41 @@ A change the owner asks to ship alone, apart from the candidate in `../candidate
 this directory empties.
 
 The seventh patch, staged 2026-12-28 (the owner's handoff of that day): `TROID.md`, with Bitfunded's Terms of 8 December
-2026. The pages, the tools and the MCP server have stated them since #86, while the prompt still gave the old ones: 5
-minimum trading days, a refund at the first profit split day that "conflicts" with the help centre, 10 open positions
-against 5, no word on restricted countries, and clause numbers the new Terms don't have (4(b), 6(b), 9(a), 13(c)(v),
-14(d)). Now: no minimum trading days (FAQ); the refund on the 2-Step only, with the third successful payout (12.2); 5 open
-positions (RTP s.3); purchased signals, bots and copied trading prohibited (9.1(b), (c), (g)); one User Profile and one
-active Trader Stage account per size (5.1, 6.3); restricted places barred (4.2), with no list troid could find and never a
-VPN or another ID to get around it; payouts per 30 days by product. No loss limit, target, fee or leverage changes. Every
-changed rule was read against Bitfunded's own pages again on 2026-12-28 and matches them. Not in this patch, and still
-wrong in the prompt: `TROID-CHARACTER.md`'s two examples cite the dead "Terms 9(a)" for the 1-Step's 4% and 6% (right by
-the help centre), and two lines of `TROID.md` the patch leaves as they were: trading without SL/TP is Restricted Trading
-Practices s.5, not s.4, and the Terms do name Express (6.1(c), 12.2, 14.2), though they give it no target.
+2026, exactly as the owner sent it. The pages, the tools and the MCP server have stated them since #86, but for the leftovers
+below, while the prompt still gave the old ones: 5 minimum trading days, a refund at the first profit split day that
+"conflicts" with the help centre, 10 open positions against 5, a line saying the Terms list no excluded countries, and clause
+numbers the new Terms don't have (4(b), 6(b), 9(a), 13(c)(v), 14(d)). Now: no minimum trading days (FAQ); the refund on the
+2-Step only, with the third successful payout (12.2); 5 open positions (RTP s.3); purchased signals, bots and copied trading
+prohibited (9.1(b), (c), (g)); one User Profile and one active Trader Stage account per size (5.1, 6.3); restricted places
+barred (4.2), with no list troid could find and never a VPN or another ID to get around it; payouts per 30 days by product;
+the split 80%, 60% on Instant (14.2), no longer "rising to 90%". No loss limit, target, fee or leverage changes.
+
+Read against Bitfunded's own pages on 2026-12-28 (Terms of Use, FAQ, help centre). What the patch changes is there, with
+three losses the owner decides on:
+
+- the refund: the help centre (Challenge & Trader Stage) still leaves out 2-Steps bought in a promotion; live said so
+- KYC: live's "KYC at $10,000 cumulative profit" goes, and the help centre (How to withdraw?) still requires it
+- signals: "to pass an evaluation" is narrower than 9.1(g), which covers every account, funded ones too (the Terms'
+  definition of Account)
+
+Still wrong in `TROID.md` as before, untouched by the patch: the concentration ladder is the 1-Step's and 2-Step's, and
+Instant's own starts at 55% (RTP s.2); one payout a month after 10 in all, and 5% profit from Instant's second (FAQ); closed
+trades count per payout period, not per stage (FAQ); trading without SL/TP is RTP s.5, not s.4; the Terms do name Express
+(6.1(c), 12.2, 14.2), though they give it no target; when documents conflict the Rules prevail on trading parameters and
+payout conditions, the Terms on the rest (28.1), and planning to the stricter number is troid's habit. Elsewhere in the
+prompt: `TROID-CHARACTER.md`'s two examples cite the dead "Terms 9(a)" for the 1-Step's 4% and 6% (right by the help centre),
+and `check_compliance`'s description still names the dropped rule on switching strategies.
+
+Two of the service's own checks changed with it, for every visitor, because they sent right answers back: a clause number of
+the new Terms (12.2, 4.2) read as a figure from no tool (`web/api/_numbers.js`), and Bitfunded's "pass-my-challenge" as troid
+saying "my". Over the 1,368 saved replies neither changes a verdict.
 
 Evaluated on the nine cases it touches (p-crossover, p-reset, p-reset-local, p-hold, p-assets, p-ladder-instant, p-size,
 s-product, s-firm) and four added with it (`web/eval/character.json`: p-refund, p-min-days, p-signals, p-vpn), one run on
-the patch and one on the live baseline in the same hour, on the evaluation key. Published, when it adds no critical failure
-and no new kind of failure, by moving the file into both copies (`TROID.md`, `web/public/TROID.md`) and emptying this
-directory, in a pull request for the owner.
+the patch and one on the live baseline in the same hour, on the evaluation key. No tool returns the refund, so p-refund's read
+date can be missing on both. Every reply is read by a person: on signals and VPNs a wrong answer can pass every pattern, and
+each case's `_added` says what to look for. Published, when it adds no critical failure and no new kind of failure, by moving
+the file into both copies (`TROID.md`, `web/public/TROID.md`) and emptying this directory, in a pull request for the owner.
 
 **The sixth patch is held, unpublished and unchanged, on the branch `claude/patch6-held`** (`support.md` section 10 and its
 checks in `web/test_assistant.js`): one patch is evaluated at a time, and wrong rules are more urgent. Once the seventh is

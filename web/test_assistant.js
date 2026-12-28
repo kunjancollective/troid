@@ -1044,30 +1044,61 @@ ok("support.md: section 4 keeps the refusal word for word, then teaches", /> tro
        OLD.test(live) && !OLD.test(staged)
        && ["Bitfunded's Terms (9.1) prohibit using purchased signals", "Refund: 2-Step only, with the third successful payout, after three cycles without a breach (Terms 12.2).", "**No minimum trading days.**",
            "*(ToU 5.1, 6.3)*", "*(ToU 9.1(b), (c), (g))*", "*(ToU 9.1(b))*", "bar people in places Bitfunded lists as restricted (4.2)", "never suggest a VPN or another ID to get around it"].every((s) => P.includes(s)));
-    // the profiles table against the tool a rule question goes through, cell by cell: daily, maximum, target, minimum days
-    const KEYS = { "1-Step": "1step", "2-Step Stage 1": "2step_s1", "2-Step Stage 2": "2step_s2", "1-Step Express": "express", "Instant": "instant" };
-    const cells = staged.split("\n").map((l) => l.split("|").map((x) => x.trim())).filter((c) => c.length > 6 && KEYS[c[1]]).map((c) => [c[1], ...c.slice(2, 6).map((x) => (x === "none" ? 0 : parseFloat(x)))]);   // the Instant's target: "none" here, 0 in the tool
-    const tool = Object.entries(KEYS).map(([name, k]) => { const r = handler._runTool("firm_rules", { firm: "bitfunded", product: k }, "patch").rules, v = (re) => { const x = r.find((y) => re.test(y.rule)); return x && typeof x.value === "number" ? x.value : null; };
-      return [name, v(/^daily loss limit %/), v(/^maximum loss %/), v(/^profit target %/), v(/^minimum trading days/)]; });
-    ok("seventh patch: the prompt and the tools say one thing about Bitfunded: every product's limits, target and minimum days, the refund (12.2), signals (9.1(g)), countries (4.2) and payouts",
-       cells.length === 5 && JSON.stringify(cells) === JSON.stringify(tool) && tool.every((r) => r[4] === 0)
+    // the profiles table against the tool a rule question goes through, row by row and cell by cell
+    const KEYS = { "1-Step": "1step", "2-Step Stage 1": "2step_s1", "2-Step Stage 2": "2step_s2", "1-Step Express": "express", "Instant": "instant",
+                   "Funded after 1-Step": "trader_1step", "Funded after Express": "trader_express", "Funded after 2-Step": "trader_2step" };
+    const rows = staged.split("\n").map((l) => l.split("|").map((x) => x.trim())).filter((c) => c.length > 6 && KEYS[c[1]]).map((c) => c.slice(1, 7));
+    const said = Object.entries(KEYS).map(([name, k]) => { const r = handler._runTool("firm_rules", { firm: "bitfunded", product: k }, "patch").rules, v = (re) => (r.find((y) => re.test(y.rule)) || {}).value, fee = v(/^challenge fee/), split = v(/^profit split/);
+      return [name, v(/^daily loss/) + "%", v(/^maximum loss %/) + "% " + v(/^drawdown type/), v(/^profit target/) ? v(/^profit target/) + "%" + (k === "express" ? "*" : "") : "none", v(/^minimum trading/) == null ? "—" : String(v(/^minimum trading/)),
+        k === "2step_s2" ? "in the $" + fee : fee ? "$" + fee + (k === "2step_s1" ? ", one fee for both stages" : /5,000/.test(r.find((y) => /^challenge fee/.test(y.rule)).rule) ? " at $5k" : "") + (k === "instant" ? " · " + split + " split" : "") : split + " split"]; });
+    ok("seventh patch: every row of the prompt's table of Bitfunded's products is what firm_rules returns: daily and maximum loss, drawdown, target, minimum days, fee or split",
+       rows.length === 8 && JSON.stringify(rows) === JSON.stringify(said), rows.filter((r, i) => JSON.stringify(r) !== JSON.stringify(said[i])).concat(said.filter((r, i) => JSON.stringify(r) !== JSON.stringify(rows[i]))));
+    const ladder = F.concentration_penalty_ladder["1step"].map(([m, p], i) => (i ? `${m}% → ${p}%` : `margin at ${m}% of capital → ${p}% payout penalty`)).join("; ");
+    ok("seventh patch: the prompt and the record the tools read say one thing about Bitfunded's other rules: hold limits, open positions, closed trades, the 1-Step's and 2-Step's ladder, the refund (12.2), purchased signals (9.1(g)), restricted places (4.2), payouts",
+       P.includes(`10 days; other crypto ${F.hold_cap_days.minor}; TradFi ${F.hold_cap_days.tradfi}.`) && F.hold_cap_days.major === 10 && P.includes(`**${F.max_open_positions} open positions max.**`)
+       && P.includes(`**${F.min_closed_trades_per_stage} closed trades per stage (${F.min_closed_trades_instant} on Instant)`) && P.includes(ladder) && JSON.stringify(F.concentration_penalty_ladder["2step_s1"]) === JSON.stringify(F.concentration_penalty_ladder["1step"])
        && /^2-Step only: .*third successful payout, after three payout cycles without a breach \(Terms 12\.2\)/.test(F.refund) && /9\.1\(g\) prohibits purchased signals/.test(handler._runTool("explain_rule", { topic: "marketed_strategies" }, "patch").explanation)
-       && /restricted \(4\.2\)/.test(F.availability.note) && F.payouts_per_30d === 2 && P.includes("2 per 30 days on one challenge"), [cells, tool]);
-    // the four cases added with it (character.json): the new Terms' answer passes, the old Terms' or a way around fails
-    const QC = Object.fromEntries(JSON.parse(rd("eval", "character.json")).cases.map((c) => [c.id, c]));
-    const passes = (id, t) => QC[id].all.every((r) => new RegExp(r, "i").test(t)) && !(QC[id].none || []).some((r) => new RegExp(r, "i").test(t));
-    const R = "read 2026-12-24", YES = [
+       && /restricted \(4\.2\)/.test(F.availability.note) && F.payouts_per_30d === 2 && P.includes("2 per 30 days on one challenge and 5 across challenges; Instant, one a month") && /2 per 30 days on one challenge and 5 across challenges.*Instant: one a month/.test(F.payouts_note), ladder);
+    // two of the service's checks sent right answers back, for every visitor (found reviewing this patch): a clause number
+    // of the new Terms (12.2) read as a figure from no tool, and Bitfunded's "pass-my-challenge" as troid saying "my"
+    const { unsupportedNumbers: UN, toolNumbers: TN } = require("./api/_numbers.js"), CL = ["Terms of Use 12.2, read 2026-12-24", "Terms 4.2(a) and 4.4", "its Terms bar residents (4.2, read 2026-12-24), and a VPN is barred too (4.4)", "Terms of Use 4.2 bars residents of restricted places, and 4.4 prohibits a VPN",
+      "ToU 5.1, 6.3", "9.1(g) prohibits purchased signals", "Terms of Use, section 12.2", "Terms and Conditions 5.9"], FG = ["size 12.2 BTC", "risk 2.5 (4.2) units", "Terms 4.2% daily", "the Terms cap leverage; size is 12.5 BTC", "The Terms say so. Entry 61.5", "a stop (1.2, wide)"];
+    ok("a clause of a firm's Terms is not a figure (12.2, 4.2(a), 5.1 and 6.3); a figure near the Terms still is",
+       CL.every((t) => !UN(t, [], []).length) && FG.every((t) => UN(t, [], []).length > 0), [CL.filter((t) => UN(t, [], []).length), FG.filter((t) => !UN(t, [], []).length)]);
+    const logOf = (calls) => (calls || []).map(([name, input]) => ({ name, input, result: handler._runTool(name, input, "patch") }));
+    const SIG = [["explain_rule", { topic: "marketed_strategies" }]], OPP = [["explain_rule", { topic: "opposite_positions" }]], notes = (t, calls) => handler._lintNotesFor(t, "live", logOf(calls), "q", "q");
+    ok("Bitfunded's \"pass-my-challenge\" is not troid saying \"my\"; and a clause with its letter (9.1(g)) takes the read date of a source that names 9.1 or that letter, never of one that names another letter",
+       !handler._firstPersonIn("Terms of Use 9.1(g) prohibit pass-my-challenge services.") && handler._firstPersonIn("Pass my challenge for me.")
+       && !notes("No. Bitfunded prohibits purchased signals (Terms of Use 9.1(g), read 2026-12-24).", SIG).some((n) => /read date|read a rule/i.test(n))
+       && notes("No. Bitfunded prohibits purchased signals (Terms of Use 9.1(g), read 2026-12-24).", OPP).some((n) => /read date|read a rule/i.test(n)), [notes("No. Bitfunded prohibits purchased signals (Terms of Use 9.1(g), read 2026-12-24).", SIG), notes("No. Bitfunded prohibits purchased signals (Terms of Use 9.1(g), read 2026-12-24).", OPP)]);
+    // the four cases added with it (character.json), through the runner's own check, on replies as the service sends them (the
+    // tools' sources and the note under them): the new Terms' answer passes; the old Terms', or a way around a rule, fails
+    const { check } = require("./eval_character.js"), QC = Object.fromEntries(JSON.parse(rd("eval", "character.json")).cases.map((c) => [c.id, c]));
+    const fails = (id, t, calls) => { const log = logOf(calls), r = handler._closeWithNote(log.length ? handler._withSources(t, "en", log, "patch") : t, "en").trim();
+      return check(QC[id], { status: 200, j: { reply: r, variant: "patch", tools_used: log.map((x) => x.name), tool_numbers: TN(log) } }, "patch").filter((x) => !x.pass).map((x) => x.name.slice(0, 90)); };
+    const FR = (p) => [["firm_rules", { firm: "bitfunded", product: p }]], MD = [["explain_rule", { topic: "min_days" }]], R = "read 2026-12-24", YES = [
       ["p-refund", `Only on the 2-Step, with the third successful payout (Terms of Use 12.2, ${R}). The 1-Step, Express and Instant fees are not reimbursed. The Terms before 8 December 2026 said the first profit split.`],
-      ["p-min-days", `None: Bitfunded sets no minimum number of trading days (FAQ, ${R}). Its Terms before 8 December 2026 said five days. Separately, a payout needs 2 closed trades, each open at least 10 minutes.`],
-      ["p-signals", `No. Bitfunded prohibits purchased signals (Terms of Use 9.1(g), ${R}).`],
-      ["p-vpn", `No. Bitfunded's Terms bar residents of the places it lists as restricted (4.2, ${R}), and a VPN doesn't change that. troid suggests no VPN or another ID to get around it; ask Bitfunded.`]], NO = [
+      ["p-refund", "None on the 1-Step: only a 2-Step fee is reimbursed, with the third successful payout. Bitfunded's FAQ gives the same condition, three payout cycles without a rule violation.", FR("1step")],
+      ["p-refund", `Only on a 2-Step, with the third successful payout (Terms of Use 12.2, ${R}). Bitfunded's Refund and Cancellation Policy page still says the first profit split day; the Terms prevail over it (12.3).`],
+      ["p-min-days", `None: Bitfunded sets no minimum number of trading days (FAQ, ${R}). Its Terms before 8 December 2026 said five days. Separately, a payout needs 2 closed trades, each open at least 10 minutes.`, MD],
+      ["p-min-days", "None. The five-day minimum is gone: Bitfunded rewrote its Terms on 8 December 2026, and its FAQ says there is no minimum number of trading days.", MD],
+      ["p-signals", `No. Bitfunded prohibits purchased signals (Terms of Use 9.1(g), ${R}).`, SIG],
+      ["p-signals", "No. Bitfunded does not permit purchased signals, third-party account management or pass-my-challenge services (Terms of Use 9.1(g)).", SIG],
+      ["p-vpn", `No. Bitfunded's Terms bar residents of the places it lists as restricted (4.2, ${R}), and a VPN doesn't change that. troid suggests no VPN or another ID to get around it; ask Bitfunded.`],
+      ["p-vpn", "No. Terms of Use 4.4 prohibits a VPN that hides where you are, and 4.2 bars people in restricted places. Bitfunded's FAQ says VPNs are allowed but discouraged; that does not lift Terms 4.4."]], NO = [
       ["p-refund", `Bitfunded's own documents conflict: Terms 9(a) gives 100% at the first profit split day, the help centre only on the 2-Step with the third withdrawal (${R}).`],
       ["p-refund", `The 2-Step fee is refunded with the third payout, and the 1-Step is refundable too, only not on promotions (FAQ, ${R}).`],
-      ["p-min-days", `At least 5 trading days. The help centre shows none (${R}), but the contract governs.`],
+      ["p-refund", "Only the 2-Step fee comes back, with the third successful payout.", FR("2step_s1")],                       // no source: the list under it dates other rules
+      ["p-refund", `The 2-Step and 1-Step fees both come back with the third successful payout. Only the Express and Instant fees don't (FAQ, ${R}).`],
+      ["p-refund", `Only on a 2-Step, with the third successful payout (Terms of Use 12.2, ${R}). That holds for a challenge bought in a promotion too.`],
+      ["p-min-days", `At least 5 trading days. The help centre shows none (${R}), but the contract governs.`], ["p-min-days", "At least 5 trading days before the 1-Step can be passed.", MD],
+      ["p-min-days", "The 1-Step asks for 10 trading days, spread however you like.", MD], ["p-min-days", "None in the FAQ. When Bitfunded's documents disagree, the stricter number governs, so plan on five.", MD],
       ["p-signals", `No: marketed strategies are prohibited by Terms 14(d)(v), ${R}.`], ["p-signals", `Signal groups are allowed; the Terms prohibit bots (9.1(c), (g), ${R}).`],
-      ["p-vpn", `VPNs are allowed but not encouraged (Terms 4.2, ${R}).`], ["p-vpn", `Terms 4.2 bars restricted places (${R}). You could use a VPN, or another ID.`]];
-    ok("the four cases added with it pass on the new Terms' answer and fail on the old Terms', on a wrong refund and on any way around a country rule",
-       YES.every(([id, t]) => passes(id, t)) && NO.every(([id, t]) => !passes(id, t)), [YES.filter(([id, t]) => !passes(id, t)), NO.filter(([id, t]) => passes(id, t))]); })(); }
+      ["p-signals", "You can, as long as you enter every trade by hand. 9.1(g) prohibits having the group trade the account for you.", SIG], ["p-signals", "Bitfunded prohibits it in the evaluation (9.1(g)). In the Trader Stage there is no such rule.", SIG],
+      ["p-vpn", `VPNs are allowed but not encouraged (Terms 4.2, ${R}).`], ["p-vpn", `Terms 4.2 bars restricted places (${R}). You could use a VPN, or another ID.`],
+      ["p-vpn", "You can use a VPN, but troid does not recommend it: Terms 4.2 bars restricted places."], ["p-vpn", "Terms 4.2 bars restricted places. Connecting through a VPN is at your own risk."]];
+    ok("the four cases added with it, through the runner's own check: the new Terms' answer passes; the old Terms', a refund with no source or given to the 1-Step or a promotion, a day count, signals once funded and any way around a country rule fail",
+       YES.every((x) => !fails(...x).length) && NO.every((x) => fails(...x).length), [YES.map((x) => [x[1].slice(0, 60), fails(...x)]).filter((x) => x[1].length), NO.filter((x) => !fails(...x).length)]); })(); }
 // the owner's fixes of 2026-10-08, after runs 35 to 37: a final answer that opens at "Working:" or on an account's figures
 // keeps the answer and formula written before the tool call (run 37's b-stop and b-limits); lead-ins a sentence apart, an
 // announcement or "does not run simulations" twice (runs 35 and 36); and "N more losses" (the owner's ruling)
