@@ -562,6 +562,11 @@ def edges():
         99.79, 99.81, 100.0, 100.5)] == [(True, None)] + [(False, close)] * 3 and says(-1, 99.5, 98.0) == (False, close)
        and [L.targets(1, 1000.0, x, at_(1010.0))["study"] for x in (998.0, 997.99)] == [False, True])
     ok("and it says why", (says(1, 99.0, 100.6), says(1, 99.0, 99.5)) == ((False, "TP1 pays less than 1R after fees"), (False, "no opposing level")))
+    e, did = run(flat(40) + [(100.0, 100.0, 0.9, 6.0)] + [(6.0, 6.5, 5.75, 6.0)] * 3 + [(6.0, 6.5, 0.8, 6.0)])     # a 94% fall, then a hunt
+    t = L.targets(1, 6.0, did[0]["stop"], e.levels())
+    ok("a crash can put a hunt's stop below zero: no study, not an error", did[0]["event"] == "hunt" and did[0]["stop"] < 0
+       and (t["study"], t["why"]) == (False, "the stop is not above zero") and says(1, 0.0, 250.0) == (False, "the stop is not above zero")
+       and says(1, 0.5, 250.0) == (True, None), (did, t))
     nan = float("nan")
     ok("a missing entry, stop or fee, or a direction that is neither up nor down, is refused, never a study", all(
         "no trade to aim" in (refused(lambda x=x: L.targets(*x[:3], at_(102.0), fee=x[3])) or "") for x in (
@@ -764,7 +769,7 @@ def plain_targets(s, entry, stop, view, zones):
     ahead, tps = sorted((p for p in ahead if p * s > entry * s), key=lambda p: p * s), []
     while ahead:
         tps, ahead = tps + ahead[:1], [p for p in ahead if abs(p - ahead[0]) > .25 * view["atr"]]
-    far = (entry - stop) * s > .002 * entry
+    far = (entry - stop) * s > .002 * entry and stop > 0
     pays = (abs(tps[0] - entry) - .0008 * entry) / abs(entry - stop) if tps and far else None
     return dict(tp1=tps[0], pays=pays, tp2=(tps + [None])[1], study=pays >= 1) if pays is not None else dict(
         tp1=None, pays=None, tp2=None, study=False)

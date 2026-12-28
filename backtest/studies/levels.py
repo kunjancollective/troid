@@ -393,13 +393,14 @@ def targets(direction: int, entry: float, stop: float, view: dict, fee: float = 
     pays: the reward in R (R is the entry to the stop) less the fees in R. tp2 can lie inside the zone that is tp1, and is None
     where no second level is left.
     study: whether TP1 pays 1R or more; why: what is wrong if it isn't. A stop the next open has already passed, or left within
-    0.2% of the entry, is no study: the tests took no such trade."""
-    if direction not in (1, -1) or not (entry > 0 and stop > 0 and fee >= 0):
+    0.2% of the entry, is no study: the tests took no such trade. Nor is one below zero, which a crash inside 14 bars can give."""
+    if direction not in (1, -1) or not (entry > 0 and fee >= 0) or stop != stop:                         # nan is not itself
         raise ValueError(f"no trade to aim: direction {direction}, entry {entry}, stop {stop}, fee {fee}")
     side, edge, ahead = "high" if direction > 0 else "low", "lo" if direction > 0 else "hi", []
     risk = (entry - stop) * direction
-    if risk <= MIN_STOP * entry:
-        return dict(tp1=None, tp2=None, study=False, why="the stop is within 0.2% of the entry, or already passed")
+    if stop <= 0 or risk <= MIN_STOP * entry:
+        return dict(tp1=None, tp2=None, study=False, why="the stop is not above zero" if stop <= 0 else
+                    "the stop is within 0.2% of the entry, or already passed")
     for v in view["levels"]:
         if v["kind"] == "liquidity" and v["side"] == side and v["taken"] is None:
             ahead.append((v["price"], v))
