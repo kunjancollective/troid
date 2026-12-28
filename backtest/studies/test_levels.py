@@ -341,6 +341,9 @@ def by_hand():
     ok("what a target pays is the reward in R less both fees in R", abs(t["tp1"]["pays"] - (2.0 - 0.08)) < 1e-12, t["tp1"]["pays"])
     t = L.targets(-1, 100.0, 101.0, lv)
     ok("the mirror below: a zone's near edge is its high", (t["tp1"]["price"], t["tp2"]["price"]) == (97.0, 95.5), t)
+    t = [L.targets(1, 94.0, 93.0, lv), L.targets(-1, 105.0, 106.0, lv)]                # the next open is back through the zone
+    ok("a zone the next open has fallen back through is met first, whatever the chart called it at the close before",
+       [(x["tp1"]["price"], x["tp1"]["levels"][0]["kind"]) for x in t] == [(95.0, "support"), (104.4, "resistance")], t)
     thin = lambda p: L.targets(1, 100.0, 99.0, dict(atr=1.0, levels=[mk("resistance", lo=p, hi=p)]))["study"]  # noqa: E731
     ok("no study if TP1 pays less than 1R after fees, or if there is no TP1", not thin(101.05) and thin(101.1)
        and not L.targets(1, 100.0, 99.0, dict(atr=1.0, levels=[]))["study"])
@@ -369,7 +372,9 @@ def by_hand():
        "not closed" in (refused(lambda: L.levels(b, clock=lambda: at(5) - 1)) or "") and L.levels(b, clock=lambda: at(5))["t"] == at(4))
     now = int(time.time() + 1) // L.BAR * L.BAR                 # the bar trading now; in its last second, the next one
     one = lambda t: [(t, 100.0, 100.5, 99.5, 100.0)]  # noqa: E731
-    ok("and by its own clock when none is given", all("not closed" in (refused(f) or "") for f in (
+    ok("the clock is the machine's own, now, unless one is given: Engine's and levels()'",
+       (L.Engine.__init__.__defaults__, L.levels.__defaults__) == ((0, time.time), (time.time,)))
+    ok("and it is asked", all("not closed" in (refused(f) or "") for f in (
         lambda: L.levels(one(now)), lambda: L.Engine().add(one(now)[0]))) and not L.Engine().add(one(now - 2 * L.BAR)[0])
        and L.levels(one(now - 2 * L.BAR))["t"] == now - 2 * L.BAR)
 
@@ -633,7 +638,7 @@ class Plain:
     def zones(self, k):
         left, out, c, wide = self.points(k), [], self.C[k], .5 * self.atr[k]
         while True:
-            may = [(z - a + 1, round((left[a][0] - left[z][0]) / c, 12), max(j for _, j, _ in left[a:z + 1]), -a, a, z) for a in range(len(left))
+            may = [(z - a + 1, round((left[a][0] - left[z][0]) / c, 9), max(j for _, j, _ in left[a:z + 1]), -a, a, z) for a in range(len(left))
                    for z in range(a + 2, len(left)) if left[z][0] <= left[a][0] + wide]
             if not may:
                 return out
@@ -861,6 +866,9 @@ def majors():
 
 
 def on_stored_bars():
+    dot = [x for x in R["load"](next(f for f in FILES if "DOT" in f)) if x[0] <= 1695312000][-700:]         # 2023-09-21 16:00
+    ok("of DOT's two zones 0.019 wide with 5 swings each, the lower is drawn: a float's last digit is no narrower zone",
+       (4.205, 4.224) in {(z["lo"], z["hi"]) for z in pick(L.levels(dot), "support", "resistance", "zone")})
     with Pool(os.cpu_count()) as pool:
         pair = pool.apply_async(majors)
         got = pool.map(asset, FILES, chunksize=1)
@@ -882,7 +890,8 @@ def on_stored_bars():
     ok(f"no later bar changes a level or an event: {sum(g[4] for g in got)} views across the assets, kept while the engine read to"
        " the end, equal those of engines that never saw more", not any(g[1] for g in got), [g[1] for g in got if g[1]])
     ok(f"a second reading of the definitions says the same of {sum(g[3] for g in got):,} bars: every level and event, and none"
-       f" missing ({sum(g[5] for g in got)} of them flat bars that fill TRX's and XRP's gaps)", not any(g[2] for g in got), [g[2] for g in got if g[2]])
+       f" missing ({sum(g[5] for g in got)} of them with an ATR of 0, where TRX's and XRP's gaps were filled)",
+       not any(g[2] for g in got), [g[2] for g in got if g[2]])
     ok(f"and gives the same {sum(seen.values()):,} answers on BTC and ETH, every hunt by either among them: "
        + ", ".join(f"{sum(v for (_, y), v in seen.items() if y == x):,} {x}" for x in ("both", "one", "neither")), not wrong and all(
            seen[k, x] for k in ("prior day", "prior week", "equal") for x in ("both", "one", "neither")), (seen, wrong[:3]))

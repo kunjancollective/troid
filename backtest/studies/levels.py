@@ -243,7 +243,8 @@ class Engine:
         touched last, then the lower). Their width is in today's ATR, so one can come or go without a new swing. A zone with
         price inside, or just past it without the close that changes its role, is only a zone. was, changed: a change of role
         since it had three swings. The role it had then can come from an earlier close; an earlier change was not this zone's.
-        changed is a date on the chart: the zone may only have been drawn later, so a test on history acts on an event's turned."""
+        changed is a date on the chart, and the zone may only have been drawn later: a test on history acts on an event's turned,
+        or on a view whose t is that date."""
         i, c = len(self.bars) - 1, self.bars[-1][4]
         pool = sorted([(p, j, "high") for j, p in self.highs] + [(p, j, "low") for j, p in self.lows])
         out = []
@@ -252,7 +253,7 @@ class Engine:
             for a in range(len(pool) - ZONE_SWINGS + 1):
                 z = bisect_right(pool, (pool[a][0] + ZONE_ATR * self.atrs[i], i, "z"))
                 if z - a >= ZONE_SWINGS:                        # rounded: a float's last digit is no narrower zone
-                    key = (z - a, -round((pool[z - 1][0] - pool[a][0]) / c, 12), max(s[1] for s in pool[a:z]))
+                    key = (z - a, -round((pool[z - 1][0] - pool[a][0]) / c, 9), max(s[1] for s in pool[a:z]))
                     if best is None or key > best[0]:
                         best = (key, a, z)
             if best is None:
@@ -395,7 +396,8 @@ def targets(direction: int, entry: float, stop: float, view: dict, fee: float = 
     """TP1 and TP2: the next two opposing levels past the entry, those within 0.25 ATR of each other as one: liquidity not yet
     taken and, unless zones is False, the near edge of a zone. Order blocks, Fibonacci and wave counts are not aimed at.
     pays: the reward in R (R is the entry to the stop) less the fees in R. tp1 can be a drawn zone that shares swings with the
-    event's own; tp2 can lie inside the zone that is tp1, and is None where no second level is left.
+    event's own; tp2 can lie inside the zone that is tp1, and is None where no second level is left. A zone counts by where it
+    lies from the entry, so a long whose next open has fallen back through a zone drawn as support is aimed at it first.
     study: whether TP1 pays 1R or more; why: what is wrong if it isn't. A stop the next open has already passed, or left within
     0.2% of the entry, is no study: the tests took no such trade. Nor is one below zero, which a crash inside 14 bars can give."""
     if direction not in (1, -1) or not (entry > 0 and fee >= 0) or stop != stop:                         # nan is not itself
