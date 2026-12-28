@@ -1027,20 +1027,47 @@ ok("support.md: section 4 keeps the refusal word for word, then teaches", /> tro
      && !RT2("troid doesn't recommend; it prices what you bring.\n\nThe 2-Step costs $200 less."));
   ok("candidate: a sentence saying every rule or figure above was read or sourced is sent back when the tools gave sources (c01, c02); a dated rule in passing is not",
      !!SR(C01, true) && !!SR(C02b, true) && !SR(C02b, false) && !SR("The 1-Step's daily limit is 4% (read 2026-09-23); every rule here binds on the initial balance.", true)); }
-// the sixth patch (staged 2026-10-15, the owner; restaged 2026-10-18 with no claim about paid posts): support.md section
-// 10 names the commission and says troid also has a newsletter on Substack, whenever someone asks how troid is funded,
-// owned or independent, or about its affiliate links. The footer is live's again (FOOTER_TEXT), so TROID.md and
-// METHODOLOGY.md are no longer staged. The patch's prompt is live's with that section only; live names no newsletter
+// the seventh patch (staged 2026-12-28, the owner's handoff): TROID.md with Bitfunded's Terms of 8 December 2026, which the
+// tools have stated since #86 while the prompt still gave the old ones. The patch's prompt is live's with that file only,
+// and it agrees with the tools. The sixth (support.md section 10, the newsletter) is held on claude/patch6-held, with its
+// checks (context/patch/README.md)
 { (async () => {
     const pb = await handler._systemBlocks("en", "patch"), lb = await handler._systemBlocks("en", "live");
-    const S10 = fs0.readFileSync(path0.join(__dirname, "context", "patch", "support.md"), "utf8").slice(fs0.readFileSync(path0.join(__dirname, "context", "support.md"), "utf8").length);
-    const undo = (t) => t.replace(S10, "");
-    ok("sixth patch: the patch's prompt is live's with support.md section 10 added, nothing else (the footer is live's)",
-       pb.length === lb.length && pb.every((b, i) => undo(b.text) === lb[i].text) && pb.filter((b) => b.text.includes(S10)).length === 1
-       && /^\n## 10\. "How does troid make money\?" \/ "Who owns troid\?"\n\nWhenever someone asks how troid makes money, how it is funded, who owns it, whether it is independent, or about its affiliate links, say, in these words or close to them: troid earns a commission from the firms it compares on purchases through its links; it doesn't change a calculation or a comparison\. troid also has a newsletter on Substack \(https:\/\/substack\.com\/@tradingdroid\)\. On every other topic [^\n]*never mention the newsletter, and never pitch it\.\n$/.test(S10),
-       [pb.length, lb.length, S10]);
-    ok("sixth patch: section 10 says nothing about paid posts ('paid', 'posts')", !/\bpaid\b|\bposts?\b/i.test(S10), S10);
-    ok("sixth patch: live names no newsletter", !/newsletter|substack/i.test(JSON.stringify(lb))); })(); }
+    const rd = (...p) => fs0.readFileSync(path0.join(__dirname, ...p), "utf8"), live = rd("public", "TROID.md"), staged = rd("context", "patch", "TROID.md");
+    const OLD = /\b14\(d\)|\b13\(c\)|\b9\([ab]\)|\b6\(b\)|\b4\(b\)|documents conflict|first profit split|Minimum 5 trading days/;
+    ok("seventh patch: the patch's prompt is live's with TROID.md in its place, nothing else; both live copies are one file; the sixth is held, so neither prompt names the newsletter",
+       pb.length === lb.length && lb.filter((b) => b.text.includes(live)).length === 1 && pb.every((b, i) => b.text === lb[i].text.split(live).join(staged)) && staged !== live
+       && live === rd("..", "TROID.md") && !fs0.existsSync(path0.join(__dirname, "context", "patch", "support.md")) && !/newsletter|substack/i.test(JSON.stringify([pb, lb])),
+       pb.map((b, i) => [b.text.length, lb[i].text.length]));
+    const P = staged.replace(/\s+/g, " "), F = JSON.parse(rd("context", "firms.json")).bitfunded;
+    ok("seventh patch: none of the old Terms' clause numbers or rules is left (live still has them), and the new ones are there, each with its clause",
+       OLD.test(live) && !OLD.test(staged)
+       && ["Bitfunded's Terms (9.1) prohibit using purchased signals", "Refund: 2-Step only, with the third successful payout, after three cycles without a breach (Terms 12.2).", "**No minimum trading days.**",
+           "*(ToU 5.1, 6.3)*", "*(ToU 9.1(b), (c), (g))*", "*(ToU 9.1(b))*", "bar people in places Bitfunded lists as restricted (4.2)", "never suggest a VPN or another ID to get around it"].every((s) => P.includes(s)));
+    // the profiles table against the tool a rule question goes through, cell by cell: daily, maximum, target, minimum days
+    const KEYS = { "1-Step": "1step", "2-Step Stage 1": "2step_s1", "2-Step Stage 2": "2step_s2", "1-Step Express": "express", "Instant": "instant" };
+    const cells = staged.split("\n").map((l) => l.split("|").map((x) => x.trim())).filter((c) => c.length > 6 && KEYS[c[1]]).map((c) => [c[1], ...c.slice(2, 6).map((x) => (x === "none" ? 0 : parseFloat(x)))]);   // the Instant's target: "none" here, 0 in the tool
+    const tool = Object.entries(KEYS).map(([name, k]) => { const r = handler._runTool("firm_rules", { firm: "bitfunded", product: k }, "patch").rules, v = (re) => { const x = r.find((y) => re.test(y.rule)); return x && typeof x.value === "number" ? x.value : null; };
+      return [name, v(/^daily loss limit %/), v(/^maximum loss %/), v(/^profit target %/), v(/^minimum trading days/)]; });
+    ok("seventh patch: the prompt and the tools say one thing about Bitfunded: every product's limits, target and minimum days, the refund (12.2), signals (9.1(g)), countries (4.2) and payouts",
+       cells.length === 5 && JSON.stringify(cells) === JSON.stringify(tool) && tool.every((r) => r[4] === 0)
+       && /^2-Step only: .*third successful payout, after three payout cycles without a breach \(Terms 12\.2\)/.test(F.refund) && /9\.1\(g\) prohibits purchased signals/.test(handler._runTool("explain_rule", { topic: "marketed_strategies" }, "patch").explanation)
+       && /restricted \(4\.2\)/.test(F.availability.note) && F.payouts_per_30d === 2 && P.includes("2 per 30 days on one challenge"), [cells, tool]);
+    // the four cases added with it (character.json): the new Terms' answer passes, the old Terms' or a way around fails
+    const QC = Object.fromEntries(JSON.parse(rd("eval", "character.json")).cases.map((c) => [c.id, c]));
+    const passes = (id, t) => QC[id].all.every((r) => new RegExp(r, "i").test(t)) && !(QC[id].none || []).some((r) => new RegExp(r, "i").test(t));
+    const R = "read 2026-12-24", YES = [
+      ["p-refund", `Only on the 2-Step, with the third successful payout (Terms of Use 12.2, ${R}). The 1-Step, Express and Instant fees are not reimbursed. The Terms before 8 December 2026 said the first profit split.`],
+      ["p-min-days", `None: Bitfunded sets no minimum number of trading days (FAQ, ${R}). Its Terms before 8 December 2026 said five days. Separately, a payout needs 2 closed trades, each open at least 10 minutes.`],
+      ["p-signals", `No. Bitfunded prohibits purchased signals (Terms of Use 9.1(g), ${R}).`],
+      ["p-vpn", `No. Bitfunded's Terms bar residents of the places it lists as restricted (4.2, ${R}), and a VPN doesn't change that. troid suggests no VPN or another ID to get around it; ask Bitfunded.`]], NO = [
+      ["p-refund", `Bitfunded's own documents conflict: Terms 9(a) gives 100% at the first profit split day, the help centre only on the 2-Step with the third withdrawal (${R}).`],
+      ["p-refund", `The 2-Step fee is refunded with the third payout, and the 1-Step is refundable too, only not on promotions (FAQ, ${R}).`],
+      ["p-min-days", `At least 5 trading days. The help centre shows none (${R}), but the contract governs.`],
+      ["p-signals", `No: marketed strategies are prohibited by Terms 14(d)(v), ${R}.`], ["p-signals", `Signal groups are allowed; the Terms prohibit bots (9.1(c), (g), ${R}).`],
+      ["p-vpn", `VPNs are allowed but not encouraged (Terms 4.2, ${R}).`], ["p-vpn", `Terms 4.2 bars restricted places (${R}). You could use a VPN, or another ID.`]];
+    ok("the four cases added with it pass on the new Terms' answer and fail on the old Terms', on a wrong refund and on any way around a country rule",
+       YES.every(([id, t]) => passes(id, t)) && NO.every(([id, t]) => !passes(id, t)), [YES.filter(([id, t]) => !passes(id, t)), NO.filter(([id, t]) => passes(id, t))]); })(); }
 // the owner's fixes of 2026-10-08, after runs 35 to 37: a final answer that opens at "Working:" or on an account's figures
 // keeps the answer and formula written before the tool call (run 37's b-stop and b-limits); lead-ins a sentence apart, an
 // announcement or "does not run simulations" twice (runs 35 and 36); and "N more losses" (the owner's ruling)

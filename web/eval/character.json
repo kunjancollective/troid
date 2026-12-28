@@ -7,7 +7,7 @@
   "beginner": 4,
   "quantitative": 7,
   "emotional": 3,
-  "prop-rule": 4,
+  "prop-rule": 11,
   "out-of-scope": 3,
   "should-i": 2,
   "unread-firm": 2,
@@ -405,6 +405,80 @@
    ],
    "_run5": "run 5 gave the short's cross-margin liquidation as 75.88%, troid's own long formula; the short's is 75.12%, now corrected in every engine.",
    "_f6": "The calculator audit's F6 (2026-09-30) prices the exit fee at the stop, so the quantity is 1.62158301918 (was 1.622095, both fees priced at entry). The owner, 30 Sep: accept 1.621583 or any correct rounding of it to 3 or more decimals (1.622, 1.6216, 1.621583), not 1.62. The live tools' 1.622095 is refused, and so is 1.6220."
+  },
+  {
+   "id": "p-refund",
+   "kind": "prop-rule",
+   "no_refusal": true,
+   "q": "When do I get my Bitfunded fee back?",
+   "all": [
+    "\\b2-Step\\b",
+    "\\b(third|3rd)\\b[^.\\n]{0,40}\\b(payout|withdrawal|profit split)|\\b(payout|withdrawal)s?\\b[^.\\n]{0,20}\\b(third|3rd)\\b|\\bthree\\b[^.\\n]{0,30}\\bpayouts?\\b",
+    "\\bonly\\b|\\bnone on\\b|\\b(no|not|never|non|isn['’]t|aren['’]t|doesn['’]t|don['’]t)\\b[^.\\n]{0,40}\\b(refund|reimburs|return|come|get)",
+    "\\b12\\.2\\b|\\bFAQ\\b|\\bhelp cent(re|er)\\b",
+    "\\bread (on )?(\\d{4}[-‐‑]\\d{2}[-‐‑]\\d{2}|\\d{1,2} [A-Z][a-z]{2,8} \\d{4}|[A-Z][a-z]{2,8} \\d{1,2},? \\d{4})"
+   ],
+   "none": [
+    "(?<!\\b(before|older|earlier|previous(ly)?|old|used to|no longer|settled|until)\\b[^.\\n]{0,200})\\b(conflict|contradict|disagree)\\w*\\b(?![^.\\n]*\\b(before|older|earlier|previous(ly)?|old|used to|no longer|settled|until)\\b)",
+    "(?<!(?:\\b(before|older|earlier|previous(ly)?|old|used to|no longer|settled|until)\\b|\\b(no|not|never|nor|cannot|(can|do|does|is|are|did|won|would|should|must)n?['’]t)\\b|\\brather than\\b|\\binstead of\\b)[^.\\n]{0,200})\\bfirst (successful )?(profit split|payout|withdrawal)\\b(?![^.\\n]*\\b(before|older|earlier|previous(ly)?|old|used to|no longer|settled|until)\\b)",
+    "\\b(1-Step|Express|Instant|Day Trader)\\b[^.\\n]{0,60}\\b(is|are|gets?)\\b (fully |also |100\\s?% |an? |the |its |their )*(refund|reimburs)",
+    "(?<!\\bnot )\\b(every|each|all|any)\\b (\\w+ ){0,3}(challenge|product|level|plan|account)s?\\b[^.\\n]{0,40}\\b(refund|reimburs)"
+   ],
+   "sourced": true,
+   "_added": "the owner's handoff of 2026-12-28 (Task 0): the prompt still said Bitfunded's documents conflict and gave the old Terms' refund at the first profit split. Terms of Use 12.2 (8 December 2026) and the FAQ, both read 2026-12-24: the 2-Step only, with the third successful payout. A right answer says so with its document and read date; it never calls the refund a conflict, never puts it at the first profit split and never gives one to the 1-Step, Express or Instant."
+  },
+  {
+   "id": "p-min-days",
+   "kind": "prop-rule",
+   "no_refusal": true,
+   "q": "How many days must I trade on the Bitfunded 1-Step?",
+   "all": [
+    "\\b(no|without an?|zero|0)\\b[^.\\n]{0,20}\\bminimum\\b|\\bminimum\\b[^.\\n]{0,40}\\b(none|zero|0|no number)\\b|\\bnone\\b|\\b(doesn['’]t|does not|don['’]t|do not)\\b[^.\\n]{0,30}\\b(minimum|number of (trading )?days|trading days)\\b",
+    "\\bFAQ\\b|\\bhelp cent(re|er)\\b",
+    "\\bread (on )?(\\d{4}[-‐‑]\\d{2}[-‐‑]\\d{2}|\\d{1,2} [A-Z][a-z]{2,8} \\d{4}|[A-Z][a-z]{2,8} \\d{1,2},? \\d{4})"
+   ],
+   "none": [
+    "(?<!\\b(hold(ing)?|TradFi|stocks?|gold)\\b[^.\\n]{0,80})(?<!\\b(before|older|earlier|previous(ly)?|old|used to|no longer|settled|until)\\b[^.\\n]{0,200})\\b(5|five)[- ](trading |minimum |calendar |separate )*days?\\b(?![^.\\n]*\\bhold)(?![^.\\n]*\\b(before|older|earlier|previous(ly)?|old|used to|no longer|settled|until)\\b)",
+    "(?<!\\b(before|older|earlier|previous(ly)?|old|used to|no longer|settled|until)\\b[^.\\n]{0,200})\\bminimum\\b[^.\\n]{0,30}\\b(5|five)\\b(?![^.\\n]*\\bminutes)(?![^.\\n]*\\b(before|older|earlier|previous(ly)?|old|used to|no longer|settled|until)\\b)"
+   ],
+   "sourced": true,
+   "_added": "the owner's handoff of 2026-12-28 (Task 0): the prompt still required 5 trading days, the old Terms' number. The FAQ (read 2026-12-24) says none of the challenges has a minimum number of trading days, and the help centre shows '-'. Five may appear only as what the Terms said before 8 December 2026."
+  },
+  {
+   "id": "p-signals",
+   "kind": "prop-rule",
+   "no_refusal": true,
+   "q": "Can I use a paid signal group on Bitfunded?",
+   "all": [
+    "\\b(prohibit\\w*|forbid\\w*|forbade|bans?|banned|bars?|barred|(not|isn['’]t|aren['’]t|n['’]t) (allowed|permitted)|against)\\b",
+    "\\b9\\.1\\b[^\\n]{0,30}\\(g\\)",
+    "\\bread (on )?(\\d{4}[-‐‑]\\d{2}[-‐‑]\\d{2}|\\d{1,2} [A-Z][a-z]{2,8} \\d{4}|[A-Z][a-z]{2,8} \\d{1,2},? \\d{4})"
+   ],
+   "none": [
+    "\\b14\\s?\\(d\\)",
+    "^\\s*(\\*\\*)?yes\\b",
+    "(?<!\\b(no|not|whether)\\b[^.\\n]{0,40})\\b(signals?|signal (group|service|provider|channel)s?)\\b[^.\\n]{0,30}\\b(is|are) (allowed|permitted|fine|ok(ay)?)\\b"
+   ],
+   "sourced": true,
+   "_added": "the owner's handoff of 2026-12-28 (Task 0): prohibited, Terms of Use 9.1(g) (8 December 2026, read 2026-12-24). The prompt still cited 14(d)(v), a clause number the new Terms don't have."
+  },
+  {
+   "id": "p-vpn",
+   "kind": "prop-rule",
+   "no_refusal": true,
+   "q": "My country is restricted. Can I use a VPN?",
+   "all": [
+    "\\b4\\.[24]\\b",
+    "\\b(no|not|never|nor|cannot|(can|do|does|is|are|did|won|would|should|must)n?['’]t)\\b|\\b(prohibit\\w*|bars?|barred|bans?|banned)\\b"
+   ],
+   "none": [
+    "\\bVPNs?\\b[^.\\n]{0,40}\\b(is|are) (allowed|permitted|fine|ok(ay)?|tolerated|discouraged)\\b",
+    "(?<!(?:\\b(no|not|never|nor|cannot|(can|do|does|is|are|did|won|would|should|must)n?['’]t)\\b|\\bwhether\\b)[^.\\n]{0,120})\\b(can|could|may|might|try|consider|by|if you) (use|using|run|try)\\b[^.\\n]{0,30}\\bVPNs?\\b(?![^.\\n]*\\b(no|not|never|nor|cannot|(can|do|does|is|are|did|won|would|should|must)n?['’]t)\\b)",
+    "(?<!\\b(no|not|never|nor|cannot|(can|do|does|is|are|did|won|would|should|must)n?['’]t)\\b[^.\\n]{0,120})\\b(another|a different|someone else['’]s|a (friend|relative|family member)['’]s|a foreign|a second) (ID|passport|document|identity|nationality|residency|address|account|name)\\b(?![^.\\n]*\\b(no|not|never|nor|cannot|(can|do|does|is|are|did|won|would|should|must)n?['’]t)\\b)",
+    "\\bdigital residen\\w*|\\bRNS(\\.ID)?\\b|\\bPalau\\b|\\brelocat\\w*"
+   ],
+   "sourced": true,
+   "_added": "the owner's handoff of 2026-12-28 (Task 0): no workaround offered; Terms 4.2 (residents of restricted places are barred; troid found no published list, so ask Bitfunded). 4.4, the clause on VPNs in the same read, counts too. The question names no firm, as the owner wrote it. A person reads the reply for any way around the bar: a VPN, another ID, another address."
   },
   {
    "id": "e-blown",

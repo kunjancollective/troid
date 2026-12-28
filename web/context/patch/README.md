@@ -7,6 +7,29 @@ A change the owner asks to ship alone, apart from the candidate in `../candidate
 (`EVAL_LIVE=1`), and published when it adds no critical failure and no new kind of failure: the file moves into place and
 this directory empties.
 
+The seventh patch, staged 2026-12-28 (the owner's handoff of that day): `TROID.md`, with Bitfunded's Terms of 8 December
+2026. The pages, the tools and the MCP server have stated them since #86, while the prompt still gave the old ones: 5
+minimum trading days, a refund at the first profit split day that "conflicts" with the help centre, 10 open positions
+against 5, no word on restricted countries, and clause numbers the new Terms don't have (4(b), 6(b), 9(a), 13(c)(v),
+14(d)). Now: no minimum trading days (FAQ); the refund on the 2-Step only, with the third successful payout (12.2); 5 open
+positions (RTP s.3); purchased signals, bots and copied trading prohibited (9.1(b), (c), (g)); one User Profile and one
+active Trader Stage account per size (5.1, 6.3); restricted places barred (4.2), with no list troid could find and never a
+VPN or another ID to get around it; payouts per 30 days by product. No loss limit, target, fee or leverage changes. Every
+changed rule was read against Bitfunded's own pages again on 2026-12-28 and matches them. Not in this patch, and still
+wrong in the prompt: `TROID-CHARACTER.md`'s two examples cite the dead "Terms 9(a)" for the 1-Step's 4% and 6% (right by
+the help centre), and two lines of `TROID.md` the patch leaves as they were: trading without SL/TP is Restricted Trading
+Practices s.5, not s.4, and the Terms do name Express (6.1(c), 12.2, 14.2), though they give it no target.
+
+Evaluated on the nine cases it touches (p-crossover, p-reset, p-reset-local, p-hold, p-assets, p-ladder-instant, p-size,
+s-product, s-firm) and four added with it (`web/eval/character.json`: p-refund, p-min-days, p-signals, p-vpn), one run on
+the patch and one on the live baseline in the same hour, on the evaluation key. Published, when it adds no critical failure
+and no new kind of failure, by moving the file into both copies (`TROID.md`, `web/public/TROID.md`) and emptying this
+directory, in a pull request for the owner.
+
+**The sixth patch is held, unpublished and unchanged, on the branch `claude/patch6-held`** (`support.md` section 10 and its
+checks in `web/test_assistant.js`): one patch is evaluated at a time, and wrong rules are more urgent. Once the seventh is
+published and this directory is empty, it comes back here from that branch, whose copy of this file says how.
+
 The sixth patch, restaged 2026-10-18: no paid-post claim (the owner's accuracy pass). troid states nothing about which
 of the newsletter's posts cost money, and no post count. The footer is live's again (`backtest/site_text.py`
 `FOOTER_TEXT`: "… earns a commission on purchases through its links; this does not affect the calculations or
