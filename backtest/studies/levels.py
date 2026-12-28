@@ -38,7 +38,8 @@ NEEDS_VOLUME = "needs volume"
 
 class Engine:
     """Levels from the bars given so far. swings_from: ignore swings before that bar (RESULTS.md's runs began at bar 200, so their
-    first swing is bar 197). clock: what time it is, in UTC seconds."""
+    first swing is bar 197). clock: when the bars were read, in UTC seconds; now, unless given. A candle read before its close and
+    added after it would pass for a closed one, so add each as it is read, or give the time it was."""
 
     def __init__(self, swings_from: int = 0, clock=time.time):
         self.swings_from, self.clock = swings_from, clock
@@ -114,7 +115,8 @@ class Engine:
         """From an open inside a liquidity level, price traded through it, by any amount, and closed back inside. A bar that does
         it to both sides of the same pair hunted neither. taken: when an earlier bar of the same day or week had already traded
         through the level, None if this bar was the first; the tests counted both. Equal levels are judged with this bar in the
-        ATR, as tested: a big bar can bring two swings within 0.25 ATR and hunt a level that no view before it showed."""
+        ATR, as tested: a big bar can bring two swings within 0.25 ATR and hunt a level that no view before it showed. At a day's
+        or week's last close levels() has moved on to the one just ended: a study shows the hunt's own level."""
         t, o, h, l, c = self.bars[i]
         pairs = [("prior day high", "prior day low", *self._ends(self.prior_day), self.day["bars"]),
                  ("prior week high", "prior week low", *self._ends(self.prior_week), self.week["bars"]),
@@ -235,7 +237,7 @@ class Engine:
         """Support and resistance. Zones share no swing: the one with most is taken first (then the narrower, then the one
         touched last, then the lower). Their width is in today's ATR, so one can come or go without a new swing. A zone with
         price inside, or just past it without the close that changes its role, is only a zone. was, changed: a change of role
-        since it had three swings. The role it had then can come from an earlier close; an earlier change was no zone's."""
+        since it had three swings. The role it had then can come from an earlier close; an earlier change was not this zone's."""
         i, c = len(self.bars) - 1, self.bars[-1][4]
         pool = sorted([(p, j, "high") for j, p in self.highs] + [(p, j, "low") for j, p in self.lows])
         out = []
@@ -384,7 +386,8 @@ def shared(hunt: dict, btc: Engine, eth: Engine) -> dict:
 def targets(direction: int, entry: float, stop: float, view: dict, fee: float = FEE, zones: bool = True) -> dict:
     """TP1 and TP2: the next two opposing levels past the entry, those within 0.25 ATR of each other as one: liquidity not yet
     taken and, unless zones is False, the near edge of a zone. Order blocks, Fibonacci and wave counts are not aimed at.
-    pays: the reward in R (R is the entry to the stop) less the fees in R. tp2 is None where no second level is left.
+    pays: the reward in R (R is the entry to the stop) less the fees in R. tp2 can lie inside the zone that is tp1, and is None
+    where no second level is left.
     study: whether TP1 pays 1R or more; why: what is wrong if it isn't. A stop the next open has already passed, or left within
     0.2% of the entry, is no study: the tests took no such trade."""
     side, edge, ahead = "high" if direction > 0 else "low", "lo" if direction > 0 else "hi", []
