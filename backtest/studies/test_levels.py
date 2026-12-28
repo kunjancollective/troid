@@ -131,9 +131,9 @@ def by_hand():
     ok("a zone holds swing highs and lows alike", [len(x["bars"]) for x in flip()] == [3], flip())
     first = lambda *p: [(x["lo"], x["hi"]) for x in pick(view(flat(70, spikes={20 + 5 * k: x for k, x in enumerate(p)})), *zone)]  # noqa: E731
     got = (first(104.0, 104.25, 104.5, 104.625, 104.75), first(104.0, 104.125, 104.375, 104.5625), first(104.25, 104.5, 104.75, 104.0),
-           first(104.0, 104.25, 104.5, 104.75), first(104.0, 104.75, 104.25, 104.5))
+           first(104.0, 104.25, 104.5, 104.75), first(104.0, 104.75, 104.25, 104.5), first(104.2, 104.4, 104.6, 104.0))
     ok("of zones that share swings, the one with most is drawn; then the narrower; then the one touched last; then the lower",
-       got == ([(104.25, 104.75)], [(104.0, 104.375)], [(104.0, 104.5)], [(104.25, 104.75)], [(104.0, 104.5)]), got)
+       got == ([(104.25, 104.75)], [(104.0, 104.375)], [(104.0, 104.5)], [(104.25, 104.75)], [(104.0, 104.5)], [(104.0, 104.4)]), got)
     two = pick(view(flat(70, spikes={12: 96.0, 17: 95.75, 22: 95.5, 27: 104.0, 32: 104.25, 37: 104.5})), *zone)
     ok("two zones, the lower first", [(x["kind"], x["lo"]) for x in two] == [("support", 95.5), ("resistance", 104.0)], two)
     ok("a swing leaves the zone after 180 bars", len(pick(view(flat(200, spikes=three)), *zone)) == 1
@@ -273,9 +273,9 @@ def by_hand():
     head = leg(120.0, 100.0)
     count = lambda *p: pick(view(head + leg(100.0, *p)), "elliott")  # noqa: E731
     w = count(110.0, 105.0, 125.0, 115.0, 120.0)
-    ok("a wave count that passes the three rules, its points on the bars' own highs and lows, wrong below wave 1's end",
+    ok("a wave count that passes the three rules, its points on the bars' own highs and lows, wrong below wave 4's end",
        len(w) == 1 and w[0]["name"] == "wave 5 under way" and [round(x, 9) for x in w[0]["points"]] == [99.9, 110.1, 104.9, 125.1, 114.9]
-       and w[0]["invalidation"] == 110.1 and w[0]["alignment"] is False, w)
+       and w[0]["invalidation"] == w[0]["points"][-1] and w[0]["alignment"] is False, w)
     # each beside a twin that keeps the rule and is drawn, so nothing else keeps it off the chart
     ok("not drawn when wave 2 passes the start of wave 1", not count(110.0, 99.0, 125.0, 115.0, 120.0)
        and count(110.0, 101.0, 125.0, 115.0, 120.0))
@@ -294,9 +294,9 @@ def by_hand():
     e = run(head + leg(100.0, 110.0) + [(110.0, 110.05, 104.0, 108.0), (108.0, 108.05, 104.5, 104.75)] + leg(104.75, 112.75))[0]
     ok("the next leg starts from its real extreme, a wick before the turn was known", [x[1] for x in e.turns[-2:]] == [110.1, 104.0], e.turns)
     late = head + leg(100.0, 110.0, 105.0, 125.0, 115.0, 120.0)
-    ok("not drawn once a wick has gone back past the end of wave 4, so past the invalidation neither",
-       len(pick(view(late + [(120.0, 120.1, 115.0, 119.0)]), "elliott")) == 1
-       and not any(pick(view(late + [(120.0, 120.1, x, 119.0)]), "elliott") for x in (114.8, 110.0)))
+    end = w[0]["invalidation"]
+    ok("drawn until price, by a wick too, trades past the end of wave 4", len(pick(view(late + [(120.0, 120.1, end, 119.0)]), "elliott")) == 1
+       and not any(pick(view(late + [(120.0, 120.1, x, 119.0)]), "elliott") for x in (end - 0.01, 110.0)))
     dip = lambda low: pick(view(head + leg(100.0, 110.0, 105.0, 115.0) + [(115.0, 115.1, low, 115.0)] + leg(  # noqa: E731
         115.0, 125.0, 118.0, 122.0)), "elliott")
     ok("nor if a wick went back past the end of wave 2 during wave 3, where no close made it a turn", dip(105.0) and not dip(104.8)
@@ -310,7 +310,7 @@ def by_hand():
     ok("not drawn when wave 3 is the shortest of the three", not count(116.0, 110.0, 125.0, 120.0, 140.0, 134.0)
        and count(116.0, 110.0, 127.0, 120.0, 140.0, 134.0))
     down = pick(view(mirrored(head + leg(100.0, 110.0, 105.0, 125.0, 115.0, 120.0))), "elliott")
-    ok("a count down is the mirror", len(down) == 1 and down[0]["leg"] == "down" and abs(down[0]["invalidation"] - 189.9) < 1e-9, down)
+    ok("a count down is the mirror", len(down) == 1 and down[0]["leg"] == "down" and abs(down[0]["invalidation"] - 185.1) < 1e-9, down)
 
     v = view(flat(60, spikes={20: 90.0, 30: 110.0}))
     ok("anchored VWAP and point of control say what they need", [(x["kind"], x["status"]) for x in v["levels"] if "status" in x]
@@ -439,6 +439,9 @@ def edges():
     ok("a bounce says of its zone what the view does: only a zone while its role is the other one, turned by the bar that changes it",
        (say(104.8), say(106.0)) == ([("zone", False)], [("support", True)]) and kinds(out + [(104.75, 107.0, 104.25, 104.8)])
        == [("zone", None, None)] and kinds(out + [(104.75, 107.0, 104.25, 106.0)]) == [("support", "resistance", at(41))], (say(104.8), say(106.0)))
+    clear = out + [(104.75, 107.0, 104.625, 106.0)]
+    ok("a second close further on, by a bar that stays clear of the zone, changes the role with no event",
+       not last(clear, "bounce", "break") and kinds(clear) == [("support", "resistance", at(41))], (last(clear), kinds(clear)))
 
     near = lambda n, **bars: [bars.get(f"b{k}") or (103.8, {20: 104.0, 30: 104.25, 35: 104.5}.get(k, 103.9), 102.9, 103.8)  # noqa: E731
                               for k in range(n)]                          # closes just under the zone: no role from any of them
@@ -594,7 +597,7 @@ class Plain:
     def zones(self, k):
         left, out, c, wide = self.points(k), [], self.C[k], .5 * self.atr[k]
         while True:
-            may = [(z - a + 1, left[a][0] - left[z][0], max(j for _, j, _ in left[a:z + 1]), -a, a, z) for a in range(len(left))
+            may = [(z - a + 1, round((left[a][0] - left[z][0]) / c, 12), max(j for _, j, _ in left[a:z + 1]), -a, a, z) for a in range(len(left))
                    for z in range(a + 2, len(left)) if left[z][0] <= left[a][0] + wide]
             if not may:
                 return out
@@ -680,7 +683,7 @@ class Plain:
             if any(best(f[a:z + 1]) != f[a] for a, z, (f, best) in ends):    # no wave goes back past the end of the one before
                 continue
             return [dict(kind="elliott", name=name, points=p, leg="up" if s > 0 else "down", bars=self.times(js), alignment=False,
-                         invalidation=p[1] if n == 5 else p[5], truncated=None if n == 5 else max(p[3] * s, p[5] * s) == p[3] * s)]
+                         invalidation=p[-1], truncated=None if n == 5 else max(p[3] * s, p[5] * s) == p[3] * s)]
         return []
 
     def volume(self, k):
@@ -723,7 +726,7 @@ class Plain:
             s = 1 if c > hi else -1 if c < lo else 0
             came = 1 if pc > hi else -1 if pc < lo else 0
             touched = lo_ <= hi if s > 0 else h >= lo
-            far = (c - hi if s > 0 else lo - c) > .25 * a
+            far = c > hi + .25 * a or c < lo - .25 * a
             event = "bounce" if s and came == s and touched else "break" if s and came != s and far else None
             if len(run) > 2 and event:
                 now, turned = self.role(lo, hi, js[0], k)

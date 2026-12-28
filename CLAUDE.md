@@ -85,7 +85,7 @@ Bitfunded rewrote its Terms on 2026-12-08 (read 2026-12-24): every older clause 
   `audit.js`'s line, with "Rules read" on its own line (`site.json` `calc_audit`). Only that pull request's merge moves
   the line: `.github/workflows/audit-age.yml` reads main's `audit.json` daily and, past 8 days old, opens an issue naming
   the audit pull requests still open, once per stuck week (W45 and W46 passed and waited unmerged, 2026-11-16).
-- `mcp/` — the troid MCP server. Tools must never place orders or generate signals; the daily studies are a separate, published page.
+- `mcp/` — the troid MCP server. Tools must never place orders or generate signals; the daily studies are a separate page (none is published yet).
 - troid Pro's waitlist (`web/templates/pro.html` → `web/pro/waitlist.html`, `web/api/pro/waitlist.js`), published since
   gate 0 cleared (Vercel Pro, 2026-09-28): served at /pro only with `TROID_WAITLIST=on` and its key in Vercel, and
   `site.json` `pro_waitlist` adds the FAQ's "Will troid charge?", the Terms' waitlist paragraph, /pro to the sitemap and

@@ -54,7 +54,7 @@ class Engine:
     # -- one closed bar ------------------------------------------------------------------------------------------------
     def add(self, bar) -> list:
         """What this bar did: hunts, then a bounce or a break. direction: 1 up, -1 down. Two events of one bar can point opposite
-        ways."""
+        ways, and a bar that hunts two levels the same way, with one stop, is one trade."""
         t, o, h, l, c = bar
         B, i = self.bars, len(self.bars)
         if t + BAR > self.clock():
@@ -113,7 +113,8 @@ class Engine:
     def _hunted(self, i, atr):
         """From an open inside a liquidity level, price traded through it, by any amount, and closed back inside. A bar that does
         it to both sides of the same pair hunted neither. taken: when an earlier bar of the same day or week had already traded
-        through the level, None if this bar was the first; the tests counted both."""
+        through the level, None if this bar was the first; the tests counted both. Equal levels are judged with this bar in the
+        ATR, as tested: a big bar can bring two swings within 0.25 ATR and hunt a level that no view before it showed."""
         t, o, h, l, c = self.bars[i]
         pairs = [("prior day high", "prior day low", *self._ends(self.prior_day), self.day["bars"]),
                  ("prior week high", "prior week low", *self._ends(self.prior_week), self.week["bars"]),
@@ -159,7 +160,8 @@ class Engine:
         zones that share no swing, so the event's own zone can overlap a drawn one without being it: a study shows the event's.
         name: what levels() would call that zone at this close, so a break up through resistance names a support, and a bounce
         that closes less than 0.25 ATR beyond a zone with the other role names only a zone. turned: whether this bar changed its
-        role; a support that price only dipped into keeps it. A role that takes two closes to change gives no event."""
+        role; a support that price only dipped into keeps it. A close just past a zone, then one further on by a bar that does
+        not trade back into it, changes the role with no event."""
         t, _, h, l, c = self.bars[i]
         pc, P = self.bars[i - 1][4], sorted(p for q in (self.highs, self.lows) for _, p in q)
         for a in range(len(P) - ZONE_SWINGS + 1):
@@ -217,7 +219,7 @@ class Engine:
     # -- what stands at the last bar's close ----------------------------------------------------------------------------
     def levels(self) -> dict:
         """Every level that stands at the last closed bar, for the bar about to open. bars: the open times of the bars that
-        made each level."""
+        made each level. None at all while there is no ATR: before 15 bars, or after 14 that never moved."""
         if not self.bars:
             raise ValueError("no bars")
         view = dict(t=self.bars[-1][0], close=self.bars[-1][4], atr=self.atrs[-1], levels=[])
@@ -231,9 +233,9 @@ class Engine:
 
     def _zones(self):
         """Support and resistance. Zones share no swing: the one with most is taken first (then the narrower, then the one
-        touched last). Their width is in today's ATR, so one can come or go without a new swing. A zone with price inside, or
-        just past it without the close that changes its role, is only a zone. was, changed: a change of role since it had three
-        swings; a close beyond it before that changed no zone."""
+        touched last, then the lower). Their width is in today's ATR, so one can come or go without a new swing. A zone with
+        price inside, or just past it without the close that changes its role, is only a zone. was, changed: a change of role
+        since it had three swings. The role it had then can come from an earlier close; an earlier change was no zone's."""
         i, c = len(self.bars) - 1, self.bars[-1][4]
         pool = sorted([(p, j, "high") for j, p in self.highs] + [(p, j, "low") for j, p in self.lows])
         out = []
@@ -241,8 +243,8 @@ class Engine:
             best = None
             for a in range(len(pool) - ZONE_SWINGS + 1):
                 z = bisect_right(pool, (pool[a][0] + ZONE_ATR * self.atrs[i], i, "z"))
-                if z - a >= ZONE_SWINGS:
-                    key = (z - a, pool[a][0] - pool[z - 1][0], max(s[1] for s in pool[a:z]))
+                if z - a >= ZONE_SWINGS:                        # rounded: a float's last digit is no narrower zone
+                    key = (z - a, -round((pool[z - 1][0] - pool[a][0]) / c, 12), max(s[1] for s in pool[a:z]))
                     if best is None or key > best[0]:
                         best = (key, a, z)
             if best is None:
@@ -329,8 +331,9 @@ class Engine:
         """A wave count, only if all three rules pass: wave 2 stays beyond the start of wave 1, wave 3 is not the shortest of
         1, 3 and 5, wave 4 stays out of wave 1. Before wave 5 has ended, wave 3 must already be longer than wave 1. Every label
         must sit on the extreme of its wave: a wick back past a turn, which no close confirmed as a new one, ends the count.
-        truncated: wave 5 ended short of wave 3, which the rules allow. The count is wrong beyond its invalidation price. It
-        never counts towards alignment."""
+        invalidation: the end of its last finished wave. Price past it shows that wave had not ended, and the count is gone
+        (wave 1's end, where rule 3 breaks and wave_test.py put its stop, lies further out). truncated: wave 5 ended short of
+        wave 3, which the rules allow. A count never adds to the alignment."""
         B, i = self.bars, len(self.bars) - 1
         for n in (5, 6):                                       # wave 5 under way, or five waves done; never both
             if len(self.turns) < n:
@@ -345,7 +348,7 @@ class Engine:
             if any((B[k][3 if d > 0 else 2] - start) * d < 0 for a, z, start, d in waves for k in range(a + 1, z + 1)):
                 continue
             return [dict(kind="elliott", name="wave 5 under way" if n == 5 else "five waves done", points=list(p),
-                         leg="up" if s > 0 else "down", bars=self._times(at), invalidation=p[1] if n == 5 else p[5],
+                         leg="up" if s > 0 else "down", bars=self._times(at), invalidation=p[-1],
                          truncated=None if n == 5 else (p[5] - p[3]) * s <= 0, alignment=False)]
         return []
 
@@ -367,9 +370,9 @@ def levels(bars, clock=time.time) -> dict:
 
 
 def shared(hunt: dict, btc: Engine, eth: Engine) -> dict:
-    """Whether BTC and ETH each hunted their own matching level (the same name) in the hunt's bar or the 3 before it: both,
-    one or neither. A hunt by BTC or ETH itself counts as its own. None where either engine lacks those bars, or the 120 and
-    a swing before them that its levels need."""
+    """Whether BTC and ETH each hunted their own matching level (the same name: early in a day or week theirs may be the prior
+    one's) in the hunt's bar or the 3 before it: both, one or neither. A hunt by BTC or ETH itself counts as its own. None where
+    either engine lacks those bars, or the 120 and a swing before them that its levels need."""
     first, out = hunt["t"] - SHARED_BARS * BAR, {}
     for name, e in (("BTC", btc), ("ETH", eth)):
         known = bool(e.bars) and e.bars[0][0] <= first - (EQUAL_BARS + SWING) * BAR and hunt["t"] <= e.bars[-1][0]
