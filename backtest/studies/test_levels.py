@@ -126,6 +126,13 @@ def by_hand():
     ok("support: the same below price", len(s) == 1 and (s[0]["kind"], s[0]["lo"], s[0]["hi"]) == ("support", 95.5, 96.0), s)
     ok("a zone holds swing highs and lows alike", len(pick(view(
         flat(40, spikes={20: 104.0, 25: 104.25}) + leg(100.0, 108.0) + flat(30, 108.0, {10: 104.5})), "support")) == 1)
+    first = lambda *p: [(x["lo"], x["hi"], len(x["bars"])) for x in pick(view(flat(  # noqa: E731
+        70, spikes={20 + 5 * k: x for k, x in enumerate(p)})), *zone)]
+    ok("of zones that share swings, the one with most is drawn; then the narrower; then the one touched last",
+       (first(104.0, 104.25, 104.5, 104.625, 104.75), first(104.0, 104.375, 104.5, 104.625), first(104.0, 104.25, 104.5, 104.75),
+        first(104.75, 104.5, 104.25, 104.0))
+       == ([(104.25, 104.75, 4)], [(104.375, 104.625, 3)], [(104.25, 104.75, 3)], [(104.0, 104.5, 3)]),
+       (first(104.0, 104.25, 104.5, 104.625, 104.75), first(104.0, 104.375, 104.5, 104.625)))
     ok("a swing leaves the zone after 180 bars", len(pick(view(flat(200, spikes=three)), *zone)) == 1
        and not pick(view(flat(201, spikes=three)), *zone))
     up = flat(40, spikes=three) + [(100.0, 105.0, 99.5, 104.6)]
@@ -136,6 +143,10 @@ def by_hand():
     z = pick(e.levels(), *zone)
     ok("role change: a close more than 0.25 ATR beyond turns resistance into support, from that bar", len(z) == 1
        and (z[0]["kind"], z[0]["was"], z[0]["changed"]) == ("support", "resistance", at(40)), z)
+    edge = lambda more: run(flat(40, spikes=three) + [(100.0, 107.0, 99.5, 104.5 + 0.25 * e.atrs[40] + more)])  # noqa: E731
+    ok("a close exactly 0.25 ATR beyond is not further than 0.25 ATR: no break, no change of role",
+       not [x for x in edge(0.0)[1] if x["event"] == "break"] and [x["kind"] for x in pick(edge(0.0)[0].levels(), *zone)] == ["zone"]
+       and [x["turned"] for x in edge(1e-9)[1] if x["event"] == "break"] == [True])
     b = [x for x in did if x["event"] == "break"]
     ok("that bar's break: its zone, its side, its stop 0.5 ATR past the far side", len(b) == 1 and b[0]["turned"]
        and (b[0]["name"], b[0]["direction"], b[0]["lo"], b[0]["hi"], b[0]["t"]) == ("support", 1, 104.0, 104.5, at(40))
@@ -233,11 +244,20 @@ def by_hand():
        not pick(view(base + back + [(102.0, 105.0, 101.5, 103.9)]), "order block"))
     seq = base + back + [(102.0, 105.0, 101.5, 104.5)]
     ok("a wick through it leaves it, a close through it cancels it",
-       len(pick(view(seq + [(104.5, 104.6, 98.0, 98.6)]), "order block")) == 1
+       len(pick(view(seq + [(104.5, 104.6, 98.0, 98.5)]), "order block")) == 1
        and not pick(view(seq + [(104.5, 104.6, 98.0, 98.4)]), "order block"))
     o = pick(view(mirrored(seq)), "order block")
     ok("a bearish one is the mirror", [(x["name"], x["lo"], x["hi"]) for x in o] == [("bearish", 199.25, 201.5)], o)
-    ok("one close beyond a swing makes one block", len(pick(view(seq + [(104.5, 106.0, 104.0, 105.5)] * 1), "order block")) == 1)
+    ok("only the first close beyond a swing makes one", [x["bars"] for x in pick(view(seq + [(104.5, 104.75, 104.0, 104.25), (
+        104.25, 106.0, 104.0, 105.5)]), "order block")] == [[at(30), at(41), at(43)]])
+    ok("it stands 180 bars", len(pick(view(seq + flat(177, 104.5)), "order block")) == 1
+       and not pick(view(seq + flat(178, 104.5)), "order block"))
+    o = pick(view(flat(29) + [(100.0, 100.5, 98.0, 99.0)] + flat(10, spikes={0: 104.0}) + [(100.0, 105.0, 99.5, 104.5)]), "order block")
+    ok("the last opposite candle, before the swing if there has been none since", [(x["lo"], x["bars"]) for x in o]
+       == [(98.0, [at(30), at(29), at(40)])], o)
+    ok("none if a bar has closed through it before price closes beyond the swing", not pick(view(base + back[:2] + [(98.0, 98.5, 97.5, 98.25), (
+        98.25, 105.0, 98.0, 104.5)]), "order block") and pick(view(base + back[:2] + [(98.0, 98.75, 97.5, 98.5), (
+            98.5, 105.0, 98.0, 104.5)]), "order block"))
 
     # Elliott: down to 100, then 1 up to 110, 2 to 105, 3 to 125, 4 to 115, 5 under way
     head = leg(120.0, 100.0)
@@ -246,9 +266,23 @@ def by_hand():
     ok("a wave count that passes the three rules, its points on the bars' own highs and lows, wrong below wave 1's end",
        len(w) == 1 and w[0]["name"] == "wave 5 under way" and [round(x, 9) for x in w[0]["points"]] == [99.9, 110.1, 104.9, 125.1, 114.9]
        and w[0]["invalidation"] == 110.1 and w[0]["alignment"] is False, w)
-    ok("not drawn when wave 2 passes the start of wave 1", not count(110.0, 99.0, 125.0, 115.0, 120.0))
-    ok("not drawn when wave 3 is shorter than wave 1 with wave 5 unfinished", not count(110.0, 105.0, 114.0, 111.0, 116.0))
-    ok("not drawn when wave 4 enters wave 1", not count(110.0, 105.0, 125.0, 109.0, 120.0))
+    # each beside a twin that keeps the rule and is drawn, so nothing else keeps it off the chart
+    ok("not drawn when wave 2 passes the start of wave 1", not count(110.0, 99.0, 125.0, 115.0, 120.0)
+       and count(110.0, 101.0, 125.0, 115.0, 120.0))
+    ok("not drawn when wave 3 is shorter than wave 1 with wave 5 unfinished", not count(120.0, 112.0, 131.0, 123.0, 128.0)
+       and count(120.0, 112.0, 133.0, 123.0, 128.0))
+    ok("not drawn when wave 4 enters wave 1", not count(110.0, 105.0, 125.0, 109.0, 120.0)
+       and count(110.0, 105.0, 125.0, 111.0, 120.0))
+    wick = lambda low: pick(view(head + leg(100.0, 110.0, 105.0, 125.0, 113.0) + [(113.0, 113.1, low, 113.0)] + leg(  # noqa: E731
+        113.0, 120.0)), "elliott")
+    ok("nor if it enters by a wick alone", not wick(110.0) and wick(110.2))
+    e = run(head + leg(100.0, 110.0))[0]
+    a = lambda c: run(head + leg(100.0, 110.0) + [(110.0, 110.05, 105.0, c)])[0]  # noqa: E731
+    back3 = 110.1 - 3 * a(106.0).atrs[-1]
+    ok("a leg has turned once price closes 3 ATR back from its extreme, not before", a(back3 + 1e-9).turns == e.turns
+       and a(back3 - 1e-9).turns == e.turns + [(len(head) + 9, 110.1)], (e.turns, back3))
+    e = run(head + leg(100.0, 110.0) + [(110.0, 110.05, 104.0, 108.0), (108.0, 108.05, 104.5, 104.75)] + leg(104.75, 112.75))[0]
+    ok("the next leg starts from its real extreme, a wick before the turn was known", [x[1] for x in e.turns[-2:]] == [110.1, 104.0], e.turns)
     late = head + leg(100.0, 110.0, 105.0, 125.0, 115.0, 120.0)
     ok("not drawn once price has traded past the invalidation, by a wick too",
        len(pick(view(late + [(120.0, 120.1, 110.2, 119.0)]), "elliott")) == 1
@@ -256,7 +290,8 @@ def by_hand():
     w = count(110.0, 105.0, 125.0, 115.0, 135.0, 130.0)
     ok("five waves done, wrong beyond wave 5's end", len(w) == 1 and w[0]["name"] == "five waves done"
        and w[0]["invalidation"] == 135.1, w)
-    ok("not drawn when wave 3 is the shortest of the three", not count(116.0, 110.0, 125.0, 120.0, 140.0, 134.0))
+    ok("not drawn when wave 3 is the shortest of the three", not count(116.0, 110.0, 125.0, 120.0, 140.0, 134.0)
+       and count(116.0, 110.0, 127.0, 120.0, 140.0, 134.0))
     down = pick(view(mirrored(head + leg(100.0, 110.0, 105.0, 125.0, 115.0, 120.0))), "elliott")
     ok("a count down is the mirror", len(down) == 1 and down[0]["leg"] == "down" and abs(down[0]["invalidation"] - 189.9) < 1e-9, down)
 
@@ -286,7 +321,12 @@ def by_hand():
     b = [(at(k), *x) for k, x in enumerate(flat(5))]
     bad = {"none at all": [], "a gap": b[:3] + b[4:], "a repeat": b[:3] + b[2:], "the wrong order": b[::-1],
            "a high below the close": [(at(0), 100.0, 100.5, 99.5, 101.0)], "a zero price": [(at(0), 0.0, 1.0, 0.0, 1.0)],
-           "a missing price": [(at(0), 100.0, float("nan"), 99.5, 100.0)], "a bar off the 4-hour grid": [(at(0) + 60, 100.0, 101.0, 99.0, 100.0)]}
+           "a bar off the 4-hour grid": [(at(0) + 60, 100.0, 101.0, 99.0, 100.0)]}
+    for k, price in enumerate(("open", "high", "low", "close")):  # nan compares false, so one test of the four can miss it
+        for what in ("nan", "inf"):
+            q = [100.0, 100.5, 99.5, 100.0]
+            q[k] = float(what)
+            bad[f"{what} {price}"] = [(at(0), *q)]
     ok("bad bars are refused, not patched: " + ", ".join(bad), all(refused(lambda x=x: L.levels(x)) for x in bad.values()))
     ok("a bar that has not closed is refused, up to its last second",
        "not closed" in (refused(lambda: L.levels(b, clock=lambda: at(5) - 1)) or "") and L.levels(b, clock=lambda: at(5))["t"] == at(4))

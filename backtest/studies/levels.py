@@ -57,7 +57,7 @@ class Engine:
             raise ValueError(f"bar {t} has not closed yet")
         if B and t != B[-1][0] + BAR:
             raise ValueError(f"bar {t} does not follow {B[-1][0]} by 4 hours: a gap, a repeat or the wrong order")
-        if t % BAR or not 0 < l <= min(o, c) <= max(o, c) <= h:
+        if t % BAR or not (0 < l <= o <= h < float("inf") and l <= c <= h):   # each compared: a missing price is nan
             raise ValueError(f"bar {t} is not a 4-hour candle: {bar}")
         B.append((t, o, h, l, c))
         self.tr.append(max(h, B[i - 1][4]) - min(l, B[i - 1][4]) if i else 0.0)
@@ -169,7 +169,8 @@ class Engine:
         return []
 
     def _order_blocks(self, i):
-        """The last opposite candle before the first close beyond the previous swing. A close through it cancels it."""
+        """The last opposite candle before the first close beyond the previous swing. It stands until a close through it, or for
+        180 bars, as a swing does in a zone."""
         B, c = self.bars, self.bars[i][4]
         self.blocks = [b for b in self.blocks if b["candle"] > i - ZONE_BARS
                        and not (c < b["lo"] if b["side"] > 0 else c > b["hi"])]
@@ -177,7 +178,7 @@ class Engine:
             if swing is None or self.broken[side] == swing or (c - swing[1]) * side <= 0:
                 continue
             self.broken[side] = swing
-            m = next((x for x in range(i - 1, swing[0] - 1, -1) if (B[x][4] - B[x][1]) * side < 0), None)
+            m = next((x for x in range(i - 1, max(i - ZONE_BARS, -1), -1) if (B[x][4] - B[x][1]) * side < 0), None)
             if m is None or any(b["candle"] == m and b["side"] == side for b in self.blocks):
                 continue
             lo, hi = B[m][3], B[m][2]
