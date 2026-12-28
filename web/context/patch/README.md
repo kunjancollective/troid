@@ -7,6 +7,13 @@ A change the owner asks to ship alone, apart from the candidate in `../candidate
 (`EVAL_LIVE=1`), and published when it adds no critical failure and no new kind of failure: the file moves into place and
 this directory empties.
 
+**Held here since 2026-12-28, unpublished.** This branch (`claude/patch6-held`) keeps the sixth patch: `support.md` in this
+directory and its checks in `web/test_assistant.js`. The slot on main went to `TROID.md`, Bitfunded's Terms of 8 December
+2026, because wrong rules are more urgent (the owner's handoff, 2026-12-28). To put the sixth patch back once that one is
+published and the slot is empty: take `web/context/patch/support.md` and the "sixth patch" block of `web/test_assistant.js`
+from this branch, and check first that `web/context/support.md` is still this `support.md` without section 10 (the first
+check says so). Its cases (d-money, d-owner, e-scam, q-size) never left `web/eval/character.json`.
+
 The sixth patch, restaged 2026-10-18: no paid-post claim (the owner's accuracy pass). troid states nothing about which
 of the newsletter's posts cost money, and no post count. The footer is live's again (`backtest/site_text.py`
 `FOOTER_TEXT`: "… earns a commission on purchases through its links; this does not affect the calculations or
