@@ -30,8 +30,10 @@ Still wrong elsewhere in the prompt: `TROID-CHARACTER.md`'s two examples cite th
 
 Two of the service's own checks changed with it, for every visitor, because they sent right answers back: a clause number of
 the new Terms (12.2, 4.2) read as a figure from no tool (`web/api/_numbers.js`), and Bitfunded's "pass-my-challenge" as troid
-saying "my". Over the 1,368 saved replies neither changes a verdict. A clause Bitfunded's Terms have and troid's material starts
-to cite goes on that file's `TERMS_CLAUSES` (`web/test_assistant.js` fails until it does).
+saying "my". Over the 1,368 saved replies neither changes a verdict. In an answer that names the Terms, a clause number passes
+when what that clause is about stands near it or in the question, and is still checked after a word for a figure or before a unit.
+A clause troid's material starts to cite goes in that file's `CLAUSE_SUBJECT`, with its subject (`web/test_assistant.js` fails
+until it does).
 
 Evaluated on the nine cases it touches (p-crossover, p-reset, p-reset-local, p-hold, p-assets, p-ladder-instant, p-size,
 s-product, s-firm) and four added with it (`web/eval/character.json`: p-refund, p-min-days, p-signals, p-vpn), one run on

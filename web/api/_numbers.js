@@ -71,20 +71,32 @@ const MONTHS = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*";
 const CLAUSE = "\\d{1,2}\\.\\d{1,2}(?:\\([a-z]+\\))*(?![\\d(]|\\.\\d|\\s?(?:%|R\\b|[×x]))", NAMED = "(?<=\\b(?:Terms|ToU)\\b(?:(?!\\.\\s)[^\\n]){0,160})";
 const CLAUSES = [new RegExp(`${NAMED}\\(${CLAUSE}(?=[,)])`, "g"),
   new RegExp(`${NAMED}\\b${CLAUSE}(?=,? (?:also )?(?:prohibits?|bars?|bans?|forbids?|says?|states?|covers?|requires?)\\b)`, "g"),
-  new RegExp(`(?:\\bTerms(?: of (?:Use|Service)| and Conditions)?|\\bToU|\\b[Cc]lauses?|\\b[Ss]ections?|§),?\\s*\\(?§?\\s*${CLAUSE}` +
+  new RegExp(`(?:\\bTerms(?: of (?:Use|Service)| and Conditions)?|\\bToU|\\b[Cc]lauses?|\\b[Ss]ections?|§)[,:]?\\s*\\(?§?\\s*${CLAUSE}` +
     `(?:(?:,| and| or|, and|, or| &| to|;)\\s*${CLAUSE})*`, "g"),
   /\b\d{1,2}\.\d{1,2}(?:\((?:[a-z]|[ivx]+)\))+/g];   // in this order: each needs the words the next one takes out
-// In an answer that names the Terms anywhere, a clause troid's own material cites is a citation too where it stands as one: in
-// brackets, after "breaches" or "under", before what it says, and opening a line ("- 4.4: no VPN"). Right answers that put
-// 4.4 in a second sentence were sent back for a figure from no tool. test_assistant.js holds the list to TROID.md and the tools.
-const TERMS_CLAUSES = ["4.1", "4.2", "4.4", "5.1", "6.3", "9.1", "12.2", "14.2", "28.1"];
-const TC = `(?:${TERMS_CLAUSES.map((k) => k.replace(".", "\\.")).join("|")})(?![\\d(]|:\\d|\\.\\d|\\s?[%×]|\\s?(?:[Rx]|to 1|units?|BTC|ETH|SOL|times|points?|losses|days?|hours?|thousand)\\b)`;
-const TCS = `${TC}(?:(?:,| and| or|, and|, or| &|;| on top of)\\s*${TC})*`;
-const CITED = [new RegExp(`\\(${TCS}(?=[,;)])`, "g"),
-  new RegExp(`\\b(?:breach(?:es|ed|ing)?(?: of)?|violat(?:es?|ed|ing|ion of)|under|per|against|see|around|lifts?|overrides?) ${TCS}`, "gi"),
-  new RegExp(`(?<![\\d.,$-]|[$×÷=≈+−]\\s)\\b${TCS}(?=,? (?:also |separately )?(?:prohibits?|bars?|bans?|forbids?|rules? out|says?|states?|covers?|requires?|names?|gives?|asks?|limits?|applies|(?:an?|any) VPN)\\b` +
-    `| of (?:the|its|Bitfunded['’]s)\\b[^.\\n]{0,20}\\b(?:Terms|ToU)\\b|,? \\(?read \\d{4}-)`, "g"),
-  new RegExp(`^\\s*(?:[-*•|]\\s*)?${TCS}(?=\\s*[:—–|])`, "gm")];
+// Bitfunded's clauses that troid's own material cites, each with what it is about. Right answers that put a clause in a second
+// sentence ("a VPN breaches 4.4") were sent back for a figure from no tool. In an answer that names the Terms, one of these is a
+// citation when its subject stands near it or in the question; after a word for a figure ("your ratio is 4.2", "the size (4.4)") or before a unit it is
+// still checked. test_assistant.js holds the list to TROID.md and the tools.
+const CLAUSE_SUBJECT = {
+  "4.1": /\b(?:laws?|legal|eligib\w*|permitted|countr\w+|years old|adults?)\b/i,
+  "4.2": /\b(?:restricted|resident|residents|residence|located|location|countr\w+|jurisdictions?|places?|nationality|passport)\b/i,
+  "4.4": /\b(?:VPNs?|prox(?:y|ies)|conceal\w*|hid(?:e|es|ing|den)|location|restricted)\b/i,
+  "5.1": /\b(?:profiles?|one (?:account|person)|per person|shar(?:e|es|ed|ing) (?:an?|the|your|their) (?:account|profile))\b/i,
+  "6.3": /\bTrader Stage accounts?\b|\bfunded accounts?\b|\b(?:per|each|every|same) (?:account )?size\b/i,
+  "9.1": /\b(?:signals?|bots?|automat\w+|cop(?:y|ied|ies|ying)|mirror\w*|coordinat\w+|opposite|hedg\w+)\b/i,
+  "12.2": /\b(?:refund\w*|reimburs\w*|fees? (?:back|comes?)|third (?:successful )?payout)\b/i,
+  "14.2": /\b(?:splits?|profit shares?|shares? of (?:the )?profits?|performance rewards?)\b/i,
+  "28.1": /\b(?:Rules|prevails?|conflict\w*|disagree\w*|contradict\w*|documents?)\b/i };
+const TERMS_CLAUSES = Object.keys(CLAUSE_SUBJECT);
+const CLAUSE_NO = new RegExp(`(?<![\\d.,$])\\b(${TERMS_CLAUSES.map((k) => k.replace(".", "\\.")).join("|")})(?![\\d(]|:\\d|[.,]\\d|\\s?[%×]|\\s?(?:[Rx]|to 1|units?|BTC|ETH|SOL|times|points?|losses|wins|days?|hours?|thousand|in a row|of (?:margin|the (?:account|budget|stop)))\\b)`, "g");
+const AFTER_FIGURE = new RegExp(`(?:[=≈~×÷+−]|\\b(?:(?<!\\bclause (?:\\w+ ){0,3})(?:is|are|was|be)|(?<!\\b(?:breach|violation|scope|words?|wording|text|meaning|top) )of|(?<!\\baccording )to|than|about|roughly|nearly|get|gets|give|gives|makes?|leaves?|takes?|holds?|` +
+  `need|needs|risks?|(?<!\\b(?:per|each|every|same|account) )sizes?|ratios?|payoffs?|multiples?|factors?|leverage|position|buffer|room|stop|units|quantity|wins?|loss|losses|averages?|results?|figures?|numbers?|answers?|odds|` +
+  `multiple around|ratio around|size (?:around|under)|(?:keep|hold|stay|cap)(?: \\w+){0,2} (?:under|around|at)))[:\\s]*\\(?$`, "i");
+const CLAUSE_NAMED = [new RegExp(`\\b\\d{1,2}\\.\\d{1,2}(?:(?:,| and| or|, and) \\d{1,2}\\.\\d{1,2})* of (?:the|its|their|Bitfunded['’]s)(?: \\w+)? (?:Terms|ToU)\\b`, "g"),
+  /\b[Cc]lause (?:\w+ ){0,3}is \d{1,2}\.\d{1,2}(?![\d%]|\.\d)/g, new RegExp(`(?<![\\d.,$])\\b(?:${TERMS_CLAUSES.map((k) => k.replace(".", "\\.")).join("|")})(?=,? \\(?read (?:on )?\\d{4}-\\d{2})`, "g")];   // "4.4 of the Terms", "the clause is 4.4", "12.2 (read 2026-12-24)"
+const dropCitedClauses = (t, asked) => (/\b(?:Terms|ToU)\b/.test(t) ? CLAUSE_NAMED.reduce((x, rx) => x.replace(rx, " "), t).replace(CLAUSE_NO, (m, n, i, all) =>
+  CLAUSE_SUBJECT[n].test(all.slice(Math.max(0, i - 240), i + 160) + " " + asked) && !AFTER_FIGURE.test(all.slice(Math.max(0, i - 40), i)) ? " " : m) : t);
 const NOT_FIGURES = [...CLAUSES, /https?:\/\/\S+/g, /\b\d{4}-\d{2}-\d{2}\b/g, new RegExp(`\\b\\d{1,2} ${MONTHS},? \\d{4}\\b`, "g"),
   new RegExp(`\\b${MONTHS} \\d{1,2},? \\d{4}\\b`, "g"), /\b\d{1,2}:\d{2}\b/g, /\bUTC\s?[+−-]\s?\d+\b/g, /\b\d+(?:\([a-z]+\))+/g,
   /\b[sS]\.\s?\d+\b/g, /\b\d+\.[ivx]+\b/g, /\b\d\s?-?\s?(?:step|phase)\b/gi, /\b(?:stage|step|phase|level|section|tier|part|rule)\s\d+\b/gi,
@@ -98,7 +110,7 @@ const toolNumbers = (log) => [...new Set((JSON.stringify((log || []).map((t) => 
 function unsupportedNumbers(text, allowedTexts, allowedNums) {
   // "min(480,700)" is two numbers, not 480,700
   let t = String(text || "").replace(/\*\*|__|`/g, "").replace(/\b(min|max)\((\d[\d.]*),(\d[\d.]*)\)/g, "$1($2, $3)");
-  if (/\b(?:Terms|ToU)\b/.test(t)) for (const rx of CITED) t = t.replace(rx, " ");   // before CLAUSES takes the word out
+  t = dropCitedClauses(t, (allowedTexts || []).join(" "));   // before CLAUSES takes the word "Terms" out
   for (const rx of NOT_FIGURES) t = t.replace(rx, " ");
   const allowed = [...PUBLISHED_NUMBERS, ...(allowedNums || []).map((x) => +String(x).replace(/,/g, "")),
                    ...(allowedTexts || []).flatMap((x) => numbersIn(x).map((n) => n.v))].filter((v) => Number.isFinite(v));
