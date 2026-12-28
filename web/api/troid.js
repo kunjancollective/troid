@@ -484,10 +484,10 @@ function budgets(a) {
   const quota = +a.quota, eq = +a.equity, ds = a.day_start != null ? +a.day_start : eq;
   const hwm = a.high_water_mark != null ? +a.high_water_mark : Math.max(eq, quota);
   const hi = a.high_at_rollover != null ? +a.high_at_rollover : ds;
-  // a balance the visitor didn't give, that today's equity stands in for, is listed as troid's assumption: the room can be
-  // smaller than the one it gives. A Bitfunded 2-Step at $96,000 read $5,000 left, with no word that a day which began at
+  // a balance the visitor didn't give, that another stands in for, is listed as troid's assumption: the room can be smaller
+  // than the one it gives. A Bitfunded 2-Step, Stage 1, at $96,000 read $5,000 left, with no word that a day which began at
   // $102,000 had already breached (the owner, 2026-12-28)
-  const stood = [], usd = (x) => "$" + x.toLocaleString("en-US", { maximumFractionDigits: 2 });
+  const stood = [];
   const dpct = p.d / 100, mpct = p.m / 100, pending = [], notes = [];
   // the same steps and formulas as the "show the working" table on troid's desk
   const working = [{ step: "inputs", formula: "quota · equity · day start", value: [quota, eq, ds] }];
@@ -498,13 +498,16 @@ function budgets(a) {
     working.push({ step: "high at rollover", formula: "input (defaults to day start)", value: hi }); }
   else pending.push("daily_basis");
   if (dFloor != null && a.day_start == null && (p.basis !== "max_balance_equity" || a.high_at_rollover == null))
-    stood.push(`${p.basis === "max_balance_equity" ? "high at the last rollover" : "day start"} ${usd(eq)} — not given, so troid used today's equity; a day that began higher leaves less daily room`);
+    stood.push(`${p.basis === "max_balance_equity" ? "high at the last rollover" : "day start"} ${moneyOf(eq)} — not given, so troid used today's equity; a day that began higher leaves less daily room`);
+  else if (dFloor != null && p.basis === "max_balance_equity" && a.high_at_rollover == null)       // a day start alone can miss a higher equity
+    stood.push(`high at the last rollover ${moneyOf(hi)} — not given, so troid used the day start; a balance or equity that was higher at the rollover leaves less daily room`);
   let ddFloor = null, locked = false;
   if (p.dd === "static") { ddFloor = quota * (1 - mpct); fdd = `quota × (1 − ${p.m}%)`; }
   else if (p.dd === "trailing") { locked = p.locks != null && hwm >= quota * (1 + p.locks / 100); ddFloor = locked ? quota : hwm - quota * mpct;
     fdd = locked ? `quota (locked after +${p.locks}%)` : `high-water mark − quota × ${p.m}%`;
     working.push({ step: "high-water mark", formula: "input (defaults to max(equity, quota))", value: hwm });
-    if (a.high_water_mark == null) stood.push(`high-water mark ${usd(hwm)} — not given, so troid used the higher of today's equity and the account size; an account that has been higher has less drawdown room`); }
+    // once the floor is locked a higher mark changes nothing, so there is nothing to say
+    if (a.high_water_mark == null && !locked) stood.push(`high-water mark ${moneyOf(hwm)} — not given, so troid used the higher of today's equity and the account size; an account that has been higher has less drawdown room`); }
   else pending.push("drawdown_type");
   const dB = dFloor == null ? null : eq - dFloor, ddB = ddFloor == null ? null : eq - ddFloor;
   if (dFloor != null) working.push({ step: "daily floor", formula: fd, value: r2(dFloor) }, { step: "daily budget", formula: "equity − daily floor", value: r2(dB) });
@@ -707,14 +710,25 @@ function size_trade(a, next) {
   ord.sort((x, y) => x[1] - y[1]);
   if (ord[0][0] !== "your stop") notes.push(`DANGER — ${ord[0][0]} binds at ${ord[0][1].toFixed(2)}% adverse, inside your stop`);
   else if (mode === "cross") notes.push("cross: nothing cuts a runaway before the firm's floor — your stop is the only breaker in front of it");
-  // isolated: what comes next past the stop, by the order above. Either the exchange, which takes the position's own margin,
-  // or a limit of the firm's, which fails the account (every firm troid covers counts floating losses). Until 2026-12-28 the
-  // note said the first of both, also on a position large enough for the daily limit to come first (on Bitfunded's 1-Step
-  // at 5×, a notional above about a fifth of the account)
-  else if (none) notes.push(`isolated at ${levUsed}×: no liquidation above zero — ` + (isFinite(ord[1][1])
-    ? `past your stop, the ${ord[1][0]} comes next, at ${ord[1][1].toFixed(2)}%, and fails the account` : "the position's own margin covers a fall to zero"));
-  else if (/^exchange liquidation/.test(ord[1][0])) notes.push(`isolated: exchange liquidates at ${liq.toFixed(1)}% for the position's own margin, before the floor`);
-  else notes.push(`isolated: past your stop, the ${ord[1][0]} comes next, at ${ord[1][1].toFixed(2)}%; it fails the account before the exchange would liquidate at ${liq.toFixed(2)}%`);
+  // isolated: what comes next past the stop, by the order above. The exchange, which takes the position's own margin, a loss
+  // that can be large enough to reach a limit by itself; or a limit of the firm's, which fails the account. The order counts
+  // floating losses toward both limits, as firms.json records for every firm troid covers; only Bitfunded's has a source, and
+  // the result's sources say so. Until 2026-12-28 the note said "before the floor" of every one of these, also on a position
+  // large enough for the daily limit to come first (on Bitfunded's 1-Step at 5×, a notional above about a fifth of the account)
+  else {
+    const [what, at] = ord[1], dp = [2, 3].find((d) => at.toFixed(d) !== liq.toFixed(d)) || 4;    // two that round alike get finer places
+    let note;
+    if (none) note = `isolated at ${levUsed}×: no liquidation above zero — ` + (isFinite(at)
+      ? `past your stop, the ${what} comes next, at ${at.toFixed(2)}%, and fails the account` : "the position's own margin covers a fall to zero");
+    else if (!/^exchange liquidation/.test(what)) note = `isolated: past your stop, the ${what} comes next, at ${at.toFixed(dp)}%; it fails the account before the exchange would liquidate at ${liq.toFixed(dp)}%`;
+    else note = `isolated: exchange liquidates at ${liq.toFixed(1)}% for the position's own margin, ` + (margin >= b.effective_budget - 1e-9
+      ? `and that loss reaches the ${b.binding === "daily loss limit" ? "daily limit" : fname}: the account fails too`
+      : `before the ${ddP == null ? "daily limit" : "floor"}`);
+    // a limit whose rule is pending has no place in the order (Crypto Fund Trader's Instant), so the note can't promise it comes later
+    if (ddP == null) note += "; the max-loss floor, whose drawdown type is pending for this firm, isn't in this order and can come first";
+    else if (dP == null) note += "; the daily limit, whose basis is pending for this firm, isn't in this order and can come first";
+    notes.push(note);
+  }
   // risk (next): what the trade risks, the loss at the stop, as the desk's readout shows it; the budget's risk (the working
   // row "risk") until F1 cuts the size, then less
   return { verdict: reduced || cut ? "REDUCE" : "OK", quantity: Math.round(qty * 1e6) / 1e6, notional: r2(notional),
@@ -2125,6 +2139,19 @@ const FIG_NUM_RX = /(?<![\w.,])(\$\s?)?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+|\d
 // thing is the label before it in its clause, or one just after it with nothing between ("$100,000 of margin"); an
 // equation's result is named by the left side of the equation's first "=" ("margin = notional ÷ 5 = $25,255.18").
 const wordsIn = (x) => (String(x).match(/[A-Za-z]{2,}/g) || []).length;
+// a stop's or a limit's own distance, written near the word "liquidate" ("the daily limit comes next, at 12.64%, before the
+// exchange would liquidate at 19.60%", the isolated note since 2026-12-28): the breaker named nearest before the figure, or
+// joined to it just after ("12.64% to the daily limit"), is the one a tool placed at that distance
+const BREAKER_RX = { stop: "\\bstop\\b", daily: "\\bdaily\\b", floor: "\\bfloor\\b|\\bdrawdown\\b|\\bmax(?:imum)?[- ]loss\\b", liquidation: "\\bliquidat\\w*" };
+function isBreakersOwn(before, after, v, dec, tools) {
+  const at = (k) => (tools || []).flatMap((x) => (x.result && x.result.circuit_breakers) || []).some((e) => new RegExp(BREAKER_RX[k], "i").test(e.event)
+    && typeof e.adverse_move_pct === "number" && Math.abs(v - e.adverse_move_pct) <= 0.5 * 10 ** -dec + 1e-9);
+  let last = null;
+  for (const k of Object.keys(BREAKER_RX)) for (const m of before.matchAll(new RegExp(BREAKER_RX[k], "gi"))) if (!last || m.index > last.i) last = { k, i: m.index };
+  if (last && last.k !== "liquidation" && at(last.k)) return true;
+  const joined = /^\s*\(?(?:(?:away )?(?:to|from|for|is|on)\s+)?(?:the |your )?(?:trailing )?(stop|daily|floor|max)/i.exec(after);
+  return !!joined && at({ stop: "stop", daily: "daily", floor: "floor", max: "floor" }[joined[1].toLowerCase()]);
+}
 function labelledFigureSlips(t, tools, asked) {
   const have = toolFigures(tools), user = NUMBERS.numbersIn(String(asked || "")).map((n) => n.v), out = [];
   const near = (v, dec, k, scale) => have[k].some((a) => Math.abs(v - a) <= (scale > 1 ? scale / 2 : 0.5 * 10 ** -dec) + 1e-9);
@@ -2144,7 +2171,7 @@ function labelledFigureSlips(t, tools, asked) {
       if (/[×÷+−\-\/*(]$/.test(before) || /^\s*[×÷+−\/*)]/.test(after)) continue;   // inside an expression: the number lint reads those
       let kind = null;
       if (pct) {
-        if (/\bliquidat\w*[^.]{0,60}$/i.test(sent.slice(0, p)) || /^[^.]{0,30}\bliquidat/i.test(after)) kind = "liquidation";
+        if ((/\bliquidat\w*[^.]{0,60}$/i.test(sent.slice(0, p)) || /^[^.]{0,30}\bliquidat/i.test(after)) && !isBreakersOwn(sent.slice(0, p), after, v, dec, tools)) kind = "liquidation";
       } else if (/[=≈]$/.test(before)) {
         // walk left over the equation: each stretch between two "=" that holds no clause break and few words is part of it
         let e = before.length - 1, lhsFrom = 0;

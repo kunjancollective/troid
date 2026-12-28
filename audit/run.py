@@ -540,8 +540,8 @@ def compare(exp, got, L):
                 bad.append(("note: n_danger", f"{first} {pct:.2f}%", " | ".join(notes)[:160]))
         elif x.get("mode") == "isolated":
             # R9: exactly one isolated note, by what stands second in the order: the exchange, for the position's own margin,
-            # or a limit of the firm's, which fails the account. At 1x a long has no liquidation above zero (F5), and on a
-            # small position no limit either (R6)
+            # which can be a loss large enough to reach a limit by itself; or a limit of the firm's, which fails the account.
+            # At 1x a long has no liquidation above zero (F5), and on a small position no limit either (R6)
             nxt, npct, _ = order[1]
             if exp.get("liq_none"):
                 want = [("n_isolated_none", PCT2, {"lev": exp["lev_used"]}) if math.isinf(npct) else
@@ -549,14 +549,19 @@ def compare(exp, got, L):
             else:
                 lims = [o for o in order[1:] if o[0] != liq_label(x, L)]
                 by_exchange = ("n_isolated", 0.0501, {"pct": exp["liq"]})
+                by_margin = ("n_isolated_margin", 0.0501, {"pct": exp["liq"], "what": lims[0][0]})
                 by_limit = ("n_isolated_limit", PCT2, {"what": lims[0][0], "pct": lims[0][1], "liq": exp["liq"]})
-                want = [by_exchange if nxt == liq_label(x, L) else by_limit]
+                first = by_margin if exp["margin"] >= exp["eff"] - 1e-9 else by_exchange       # the margin it takes, against the room
+                want = [first if nxt == liq_label(x, L) else by_limit]
                 if abs(lims[0][1] - max(exp["liq"], 0)) < 1e-7:
-                    want = [by_exchange, by_limit]
+                    want = [first, by_limit]
             if not any(note(f"index.js.{k}", t, **w) for k, t, w in want):
                 k, _, w = want[0]
                 bad.append((f"note: {k}", " · ".join(v if isinstance(v, str) else fmt_x(v) for v in w.values()), " | ".join(notes)[:160]))
-            for k in ("n_isolated", "n_isolated_limit", "n_isolated_none", "n_isolated_none_limit"):
+            for f in filter(None, (fill(L("index.js.n_isolated_limit"), n) for n in notes)):      # 4.519% and 4.523%, never 4.52% twice
+                if f["pct"] == f["liq"] and abs(lims[0][1] - exp["liq"]) >= 1e-4:
+                    bad.append(("note: n_isolated_limit", "a finer place where two would write both the same", f"{f['pct']} · {f['liq']}"))
+            for k in ("n_isolated", "n_isolated_margin", "n_isolated_limit", "n_isolated_none", "n_isolated_none_limit"):
                 if k not in [w[0] for w in want] and any(fill(L(f"index.js.{k}"), n) is not None for n in notes):
                     bad.append((f"note: {k}", "absent: " + want[0][0] + " is the one this order calls for", "shown"))
         elif norm((L.plain("index.js.n_cross") or "").translate(BIDI)) not in notes:

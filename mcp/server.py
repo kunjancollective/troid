@@ -130,13 +130,16 @@ def _breakers(mode, side, entry, stop, equity, notional, leverage, daily_budget,
         warn.append("Cross margin: nothing cuts a runaway position before the firm's floor. "
                     "Your stop is the only circuit breaker in front of it.")
     if mode == "isolated":
-        # What comes next past the stop. The exchange takes the position's own margin only if it comes before both of the
-        # firm's limits: a floating loss counts toward each, so a limit that comes first fails the account. Until 2026-12-28
-        # this compared the liquidation with the floor alone, and said nothing at 1x, where a long has none above zero.
+        # What comes next past the stop. The exchange takes the position's own margin alone only if it comes before both of
+        # the firm's limits and that margin is less than either has left: a floating loss counts toward each, so a limit that
+        # comes first fails the account, and so does a margin that reaches one. Until 2026-12-28 this compared the liquidation
+        # with the floor alone, and said nothing at 1x, where a long has none above zero.
         limit, limit_pct = min(("daily loss limit", daily_pct), ("max loss floor", floor_pct), key=lambda e: e[1])
+        margin = notional / leverage
         if not none_above_zero and liq < limit_pct:
-            warn.append(f"Isolated margin: the exchange liquidates this position at {liq:.1f}% "
-                        f"adverse for its own margin, before the firm's daily limit and floor.")
+            warn.append(f"Isolated margin: the exchange liquidates this position at {liq:.1f}% adverse for its own margin, "
+                        + ("before the firm's daily limit and floor." if margin < min(daily_budget, dd_budget) - 1e-9
+                           else f"${margin:,.2f}, and that loss reaches the {limit}: the account fails too."))
         elif order[0][0] == "your stop" and (side < 0 or limit_pct < 100 - 1e-9):     # a long can't fall 100% or more
             warn.append(f"Isolated margin: past your stop, the {limit} comes next, at {limit_pct:.2f}% adverse, and fails "
                         "the account. " + (f"At {leverage:g}x the exchange has no liquidation price above zero." if none_above_zero
@@ -366,8 +369,8 @@ def explain_rule(topic: str) -> dict:
         "floors ARE your liquidation model. Consequence two: nothing cuts a runaway position "
         "before the firm fails you. Under isolated, the exchange would liquidate at ~20% for "
         "the position's own margin, and the account survives only if that comes before the "
-        "daily limit and the floor: a floating loss counts toward both, and on a large "
-        "position the daily limit comes first. Your stop is the only circuit breaker in "
+        "daily limit and the floor, and takes less than either has left: a floating loss counts "
+        "toward both, and on a large position the daily limit comes first. Your stop is the only circuit breaker in "
         "front of the firm's. Consequence three, the danger zone: at the 65% margin cap the "
         "daily limit binds at a 1.23% adverse move — TIGHTER than a normal 1.66% stop. At that "
         "size your stop sits behind the breach line and cannot save you.",
