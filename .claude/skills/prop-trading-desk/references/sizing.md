@@ -93,6 +93,9 @@ says no.
 
 ## Multiple positions
 
+Margin is shared too. Bitfunded counts the margin of every open position together: below 65% of the account
+on a 2-Step or 1-Step, below 55% on Instant. Add up all of it before sizing another trade.
+
 Budget is shared across everything open, not per trade. Two open longs on BTC and ETH
 are not two independent risks: crypto majors correlate hard in a drawdown and converge
 toward 1 in a real flush.

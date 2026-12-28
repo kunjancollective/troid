@@ -17,9 +17,11 @@ Daily reset       00:00 UTC+8 = 16:00 UTC, effective by 00:10 UTC+8 = 16:10 UTC
 
 Funded (Trader Stage) limits depend on the path (help centre, Challenge & Trader Stage, read
 2026-09-23): after the 1-Step 4% / 6%, after the Express 3% / 3%, after the 2-Step 5% / 8%,
-each with an 80% split; Instant 3% / 6% with a 60% split; leverage 1:5 on each. Any Trader
-Stage breach disqualifies the account and a new challenge is required. Express target: 9%
-in the help centre, 3% in the 28 Aug 2026 blog, and the Terms are silent; use 9%.
+each with an 80% split; Instant 3% / 6% with a 60% split; leverage 1:5 on each. Breaching the
+daily or the maximum loss, floating losses included, disqualifies the account automatically,
+and a new challenge is required; for any other breach Bitfunded may disqualify it, or act in
+proportion (Terms 7.3, 10.2). Express target: 9% in the help centre and the FAQ, 3% in the
+28 Aug 2026 blog, and the Terms set none; use 9%.
 
 ## The 4:6 ratio is the whole story
 
@@ -121,7 +123,8 @@ pass-my-challenge services. The older rule against switching strategies is no lo
 
 ## Money and access: what the documents say
 
-**Refund.** 2-Step only, with the third successful payout, after three cycles without a breach (12.2).
+**Refund.** 2-Step only, with the third successful payout, after three cycles without a breach (12.2). Never on a
+2-Step bought in a promotion (help centre, Challenge & Trader Stage).
 
 **Countries.** 4.2 bars residents of, and people located in, places listed as restricted; no published list
 was found. Tell the user to ask Bitfunded. Never say "available", and never suggest another ID or a VPN (4.4, 5.3).
@@ -129,7 +132,25 @@ was found. Tell the user to ask Bitfunded. Never say "available", and never sugg
 **Minimum trading days.** None (FAQ). A payout needs 2 closed trades in the period, 3 on Instant.
 
 **Payouts.** 2-Step, 1-Step, Express: 2 per 30 days on one challenge, 5 across challenges, one a month after
-10 in total. Instant: one a month (FAQ).
+10 in total. Instant: one a month, the first at any time, 5% profit required from the second (FAQ; help
+centre). Every other payout waits for the Profit-Sharing Day, by default 30 days after the first trade and
+then after each withdrawal (the trader can set it from 2 to 60): open trades are closed that day, and a losing
+account's moves 7 days later (help centre, How to withdraw?). Bitfunded reviews the trading before each payout
+(10.1). A restricted practice found there brings a 50% penalty on the withdrawable profit (Restricted Trading
+Practices s.8), and the margin penalties below can apply as well; one written appeal within 7 days (10.5).
+
+**Margin.** The margin of every open position counts together: below 65% of the account on a 2-Step or 1-Step,
+below 55% on Instant (s.2, s.3, read 2026-12-28). Four trades at 20% each are 80%, a "60% payout penalty". The
+majority of the margin in one trade, fees included, is also one of the firm's examples. The page heads its steps
+"2-Step & 1-Step" and "Instant Funding"; troid hasn't recorded which an Express, or an account funded after a
+challenge, has. Until it has, treat 65% as the line there, and say that this is troid's reading.
+
+**Identity checks.** At any time (5.4), and always from $10,000 of cumulative profit before a further withdrawal
+(help centre). No payout or refund is owed until the check is complete, and Bitfunded may refuse after 30 days.
+
+**A challenge bought before 8 December 2026.** Its price, target, loss limits, leverage and split stay as bought
+(6.2, 11.3; 6.3 for the exceptions). The fee refund follows the current Terms (12.3). They don't say which version
+governs the rest, and continued use counts as accepting a change (25.2): tell the user to ask Bitfunded in writing.
 
 ## Unresolved
 

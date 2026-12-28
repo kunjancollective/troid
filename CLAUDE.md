@@ -27,15 +27,25 @@ Bitfunded rewrote its Terms on 2026-12-08 (read 2026-12-24): every older clause 
   publishes until Bitfunded has answered in writing and the rules have been tested on history.
 - Hold limit is TIERED (help centre, Restricted Trading Practices s.1): majors 10d, other crypto 7d, TradFi 5d. Engine uses 60 bars for BTC; set per asset.
 - 5 simultaneous trades max (RTP s.3).
-- Concentration is a PENALTY LADDER by product (RTP, Excessive Risk Concentration ('All In' Trading), read 2026-10-04), in the firm's words "N% payout penalty" by Exposure Level: 2-Step & 1-Step 65–74% → 50%, 75–89% → 60%, 90–95% → 65%, 96–100% → 70%; Instant Funding 55–64% → 50%, 65–74% → 55%, 75–89% → 60%, 90–95% → 65%, 96–100% → 70%. None recorded for Express.
+- Concentration is a PENALTY LADDER by product (RTP, Excessive Risk Concentration ('All In' Trading), read 2026-10-04), in the firm's words "N% payout penalty": 2-Step & 1-Step 65–74% → 50%, 75–89% → 60%, 90–95% → 65%, 96–100% → 70%; Instant Funding 55–64% → 50%, 65–74% → 55%, 75–89% → 60%, 90–95% → 65%, 96–100% → 70%. Which one the Express, or an account
+  funded after a challenge, has isn't recorded: the owner's to settle (asked 2026-12-28).
+  The margin of every open position counts together (RTP s.3, read 2026-12-28), not one trade's or correlated trades' alone.
 - 2 closed trades per stage, each ≥10 min, before payout (RTP s.4). Trading without SL/TP can be classed as excessive risk.
 - Day Trader Challenge ($10k, 1–8 hours, 2×–5× boost) is a different product; the strategy cannot run in its window.
 - No minimum trading days (FAQ). The engines keep 5: their configs are frozen, and 5 is the stricter figure.
 - 9.1(b) — no opposite positions within or across accounts. Not detectable from a trade plan: state it, don't claim to check it.
 - Funded (Trader Stage) limits differ by path (help centre, Challenge & Trader Stage): after 1-Step 4/6, after
-  Express 3/3, after 2-Step 5/8, Instant 3/6; any Trader Stage breach disqualifies.
+  Express 3/3, after 2-Step 5/8, Instant 3/6. A daily or maximum loss breach disqualifies automatically; for any other breach
+  Bitfunded may (7.3), or act in proportion (10.2). Bitfunded reviews before every payout (10.1);
+  a restricted practice found there: a 50% penalty (RTP s.8).
 - Reset 00:00 UTC+8 = 16:00 UTC, effective by 00:10 UTC+8 (16:10 UTC); don't count on a fresh daily budget before 16:10.
-- Refund: 2-Step only, with the third successful payout (12.2).
+- Refund: 2-Step only, with the third successful payout (12.2), never on one bought in a promotion (help centre).
+- Payouts: 2 per 30 days on one challenge and 5 across; Instant one a month, 5% profit from the second (FAQ). Each but Instant's
+  first waits for the Profit-Sharing Day (by default 30 days after the first trade, then after each withdrawal), when open
+  trades are closed (help centre).
+  Identity checks can be asked for at any time, and always from $10,000 of profit (5.4; help centre).
+- A challenge bought before 8 December 2026: its price, targets, limits and split stay as bought (6.2, 11.3), the refund follows
+  the current Terms (12.3), and which version governs the rest isn't stated. Say to ask Bitfunded in writing.
 - 4.2 — residents of Restricted Jurisdictions barred, whatever ID they hold; no published list found. Never promote a way around it.
 - 5.1 one User Profile; 6.3 one active Trader Stage account per size. Max $355,000 across 7 sizes.
 

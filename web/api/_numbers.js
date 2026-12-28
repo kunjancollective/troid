@@ -83,10 +83,20 @@ const CLAUSE_SUBJECT = {
   "4.2": /\b(?:where you(?:['’]re)? (?:live|are|living)|restricted|residents?|residence|located|location|countr\w+|jurisdictions?|places?|nationality|passport)\b/i,
   "4.4": /\b(?:VPNs?|prox(?:y|ies)|conceal\w*|mask\w*|disguis\w*|hid(?:e|es|ing|den)|location|restricted)\b/i,
   "5.1": /\b(?:profiles?|one (?:account|person)|per person|shar(?:e|es|ed|ing) (?:an?|the|your|their) (?:account|profile))\b/i,
-  "6.3": /\bTrader Stage accounts?\b|\bfunded accounts?\b|\b(?:per|each|every|same) (?:account )?size\b/i,
+  "5.4": /\b(?:KYC|identity|proof of (?:address|age|funds)|source of funds)\b/i,
+  "6.2": /\b(?:(?:time|date) of purchase|already (?:bought|purchased)|(?:bought|purchased) (?:before|earlier|under))\b/i,
+  "6.3": /\bTrader Stage accounts?\b|\bfunded accounts?\b|\b(?:per|each|every|same) (?:account )?size\b|\balready (?:bought|purchased)\b/i,
+  "7.3": /\b(?:disqualif\w*|reinstat\w*|forfeit\w*)\b/i,
   "9.1": /\b(?:prohibited conduct|signals?|bots?|automat\w+|cop(?:y|ied|ies|ying)|mirror\w*|coordinat\w+|opposite|hedg\w+)\b/i,
+  "10.1": /\breview(?:s|ed)?\b/i,
+  "10.2": /\b(?:payout penalt\w*|warnings?|in proportion|any other breach|refus\w*|permanent(?:ly)?|ban(?:s|ned)?)\b/i,
+  "10.3": /\b(?:repa(?:y|ys|id|yment)|written demand)\b/i,
+  "10.5": /\bappeal(?:s|ed)?\b/i,
+  "11.3": /\b(?:already (?:bought|purchased)|(?:bought|purchased) (?:before|earlier|under)|price (?:and|or) parameters?)\b/i,
   "12.2": /\b(?:refund\w*|reimburs\w*|fees? (?:back|comes?)|third (?:successful )?payout)\b/i,
+  "12.3": /\b(?:refund\w*|reimburs\w*|prevails?)\b/i,
   "14.2": /\b(?:splits?|profit(?: is)? share[sd]?|shares? of (?:the )?profits?|performance rewards?)\b|\b(?:80|60)\s?%/i,
+  "25.2": /\b(?:amend\w*|continued use|accept(?:s|ed|ing|ance))\b/i,
   "28.1": /\b(?:Rules|prevails?|conflict\w*|disagree\w*|contradict\w*|documents?)\b/i };
 const TERMS_CLAUSES = Object.keys(CLAUSE_SUBJECT), ONE = `(?:${TERMS_CLAUSES.map((k) => k.replace(".", "\\.")).join("|")})(?![\\d(]|[.,:]\\d|\\s?[–-]\\s?\\d)`;
 const LISTED = new RegExp(`(?<![\\d.,$])\\b${ONE}(?:(?:,| and| or|, and|, or| &|;| to| on top of) ${ONE})*`, "g");

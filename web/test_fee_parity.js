@@ -6,6 +6,8 @@
 // audit's fixed long and short cases (audit/cases.py, F6 and edge 05).
 // And what comes next past the stop on isolated margin (2026-12-28), named the same by ask troid, the MCP server and the desk
 // skill's script (risk.py); web/test_desk.py holds the desk's own note to it.
+// And Bitfunded's margin rule (2026-12-28): ask troid's check and the MCP server count every open position together, and the
+// server's rule sentences are firms.json's.
 //   node web/test_fee_parity.js
 "use strict";
 const path = require("path");
@@ -194,5 +196,70 @@ ISO.forEach(([pct, next, x], i) => {
   eq("ask troid, Crypto Fund Trader's Instant, a 1.5% stop: the daily limit, and the pending floor can come first", { ...cft, stop: 59100 },
      "isolated: past your stop, the daily limit comes next, at 12.52%; it fails the account before the exchange would liquidate at 19.60%" + off);
   eq("ask troid, the same, a 3.9% stop: before the daily limit, never \"before the floor\"", { ...cft, stop: 57660 }, "isolated: exchange liquidates at 19.6% for the position's own margin, before the daily limit" + off); }
+// --- the margin rule: Bitfunded counts every open position together (the owner's card, 2026-12-28). ask troid's check and the
+// MCP server's read the same plan the same way, both as the firm's page says (its steps are written out here, from Restricted
+// Trading Practices s.2, not read from firms.json), and the server's rule sentences are firms.json's, word for word
+const PLANS = [], OWN = ["1step", "2step_s1", "2step_s2", "instant"], OPEN = ["express", "trader_1step", "trader_express", "trader_2step"];
+for (const p of [...OWN, ...OPEN]) for (const x of [[20, 4, 0], [20, 4, 80], [20, 4, 50], [20, 4, 20], [10, 3, 0], [30, 5, 0], [40, 2, 0], [30, 2, 0], [21.6666, 3, 0], [45, 3, 45], [70, 3, 0], [70, 1, 0], [70, 1, 10], [70, 3, 60],
+  [50, 1, 0], [52, 1, 0], [55, 1, 0], [54.9, 1, 0], [60, 1, 0], [64.9998, 1, 0], [65, 1, 0], [74.9, 1, 0], [75, 1, 0], [89.9, 1, 0], [90, 1, 0], [95, 1, 0], [96, 1, 0], [20, 1, 0], [20, 4, 120], [0, 4, 0], [0, 4, 80], [0, 4, 30], [0, 1, 70]]) PLANS.push([p, ...x]);
+const STEPS = { two: [[96, 70], [90, 65], [75, 60], [65, 50]], instant: [[96, 70], [90, 65], [75, 60], [65, 55], [55, 50]] };
+const PY3 = PY.slice(0, PY.indexOf("out = []")) + `
+plans, topics = json.loads(sys.argv[1]), json.loads(sys.argv[2])
+size = lambda p, e, stop, risk, lev, side="short", entry=77872: S.size_trade(100000, e, e, side, entry, stop, risk_pct_of_balance=risk, leverage=lev, profile=p)
+print(json.dumps({"plans": [S.check_compliance(profile=p, margin_pct_of_capital=m, open_trades=o, total_margin_pct_of_capital=t) for p, m, o, t in plans],
+                  "topics": {t: S.explain_rule(t) for t in topics}, "rules": S.FIRM_RULES,
+                  "sized": [size(p, e, 77872 * (1 + s / 100), 0.5, l) for p, e, s, l in json.loads(sys.argv[3])],
+                  "edge": size("1step", 100000, 98, 1.35148, 1, "long", 100), "odd": [S.check_compliance(profile=p, margin_pct_of_capital=60) for p in ("1-Step", "Instant")],
+                  "docs": [S.explain_rule.__doc__, S.check_compliance.__doc__]}))
+`;
+const FJ = JSON.parse(require("fs").readFileSync(path.join(ROOT, "firms.json"), "utf8")).bitfunded;
+const TOPIC5 = { concentration: ["concentration_limit"], payouts: ["payouts_note", "payout_review"], kyc: ["kyc"], earlier_challenges: ["earlier_challenges"], funded_stage: ["trader_stage_rule", "payout_review"] };
+// 0.5% of $100,000 on a 0.12% stop: $249,000 of notional, 50% margin at 5×; 0.105% is 54%, 0.1% is 56%
+const SIZED = [["1step", 100000, 0.1, 5], ["instant", 100000, 0.1, 5], ["1step", 100000, 0.05, 5], ["instant", 100000, 0.2, 5], ...OPEN.map((p) => [p, 100000, 0.05, 5])];
+const srv = JSON.parse(execFileSync("python3", ["-c", PY3, JSON.stringify(PLANS), JSON.stringify(Object.keys(TOPIC5)), JSON.stringify(SIZED)], { cwd: ROOT, encoding: "utf8" }));
+const plan = ([product, m, o, t], v) => RC("check_compliance", { firm: "bitfunded", product, margin_pct_of_capital: m || undefined, open_trades: o, total_margin_pct_of_capital: t || undefined }, v || "live");
+const pen = (d) => (String(d).match(/"(\d+)% payout penalty"/) || [])[1] || null, offP = [], offT = [], offO = [];
+PLANS.forEach((x, i) => {
+  const [p, m, o, t] = x, st = p === "instant" ? STEPS.instant : STEPS.two, step = (v) => String((st.find(([thr]) => v >= thr) || [])[1] || "") || null, a = plan(x), M = srv.plans[i];
+  const A = a.findings.filter((f) => /Concentration/.test(f.rule)), B = M.findings.filter((f) => /^RTP s\.[23]$/.test(f.rule)), top = (fs) => fs.filter((f) => f.severity !== "info").map((f) => [f.severity, pen(f.detail)]);
+  if (OPEN.includes(p)) {     // no ladder recorded for these: clear or not as it always was, on one trade's margin alone, a total or not
+    const penalty = m >= 65, said = B.map((f) => f.detail).join(" ");
+    if (a.clear !== !penalty || M.clear !== !penalty || top(A).length || JSON.stringify(top(B)) !== JSON.stringify(penalty ? [["penalty", step(m)]] : []) || ((m || t) && (A.length !== 1
+      || !/^No concentration ladder recorded for this product/.test(A[0].detail) || !/troid hasn't recorded which of the firm's (?:concentration )?ladders applies to this profile\./.test(said) || /lists none|this product's ladder/.test(said)))) offO.push([x, a.clear, A, M.clear, B]);
+    return;
+  }
+  const whole = o < 2 || t > m, used = Math.max(m, t), own = step(used) ? [["penalty", used > 100 ? null : step(used)]] : !whole && m ? [["warning", o * m > 100 ? null : step(o * m)]] : [];
+  if (JSON.stringify(top(A)) !== JSON.stringify(own) || JSON.stringify(top(B)) !== JSON.stringify(own) || a.clear !== !own.length || M.clear !== !own.length) offP.push([x, own, top(A), top(B), a.clear, M.clear]);
+  // and in the same words, up to how each names the field to give
+  const words = (fs) => JSON.stringify(fs.map((f) => [f.severity, f.detail.split(" of them together is known")[0]]));
+  if (words(A) !== words(B)) offT.push([x, A.map((f) => f.detail), B.map((f) => f.detail)]);
+});
+ok(`the margin of every open position: ask troid and the MCP server read ${PLANS.length - OPEN.length * PLANS.length / 8} plans as the firm's page does (the finding, its penalty step, clear or not)`, !offP.length, offP);
+ok("  and say it in the same words", !offT.length, offT);
+ok("the Express and the accounts funded after a challenge: clear or not as before in both, a total or not, and neither says the firm lists nothing for them", !offO.length, offO);
+const at = (p, m, o, t) => srv.plans[PLANS.findIndex((x) => x[0] === p && x[1] === m && x[2] === o && x[3] === t)], said = (...x) => at(...x).findings.map((f) => f.detail).join(" ");
+ok("the MCP server: 20% each with four open is not clear, and the 80% they use together is a \"60% payout penalty\"; with a total of 50% it is", !at("1step", 20, 4, 0).clear
+   && /together they use 80%, in a range the firm gives as "60% payout penalty"/.test(said("1step", 20, 4, 0)) && /is known: give total_margin_pct_of_capital\.$/.test(at("1step", 20, 4, 0).findings[0].detail) && at("1step", 20, 4, 50).clear, at("1step", 20, 4, 0));
+ok("  two open: \"the other uses\"; just under a step, it isn't rounded onto it; a total no larger than the one trade is asked about first; over 100% is more than the account has; no margin given is said",
+   /If that is one trade and the other uses the same, together they use 80%/.test(said("1step", 40, 2, 0)) && /together they use 64\.9998%, under the 65%/.test(said("1step", 21.6666, 3, 0)) && /^The total given, 45%, is no more than this one trade's margin, so it leaves nothing for the others\. /.test(said("1step", 45, 3, 45))
+   && /If 45% is already all of them together, give it there alone, without margin_pct_of_capital\./.test(said("1step", 45, 3, 45)) && /^Margin at 120% of the account, all open positions together, is more than the account has\./.test(said("1step", 20, 4, 120))
+   && at("1step", 0, 4, 0).clear && /No margin given, so concentration isn't checked\./.test(said("1step", 0, 4, 0)), ["40x2", "21.67x3", "45x3", "20x4=120", "0x4"].map((_, i) => said("1step", ...[[40, 2, 0], [21.6666, 3, 0], [45, 3, 45], [20, 4, 120], [0, 4, 0]][i])));
+ok("  one trade above half the margin and under the first step: clear, with the firm's own example said; at half, not", at("1step", 60, 1, 0).clear && /"the majority of account margin" in a single trade, fees included/.test(said("1step", 60, 1, 0))
+   && at("instant", 52, 1, 0).clear && /under the 55% where/.test(said("instant", 52, 1, 0)) && !/majority/.test(said("1step", 50, 1, 0)) && !/majority/.test(said("1step", 70, 1, 0)), said("1step", 60, 1, 0));
+ok("a product neither knows by that name (\"1-Step\", \"Instant\") is an error in both, never a clear plan", srv.odd.every((r) => /^unknown profile\. options: 1step/.test(r.error || "")) && ["live", "candidate", "patch"].every((v) =>
+   ["1-Step", "Instant"].every((p) => /^unknown product for Bitfunded\. options: 1step/.test(plan([p, 60, 1, 0], v).error || ""))), [srv.odd, plan(["1-Step", 60, 1, 0])]);
+ok("the MCP server's rule sentences are firms.json's, word for word, and its explain_rule states each", Object.keys(srv.rules).length === 6 && Object.entries(srv.rules).every(([k, x]) => x === FJ[k])
+   && Object.entries(TOPIC5).every(([t, ks]) => ks.every((k) => srv.topics[t].explanation.includes(FJ[k]))), srv.topics);
+const P0 = FJ.provenance, cites = (k) => `${P0.fields[k].section}, read ${P0.fields[k].src.map((id) => P0.sources[id].read_on).sort().pop()}`;
+ok("  each with the document it is in and the day troid read it, as firms.json has them", Object.entries(TOPIC5).every(([t, ks]) => JSON.stringify(srv.topics[t].sources) === JSON.stringify(ks.map(cites))), Object.keys(TOPIC5).map((t) => srv.topics[t].sources));
+ok("  and its tools' descriptions name the topics and the total", Object.keys(TOPIC5).every((t) => srv.docs[0].includes(t)) && /total_margin_pct_of_capital: the margin of every open position together/.test(srv.docs[1]), srv.docs);
+const four = ["concentration", "payouts", "kyc", "earlier_challenges"], texts = four.map((t) => [srv.topics[t].explanation, RC("explain_rule", { topic: t }, "live").explanation]);
+ok("and on the topics new that day it explains exactly what ask troid explains", texts.every(([x, y]) => x === y), texts.filter(([x, y]) => x !== y));
+const blk = srv.sized.map((b) => b.reasons.filter((x) => /^Margin is/.test(x)));
+ok("the MCP server blocks a size from its product's own first step: 55% on Instant, 65% on the others, 65% itself too", !blk[0].length && blk[1].length === 1 && /start at 55% on this product/.test(blk[1][0]) && srv.sized[1].verdict === "BLOCK"
+   && blk[2].length === 1 && /start at 65% on this product/.test(blk[2][0]) && !blk[3].length && srv.edge.verdict === "BLOCK" && srv.edge.reasons.some((x) => /^Margin is 65% of capital/.test(x)), [srv.sized, srv.edge.reasons]);
+ok("  and the Express and funded accounts at 65%, as before, saying whose line that is", blk.slice(4).every((b, i) => srv.sized[i + 4].verdict === "BLOCK" && b.length === 1
+   && /start at 65% on the 2-Step and 1-Step .*troid hasn't recorded which of the firm's ladders applies to this profile, and blocks at that one\.$/.test(b[0])), blk.slice(4));
+
 console.log(`RESULT: ${bad ? "FAILED" : "0 failed"} (${n} checks)`);
 process.exitCode = bad ? 1 : 0;

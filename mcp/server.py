@@ -35,7 +35,7 @@ PROFILES = {
     "2step_s2": {"name": "Bitfunded 2-Step Stage 2","daily": 5.0, "maxloss": 8.0,
                  "target": 5.0,  "min_days": 0},
     # Trader Stage (funded) limits by path: help centre, Challenge & Trader Stage (read 2026-09-23 via the
-    # owner's research session). 80% split and 1:5 leverage on each; any Trader Stage breach disqualifies.
+    # owner's research session). 80% split and 1:5 leverage on each; what disqualifies: explain_rule, funded_stage.
     "trader_1step":   {"name": "Bitfunded Trader Stage after the 1-Step", "daily": 4.0, "maxloss": 6.0,
                        "target": 0.0, "min_days": 0},
     "trader_express": {"name": "Bitfunded Trader Stage after the Express", "daily": 3.0, "maxloss": 3.0,
@@ -50,20 +50,85 @@ PROFILES = {
                  "target": 9.0,  "min_days": 0,
                  "_note": "Daily and max are the SAME size. Crossover is the starting balance: "
                           "both ceilings bind from the first dollar lost. Target 9% per the help "
-                          "centre (Challenge & Trader Stage); the 28 Aug 2026 blog says 3%; the "
-                          "Terms are silent on Express."},
+                          "centre (Challenge & Trader Stage) and the FAQ; the 28 Aug 2026 blog "
+                          "says 3%; the Terms name the Express and set no target."},
 }
+# Bitfunded's rules in a sentence, word for word firms.json's (this server runs without the repo's data files;
+# web/test_fee_parity.js holds the two together). Terms of 8 December 2026, FAQ and help centre, read 2026-12-28.
+FIRM_RULES = {
+    "concentration_limit":
+        "All open positions count together: their combined exposure must stay below 65% of the account's "
+        "available margin on a 2-Step or 1-Step, and below 55% on Instant Funding. From there the firm lists "
+        "payout penalties, in steps from 50% to 70%. The majority of the margin in a single trade, fees "
+        "included, is one of its examples of excessive concentration.",
+    "payout_review":
+        "Bitfunded reviews the trading before it grants a Trader Stage account, which it can refuse over a "
+        "breach, and before it pays a payout (Terms 10.1, 10.2). A restricted practice found at a payout review "
+        "brings a 50% penalty on the profit the trader could withdraw, and the margin penalties can apply as "
+        "well. Repeated violations can bring further limits on the account or its payouts. A payout already made "
+        "because of a restricted practice must be repaid within 14 days of a written demand (Terms 10.3). A "
+        "review decision can be appealed once, in writing, within 7 days of being told of it (Terms 10.5).",
+    "trader_stage_rule":
+        "Breaching the daily or the maximum loss limit, floating losses included, disqualifies the account "
+        "automatically, and a new challenge is required. For any other breach of its Terms or Rules, Bitfunded "
+        "may disqualify the account or act in proportion: a warning, a payout penalty, trades left out, or a "
+        "payout reduced or withheld. A serious or repeated breach can close every account and bring a permanent "
+        "ban; a second profile, a shared account or false details count as one (Terms 10.2). A disqualified "
+        "account can't be reinstated, and a payout or fee refund not yet paid is forfeited.",
+    "payouts_note":
+        "2-Step, 1-Step and Express: up to 2 per 30 days on one challenge and 5 across challenges; one a month "
+        "after 10 in total. Instant: one a month from the start (FAQ); the first at any time with no minimum "
+        "profit, 5% profit required from the second payout onward. Every other payout waits for the "
+        "Profit-Sharing Day: by default 30 days after the first trade, then 30 days after each withdrawal; the "
+        "trader can set it from 2 to 60. All open trades are closed that day, and it moves 7 days later if the "
+        "account is at a loss. Each payout also needs closed trades in its period, 2, or 3 on Instant, each open "
+        "at least 10 minutes (Restricted Trading Practices s.4).",
+    "kyc":
+        "Bitfunded may ask at any time for proof of identity, address, age, source of funds and any wallet or "
+        "payment method. It doesn't have to pay a payout or a fee refund until that is completed to its "
+        "satisfaction, and may refuse if it isn't completed within 30 days of the request. The help centre "
+        "requires it once cumulative profit reaches $10,000, before any further withdrawal.",
+    "earlier_challenges":
+        "For a challenge bought before the Terms of 8 December 2026: a change to a product's price or parameters "
+        "doesn't affect one already bought (Terms 11.3), except where legal, regulatory, security or integrity "
+        "reasons require it (Terms 6.3), and targets, loss limits, leverage, instruments and profit split follow "
+        "the Rules at the time of purchase (Terms 6.2). On the fee refund, these Terms prevail over any earlier "
+        "refund policy (Terms 12.3). Using the service after an amendment takes effect counts as accepting it "
+        "(Terms 25.2). Whether the rest, such as the restricted practices, payout limits and identity checks, "
+        "follows the purchase or the current Rules isn't spelled out, so troid can't tell which applies: ask "
+        "Bitfunded in writing.",
+}
+# The documents behind them, as firms.json's provenance names them, all read on RULES_READ, and the rules each topic states.
+RULES_READ = "2026-12-28"
+RULE_SOURCES = {
+    "concentration_limit": "Bitfunded help centre — Restricted Trading Practices s.2, s.3",
+    "payout_review": "Bitfunded help centre — Restricted Trading Practices s.8; Terms of Use 10.1, 10.2, 10.3, 10.5",
+    "trader_stage_rule": "Bitfunded help centre — Challenge & Trader Stage; Terms of Use 7.3, 10.2",
+    "payouts_note": "Bitfunded FAQ; help centre — How to withdraw?, Restricted Trading Practices s.4",
+    "kyc": "Bitfunded help centre — How to withdraw?; Terms of Use 5.4",
+    "earlier_challenges": "Bitfunded Terms of Use 6.2, 6.3, 11.3, 12.3, 25.2",
+}
+TOPIC_RULES = {"funded_stage": ("trader_stage_rule", "payout_review"), "concentration": ("concentration_limit",),
+               "payouts": ("payouts_note", "payout_review"), "kyc": ("kyc",), "earlier_challenges": ("earlier_challenges",)}
 FEE_PER_SIDE = 0.0004        # 0.04% on notional, each side
 MAX_LEVERAGE = 5.0
 MAX_OPEN_TRADES = 5          # Restricted Trading Practices s.3
 MAJORS = {"BTC","ETH","BNB","XRP","SOL","TRX","HYPE","ZEC","DOGE","ADA"}
 HOLD_DAYS = {"major": 10, "minor": 7, "tradfi": 5}      # RTP s.1, tiered by asset class
-PENALTY_LADDER = [(65,50),(75,60),(90,65),(96,70)]       # RTP s.2: margin% threshold -> payout penalty %
+# RTP s.2: margin% threshold -> payout penalty %, the margin of every open position together (RTP s.3)
+PENALTY_LADDER = [(65,50),(75,60),(90,65),(96,70)]
 PENALTY_LADDER_IF = [(55,50),(65,55),(75,60),(90,65),(96,70)]   # Instant Funding
 MIN_CLOSED_TRADES = {"default": 2, "instant": 3}         # RTP s.4, per stage, each open >= 10 min
-MAX_MARGIN_PCT = 65.0        # first rung of the ladder
 MMR = 0.005                  # maintenance margin rate; Bitfunded's exact figure unconfirmed
 BUDGET_CAP_PCT = 35.0        # troid default: cap a trade at this share of remaining budget
+
+
+def _ladder(profile):
+    """The margin steps troid checks a profile against, and whether troid has recorded them as that profile's own.
+    The firm's page heads one ladder "2-Step & 1-Step" and one "Instant Funding". troid hasn't recorded which one applies
+    to the Express, or to an account funded after a challenge (its owner's to settle, asked 2026-12-28), so there it goes
+    on checking one trade's margin against the 2-Step & 1-Step's, and says so."""
+    return (PENALTY_LADDER_IF if profile == "instant" else PENALTY_LADDER), not (profile == "express" or profile.startswith("trader_"))
 
 
 def _budgets(quota, equity, day_start, prof):
@@ -208,9 +273,12 @@ def size_trade(quota: float, equity: float, day_start_balance: float,
     losses_left = math.ceil(b["effective_budget"] / risk - 1e-9) - 1 if risk > 0 else 0
 
     margin_pct = margin / equity * 100
-    if margin_pct > MAX_MARGIN_PCT:
-        blocks.append(f"Margin is {margin_pct:.0f}% of capital — Restricted Trading Practices s.2 treats "
-                      f"above ~{MAX_MARGIN_PCT:.0f}% as excessive risk.")
+    ladder, listed = _ladder(profile)
+    if margin_pct >= ladder[0][0]:
+        blocks.append(f"Margin is {margin_pct:.0f}% of capital, and Bitfunded's payout penalties start at {ladder[0][0]}%"
+                      + (" on this product, all open positions together (Restricted Trading Practices s.2, s.3)." if listed else
+                         " on the 2-Step and 1-Step (Restricted Trading Practices s.2). troid hasn't recorded which of the "
+                         "firm's ladders applies to this profile, and blocks at that one."))
     if fee_share > 15:
         notes.append(f"Fees are {fee_share:.0f}% of risk (${fees:,.2f} on ${notional:,.0f} "
                      f"notional). Notional scales inversely with stop distance, so tight "
@@ -259,13 +327,23 @@ def check_compliance(hold_days: float = 0.0, open_trades: int = 1,
                      margin_pct_of_capital: float = 0.0, trading_days_so_far: int = 0,
                      uses_third_party_strategy: bool = False,
                      accounts_at_this_level: int = 1, profile: str = "1step",
-                     symbol: str = "BTCUSDT", closed_trades_this_stage: int = 0) -> dict:
-    """Check a trade plan against firm rules that cause disqualification.
+                     symbol: str = "BTCUSDT", closed_trades_this_stage: int = 0,
+                     total_margin_pct_of_capital: float = 0.0) -> dict:
+    """Check a trade plan against the firm's restricted practices: holding time, open positions, margin,
+    closed trades before a payout, third-party strategies, funded accounts per size.
 
-    These are the rules people breach without knowing, because they live in the Terms
-    rather than on the challenge page. Returns findings with severity and section refs.
+    These are the rules people breach without knowing, because they live in the Terms and the help
+    centre rather than on the challenge page. Returns findings with severity and section refs.
+
+    open_trades: open positions at once, this trade included.
+    margin_pct_of_capital: this trade's margin, as a percent of the account.
+    total_margin_pct_of_capital: the margin of every open position together, this trade included. The firm
+    counts them all together, so give it whenever more than one is open: on a 2-Step, 1-Step or Instant, a plan
+    with several open and only one trade's margin isn't clear.
     """
-    p = PROFILES.get(profile, PROFILES["1step"])
+    if profile not in PROFILES:      # it fell back to the 1-Step: an Instant plan at 60% read clear under "Instant"
+        return {"error": f"unknown profile. options: {', '.join(PROFILES)}"}
+    p = PROFILES[profile]
     findings = []
     cls = asset_class(symbol); cap_days = HOLD_DAYS[cls]
     if hold_days > cap_days:
@@ -275,13 +353,52 @@ def check_compliance(hold_days: float = 0.0, open_trades: int = 1,
     if open_trades > MAX_OPEN_TRADES:
         findings.append({"severity": "breach", "rule": "RTP s.3",
             "detail": f"{open_trades} simultaneous trades exceeds the {MAX_OPEN_TRADES} cap."})
-    ladder = PENALTY_LADDER_IF if profile == "instant" else PENALTY_LADDER
-    pen = next((pct for thr, pct in reversed(ladder) if margin_pct_of_capital >= thr), None)
-    if pen:
+    # Bitfunded counts the margin of every open position together (RTP s.3, read 2026-12-28): 20% each with four open is
+    # 80%. A "total" no larger than this trade's own margin leaves nothing for the others: it isn't one.
+    (ladder, listed), one, total = _ladder(profile), margin_pct_of_capital, total_margin_pct_of_capital
+    start, several, together, counts = ladder[0][0], open_trades > 1, open_trades * one, []
+    short = several and one > 0 and 0 < total <= one
+    whole, used = not several or (total > 0 and not short), max(one, total) if listed else one
+    step = lambda m: next((pct for thr, pct in reversed(ladder) if m >= thr), None)
+    def show(v):        # two decimals, or more where two would put the figure on the other side of a step (64.9998% isn't 65%)
+        d = 2
+        while d < 8 and step(round(v, d)) != step(v):
+            d += 1
+        return f"{round(v, d):.{d}f}".rstrip("0").rstrip(".") + "%"
+    says = lambda m: "more than the account has" if m > 100 else f'in a range the firm gives as "{step(m)}% payout penalty"'
+    if step(used) and not listed:
         findings.append({"severity": "penalty", "rule": "RTP s.2",
-            "detail": f"Margin at {margin_pct_of_capital:.0f}% of capital sits on the concentration "
-                      f"ladder: {pen}% payout penalty at review. Ladder starts at "
-                      f"{ladder[0][0]}% for this profile."})
+            "detail": f"Margin at {show(used)} of the account is {says(used)} on the 2-Step and 1-Step, whose ladder starts at "
+                      f"{start}%. troid hasn't recorded which of the firm's ladders applies to this profile."})
+    elif step(used):
+        what = " in this trade alone, before the other open positions," if not whole else \
+            ", all open positions together," if several or total else ""
+        findings.append({"severity": "penalty", "rule": "RTP s.2",
+            "detail": f"Margin at {show(used)} of the account{what} is {says(used)}. This product's ladder starts at {start}%."})
+    elif listed and not whole and one > 0:
+        findings.append({"severity": "warning", "rule": "RTP s.3",
+            "detail": (f"The total given, {show(total)}, is no more than this one trade's margin, so it leaves nothing for the "
+                       f"others. " if short else "") +
+                      f"Bitfunded counts the margin of every open position together: {open_trades} are open, and only {show(one)} "
+                      f"is given. If that is one trade and the other{'s use' if open_trades > 2 else ' uses'} the same, together "
+                      f"they use {show(together)}, " + (f"{says(together)}; this product's ladder starts at {start}%" if step(together)
+                      else f"under the {start}% where this product's ladder starts") +
+                      ". The plan isn't clear until the margin of all of them together is known: give total_margin_pct_of_capital" +
+                      (f". If {show(total)} is already all of them together, give it there alone, without margin_pct_of_capital."
+                       if short else ".")})
+    elif listed and several and not used:
+        counts.append({"severity": "info", "rule": "RTP s.3",
+            "detail": f"No margin given, so concentration isn't checked. Bitfunded counts the margin of every open position "
+                      f"together, and this product's ladder starts at {start}%."})
+    elif not listed and (one > 0 or total > 0):
+        counts.append({"severity": "info", "rule": "RTP s.2",
+            "detail": f"troid hasn't recorded which of the firm's concentration ladders applies to this profile. One trade's margin is "
+                      f"checked against the 2-Step and 1-Step's, which starts at {start}%; several open positions together aren't."})
+    if listed and one > 50 and not step(used):      # under the ladder, and still the firm's first example of it
+        counts.append({"severity": "info", "rule": "RTP s.2",
+            "detail": f"More than half of the account's margin is in this one trade: under the {start}% where this product's ladder "
+                      f"starts, but the firm's first example of excessive concentration is \"the majority of account margin\" in "
+                      f"a single trade, fees included."})
     need = MIN_CLOSED_TRADES["instant" if profile == "instant" else "default"]
     if 0 < closed_trades_this_stage < need:
         findings.append({"severity": "warning", "rule": "RTP s.4",
@@ -303,6 +420,7 @@ def check_compliance(hold_days: float = 0.0, open_trades: int = 1,
     clear = not findings
     findings = findings or [{"severity": "ok", "rule": "—",
                              "detail": "No breach detected against the rules modelled here."}]
+    findings += counts
     # Prohibited practices a trade plan cannot show: stated every time, as information.
     findings += [{"severity": "info", "rule": "ToU 9.1(b)",
                   "detail": "Copy, mirrored or coordinated trading between accounts or traders "
@@ -323,7 +441,8 @@ def explain_rule(topic: str) -> dict:
 
     topics: crossover, reset, fees, leverage, drawdown, ladder, ruin, min_days,
             hold_limit, accounts, marketed_strategies, strategy_switching,
-            opposite_positions, funded_stage
+            opposite_positions, funded_stage, concentration, payouts, kyc,
+            earlier_challenges
     """
     t = topic.lower().strip().replace(" ", "_")
     lib = {
@@ -416,13 +535,23 @@ def explain_rule(topic: str) -> dict:
       "funded_stage": "Trader Stage limits depend on the path (help centre, Challenge & Trader "
         "Stage): after the 1-Step 4% daily / 6% max, after the Express 3% / 3%, after the "
         "2-Step 5% / 8%, each with an 80% split; Instant 3% / 6% with a 60% split; leverage "
-        "1:5 on each. Any Trader Stage breach disqualifies the account, and a new challenge "
-        "is required.",
+        "1:5 on each. " + FIRM_RULES["trader_stage_rule"] + " " + FIRM_RULES["payout_review"],
+      "concentration": "Bitfunded counts margin across the whole account, not one trade at a time "
+        "(Restricted Trading Practices s.3). " + FIRM_RULES["concentration_limit"] + " Another is "
+        "four positions of 2,000 USDT each, open at once on a 10,000 USDT account: 80% (s.2). The page "
+        "also warns against several highly correlated positions (s.2). It doesn't define exposure; troid "
+        "reads it as margin posted.",
+      "payouts": "Bitfunded's payouts, by product. " + FIRM_RULES["payouts_note"] + " On Instant "
+        "no single pair may make up 60% or more of the period's net profit: one that does brings a 50% "
+        "penalty on the withdrawable profit. " + FIRM_RULES["payout_review"],
+      "kyc": "Bitfunded's identity checks (Terms 5.4; help centre, How to withdraw?). " + FIRM_RULES["kyc"],
+      "earlier_challenges": "Bitfunded's Terms on a challenge already bought. " + FIRM_RULES["earlier_challenges"],
     }
     if t not in lib:
         return {"error": f"unknown topic. options: {', '.join(sorted(lib))}"}
     return {"topic": t, "explanation": lib[t],
-            "tier": "DERIVED or SOURCED — run verify_claims.py in the repo to reproduce."}
+            "tier": "DERIVED or SOURCED — run verify_claims.py in the repo to reproduce.",
+            **({"sources": [f"{RULE_SOURCES[k]}, read {RULES_READ}" for k in TOPIC_RULES[t]]} if t in TOPIC_RULES else {})}
 
 
 @mcp.tool()
