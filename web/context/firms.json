@@ -14,7 +14,9 @@
       "https://www.bitfunded.com/how-to-choose-the-right-prop-trading-challenge-2-step-vs-1-step-vs-1-step-express-vs-instant-accounts/",
       "https://www.bitfunded.com/faq/",
       "https://bitfunded.gitbook.io/support/introduction/challenge-type",
-      "https://bitfunded.gitbook.io/support/introduction/challenge-and-trader-stage"
+      "https://bitfunded.gitbook.io/support/introduction/challenge-and-trader-stage",
+      "https://www.bitfunded.com/frequently-asked-questions/",
+      "https://bitfunded.gitbook.io/support/common-questions/how-to-withdraw"
     ],
     "us_available": true,
     "products": {
@@ -169,10 +171,10 @@
       ],
       "_note": "Restricted Trading Practices, Excessive Risk Concentration ('All In' Trading), read 2026-10-04: two ladders by Exposure Level, the share of the account's margin in one trade or in highly correlated trades; [from %, payout penalty %], each step running to the next one's start (96 to 100). 2-Step & 1-Step from 65%, Instant Funding from 55%. Express is in neither: no ladder recorded for it, nor for a Trader Stage. Until 2026-10-05 this was one firm-wide ladder, wrong for Instant."
     },
-    "consistency_rule": null,
+    "consistency_rule": "Instant only: no single pair can make up 60% or more of net profit in a payout period (FAQ); one that does brings a 50% penalty on the withdrawable profit (help centre, How to withdraw?). Read 2026-12-28.",
     "mandatory_sl": "expected; absence can be classed excessive risk",
     "min_closed_trades_per_stage": 2,
-    "refund": "2-Step only: the entry fee is reimbursed with the third successful payout, after three payout cycles without a breach (Terms 12.2). The 1-Step, Express, Day Trader and Instant fees are not.",
+    "refund": "2-Step only: the entry fee is reimbursed with the third successful payout, after three payout cycles without a breach (Terms 12.2), and only on an individual 2-Step, not one from a promotion (help centre, Challenge & Trader Stage). The 1-Step, Express, Day Trader and Instant fees are not reimbursed. Read 2026-12-28.",
     "split": "80%; 60% on Instant (Terms 14.2)",
     "payouts_per_30d": 2,
     "affiliate_url": "https://www.bitfunded.com/client/register?regid=3022050068",
@@ -193,7 +195,7 @@
       "max_leverage": 5,
       "hold_cap": "10d / 7d / 5d",
       "max_open": 5,
-      "refund": "None on the 1-Step. Only a 2-Step fee is reimbursed, with the third successful payout (Terms 12.2).",
+      "refund": "None on the 1-Step. Only a 2-Step fee is reimbursed, with the third successful payout (Terms 12.2), and not on a 2-Step from a promotion (help centre).",
       "split": "80%",
       "us_available": "Terms 4.2 bar residents of restricted places; troid found no published list. Ask Bitfunded.",
       "consistency_rule": null,
@@ -1219,9 +1221,9 @@
       "basis": "Terms of 2026-12-08, 4.2(a): residents of, or people located in, a jurisdiction listed as restricted on the website or in the Rules. troid found no such list on 2026-12-24.",
       "note": "Bitfunded's Terms bar people in places it lists as restricted (4.2). troid found no published list: ask Bitfunded before you buy."
     },
-    "restricted_countries_note": "No list in Terms (mod. 2026-03-24). 4(b): trader must comply with local law.",
+    "restricted_countries_note": "Terms of 2026-12-08, read 2026-12-28: 4.2(a) bars residents of, and people located in, a jurisdiction listed as restricted on the website or in the Rules; 4.1(c) requires that the law where the trader lives, or connects from, permits the use. troid found no published list on 2026-12-28.",
     "reset_settles_by_utc": "16:10",
-    "free_trial": "mentioned in Terms 5(b); not offered as of 23 Sep 2026 per owner",
+    "free_trial": "none stated: the Terms of 2026-12-08, the FAQ, the help centre and the home page mention no free trial (read 2026-12-28)",
     "trader_stage_rule": "Any Trader Stage breach disqualifies the account; a new challenge is required.",
     "_conflicts_found": [
       {
@@ -1261,7 +1263,7 @@
             "says": "3%"
           }
         ],
-        "troid": "9%, the help centre's figure; the Terms are silent on the Express"
+        "troid": "9%, the help centre's figure; the Terms set no target and leave it to the Rules (6.2)"
       },
       {
         "topic": "Instant Funding daily loss",
@@ -2834,7 +2836,7 @@
     "prohibited_notable": {
       "hedging_or_reverse_trading": "7.1(xiv). 'Reverse trading' is not defined. If it covers stop-and-reverse, troid-shadow-1's reverse-on-stop mechanism would be prohibited here. ASK SUPPORT.",
       "non_disparagement": "7.1(ix): trader agrees not to publicly dispute, challenge or criticize CFT in any public medium. A gag clause. Relevant to any CFT trader who repeats troid's rule analysis.",
-      "marketed_strategies": "7.1(iv)(3), same as Bitfunded 14(d)(v).",
+      "marketed_strategies": "7.1(iv)(3). Using third-party or marketed strategies to pass an evaluation is prohibited.",
       "same_household_device_ip": "7.1(viii). VPN use is at the user's own risk of IP collision.",
       "interview": "s.6: the firm may require a live video/voice/screen-share interview at any time as a condition of continuing or receiving a payout."
     },
