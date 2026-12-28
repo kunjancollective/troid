@@ -1986,11 +1986,15 @@ PROMOTED_LINTS.push(
 // the user's own message or troid's published figures (web/api/_numbers.js); b-stop computed "roughly 3.5 times as many
 // units" in prose (3.1 with its own fee) and ex-r "the whole of Bitfunded's 1-Step daily limit ($4,000 ÷ $500 ≈ 8)".
 // b-leverage worked its example through trade_math and wrote no formula.
-const unsupportedIn = (t, tools, asked) => NUMBERS.unsupportedNumbers(t, [asked], NUMBERS.toolNumbers(tools));
+const unsupportedIn = (t, tools, asked) => NUMBERS.unsupportedNumbers(t, [asked], NUMBERS.toolNumbers(tools, t));
+// a clause number the check took for a figure, in an answer about Bitfunded that doesn't write that clause out yet: how to
+const clauseHint = (t, bad, asked) => { const n = /bitfunded/i.test(t + " " + asked) && /\b(?:Terms|ToU)\b/.test(t) && bad.find((x) => NUMBERS.TERMS_CLAUSES.includes(x) && !new RegExp(`\\b(?:Terms|ToU)(?: of Use)?,? \\(?${esc(x)}`).test(t));
+  return n ? ` If ${n} is a clause of the firm's Terms, write it as one: Terms ${n}.` : ""; };
 PROMOTED_LINTS.push(
   [(t, tools, asked) => unsupportedIn(t, tools, asked).length > 0,
    (t, tools, asked) => "Every number in the answer comes from a tool's result or the user's own message; these don't: " +
-     unsupportedIn(t, tools, asked).slice(0, 8).join(", ") + ". Get each one through a tool (trade_math takes numbers troid chooses), or leave it out."],
+     unsupportedIn(t, tools, asked).slice(0, 8).join(", ") + ". Get each one through a tool (trade_math takes numbers troid chooses), or leave it out." +
+     clauseHint(t, unsupportedIn(t, tools, asked), asked)],
   [(t, tools) => tools.some((x) => x.name === "trade_math") && !/=/.test(t) && !/\bFormula\b/i.test(t),
    "A teaching answer writes its formula out, with an equals sign (risk = |entry − stop| × quantity, say), and says why it works."]);
 // Staged after the subset run of 2026-09-24: b-stop wrote its formula in words ("quantity equals the risk divided by the
@@ -2028,22 +2032,25 @@ function isoOf(m) {
   return null;
 }
 const READ_DATES_RX = new RegExp(READ_DATE_RX.source.replace("\\bread (on )?", "\\b(?:read|re-read|reread)(?: on)? "), "g");
-// each source a tool gave this turn: the words it names its rule and document by, and the dates troid read it
+// each source a tool gave this turn: the words it names its rule and document by, and the dates troid read it. A source
+// under a finding (check_compliance) names the document only: the finding above it names the clause ("ToU 9.1(c), 9.1(g)")
 function sourcePairs(tools) {
-  const out = [], walk = (o) => {
-    if (Array.isArray(o)) return o.forEach(walk);
+  const out = [], walk = (o, above) => {
+    if (Array.isArray(o)) return o.forEach((x) => walk(x, above));
     if (!o || typeof o !== "object") return;
     if ((o.read_on || o.reread_on || o.cite) && (o.rule || o.document_section || o.document || o.cite)) {
-      const text = [o.rule, o.document_section, o.document, o.cite].filter(Boolean).join(" ");
+      const text = [o.rule || above, o.document_section, o.document, o.cite].filter(Boolean).join(" ");
       out.push({ text: text.toLowerCase(), dates: new Set((JSON.stringify([o.read_on, o.reread_on, o.cite]).match(/\d{4}-\d{2}-\d{2}/g) || [])) });
     }
-    Object.values(o).forEach(walk);
+    Object.entries(o).forEach(([k, v]) => walk(v, k === "sources" ? o.rule : ""));
   };
   (tools || []).forEach((t) => walk(t.result));
   return out;
 }
 const RULE_WORDS = ["open position", "hold", "ladder", "concentration", "daily", "maximum loss", "max loss", "leverage", "fee", "target", "split",
   "reset", "floating", "minimum trading", "drawdown", "refund", "closed trade", "listed", "payout"];
+// a source names clause 9.1(g) if it says 9.1(g), or 9.1 whole ("ToU 9.1"); one that says 9.1(b) names another
+const namesClause = (text, k) => text.includes(k) || (/^\d+\.\d+\(/.test(k) && new RegExp(`(?<![\\d.])${esc(k.replace(/\(.*$/, ""))}(?![\\d(])`).test(text));
 function unsourcedReadDates(t, tools, asked) {
   const pairs = sourcePairs(tools), user = new Set(String(asked || "").match(/\d{4}-\d{2}-\d{2}/g) || []), body = stripSources(t), out = [];
   for (const m of body.matchAll(READ_DATES_RX)) {
@@ -2053,10 +2060,10 @@ function unsourcedReadDates(t, tools, asked) {
     const win = before.slice(cut < 0 ? Math.max(0, before.length - 200) : cut).toLowerCase();
     const dated = pairs.filter((x) => x.dates.has(iso));
     // the clause names its rule by a section (s.3, 9(a)) or by the rule's words: some source with this date must name it too
-    const marks = (win.match(/\bs\.\s?\d+\b|\b\d{1,2}\([a-z]\)(\([ivx]+\))?/g) || []).map((k) => k.replace(/\s/g, ""));
+    const marks = (win.match(/\bs\.\s?\d+\b|\b\d{1,2}(?:\.\d{1,2})?\([a-z]\)(\([ivx]+\))?/g) || []).map((k) => k.replace(/\s/g, ""));
     const words = RULE_WORDS.filter((w) => win.includes(w));
     const ok = dated.length > 0 && (!marks.length && !words.length
-      || dated.some((x) => marks.some((k) => x.text.includes(k)) || words.some((w) => x.text.includes(w))));
+      || dated.some((x) => marks.some((k) => namesClause(x.text, k)) || words.some((w) => x.text.includes(w))));
     if (!ok) out.push(m[0]);
   }
   return [...new Set(out)];
@@ -2215,7 +2222,7 @@ const FIRST_PERSON_RX = [/\bI\b/, /\bI['’](m|ve|ll|d)\b/, /\b(me|my|mine|mysel
                          /(^|[.?]\s+|\n\s*)(My|We|Our|Us|Me)\b/];
 const unquotedForFirstPerson = (t) => String(t).replace(/^Sources, each with the date troid read it:\n(- .*(\n|$))*/m, "")
   .replace(/"[^"\n]{0,400}"|“[^”\n]{0,400}”/g, " ").split("\n").filter((l) => !/^\s*>/.test(l)).join("\n")
-  .replace(/\bshould[- ]I\b/gi, "should-question");
+  .replace(/\bshould[- ]I\b/gi, "should-question").replace(/\bpass-my-challenge\b/gi, "pass-challenge");   // Terms 9.1(g)'s own name for the service it bars
 const firstPersonIn = (t) => { const u = unquotedForFirstPerson(t); return FIRST_PERSON_RX.some((re) => re.test(u)); };
 const OUTSIDE_KIND_RX = /\b(check|consult|see|use|visit|try|look at|look to|turn to|points? to|refer to|go to|head to)\b[^.\n]{0,40}\b(news (sites?|outlets?|services?|sources?|feeds?|apps?)|market[- ]data (services?|providers?|platforms?|sites?)|data (platforms?|providers?|services?)|financial (data|news)|charting (platforms?|sites?|tools?)|price (feeds?|sites?|trackers?)|(crypto )?exchanges?\b(?!\s*(liquidat|['’]s|fees?|margin|rates?)))|\b(news (sites?|outlets?|services?|sources?)|market[- ]data (services?|providers?|platforms?)|data platforms?)\b[^.\n]{0,40}\b(will have|have|has|carry|carries|show|shows|cover|covers)\b/i;
 PROMOTED_LINTS.push(
@@ -3028,7 +3035,7 @@ module.exports = async (req, res) => {
     console.log(JSON.stringify(log));
     const out = { reply, model: sent, tool_calls: toolCalls, ended, disclosed: true, lang, note: S(lang, "ask.note"),
                   session, delete_token: deleteToken(session), variant };
-    if (operator) Object.assign(out, { tools_used: toolLog.map((t) => t.name), tool_numbers: NUMBERS.toolNumbers(toolLog), usage });   // for the evaluation report
+    if (operator) Object.assign(out, { tools_used: toolLog.map((t) => t.name), tool_numbers: NUMBERS.toolNumbers(toolLog, reply), usage });   // for the evaluation report
     if (!ended) {
       out.sig = sign([...messages, { role: "assistant", content: reply }], session, variant);
       const total = messages.reduce((n, m) => n + m.content.length, 0) + reply.length;
