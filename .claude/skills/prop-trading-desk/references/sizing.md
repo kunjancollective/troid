@@ -29,8 +29,9 @@ isolated margin a position is liquidated when its own margin is exhausted, ~20% 
 at 5x. Under cross the whole account backs every position, so exchange liquidation is
 unreachable at any size the firm permits — at the 65% margin cap it's ~31% away while
 the 6% floor binds at 1.85%. The firm's floors are the liquidation model. Two
-consequences: nothing cuts a runaway position before the firm fails you (isolated would
-have capped the damage at the position's margin), and at high concentration the daily
+consequences: nothing cuts a runaway position before the firm fails you (isolated caps the
+loss at the position's margin, though on a large position the daily limit still comes
+first), and at high concentration the daily
 limit can sit *inside* a normal stop — at 65% margin it binds at 1.23% adverse. Check
 the breach lines against the stop, always; under cross they are what's live.
 

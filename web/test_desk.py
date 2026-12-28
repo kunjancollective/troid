@@ -155,6 +155,10 @@ def as_old(h):
     for k in REWORDED_TPL:
         h = _tpl_back(h, k)
     h = h.replace(_key("index.js.n_isolated_none", EN), _key("index.js.n_isolated", EN0)).replace(EN["index.js.v_liq_none"], "#%").replace(EN["index.js.v_floor_none"], "#%")
+    # what comes next past the stop on isolated margin, named since 2026-12-28 (audit/SPEC.md R9)
+    for k in ("index.js.n_isolated_limit", "index.js.n_isolated_none_limit"):
+        for what in ("index.js.br_daily", "index.js.dd_floor", "index.js.trailing_floor"):
+            h = h.replace(_key(k, {k: EN[k].replace("{what}", EN[what])}), _key("index.js.n_isolated", EN0))
     h = h.replace(_key("index.js.f_dd_loosest", EN), _key("index.js.f_dd_static", EN0))
     return h.replace("<div>" + _key("index.js.n_dd_loosest", EN) + "</div>", "").replace('<div class="notes"></div>', "")
 
@@ -747,9 +751,29 @@ def main():
         r = desk(entry=77872, stop=74814)
         ok("F5: a cross long past 100%: \"none above zero\" in the working table, the breakers and the ladder; no live line",
            r["rows"][LIQ.format(mode=cross)][1] == NONE and r["brk"].endswith(NONE) and r["lad"][-1] == NONE and not r["liqline"], r)
-        r = desk(entry=77872, stop=74814, lev=1, mode="isolated")
-        ok("F5: isolated at 1× (100.00% before): none above zero, and the note says the position's own margin covers a fall to zero",
-           r["rows"][LIQ.format(mode=iso)][1] == NONE and r["lad"][-1] == NONE and E("index.js.n_isolated_none").format(lev=1) in r["notes"], r)
+        r = desk(entry=60000, stop=51000, lev=1, mode="isolated")
+        ok("F5: isolated at 1× (100.00% before): none above zero; with no limit reached above it either, the note says the position's own "
+           "margin covers a fall to zero", r["rows"][LIQ.format(mode=iso)][1] == NONE and r["lad"][-1] == NONE
+           and [x for x in r["notes"] if x.startswith(iso)] == [E("index.js.n_isolated_none").format(lev=1)], r)
+        # 2026-12-28 (audit/SPEC.md R9): the note names what comes next past the stop. It said the exchange liquidates "before
+        # the floor" on every one of these, also where a limit comes first and fails the account. Figures worked by hand from
+        # $500 of risk ($480 at $96,000): notional = risk ÷ (s + 0.0004(2 ∓ s)), a limit its budget ÷ notional away
+        daily, floor, NEXT = E("index.js.br_daily"), E("index.js.dd_floor"), "past your stop, the "
+        for eq, lev, pct, side, nxt, at, liq in [
+                (100000, 5, 1.5, 1, daily, "12.64", "19.60"), (100000, 5, 1.5, -1, daily, "12.64", "19.40"),
+                (100000, 5, 2, 1, daily, "16.63", "19.60"), (100000, 5, 2, -1, daily, "16.65", "19.40"),
+                (100000, 5, 3.9, 1, "liq", "19.6", None), (100000, 5, 3.9, -1, "liq", "19.4", None),
+                (96000, 5, 1.5, 1, floor, "6.58", "19.60"), (96000, 5, 1.5, -1, floor, "6.59", "19.40"),
+                (100000, 1, 1.5, 1, daily, "12.64", NONE), (100000, 1, 1.5, -1, daily, "12.64", "99.00")]:
+            r = desk(side=str(side), mode="isolated", equity=eq, daystart=eq, lev=lev, entry=60000, stop=round(60000 * (1 - side * pct / 100), 6))
+            want = (E("index.js.n_isolated").format(pct=at) if nxt == "liq" else
+                    E("index.js.n_isolated_none_limit").format(lev=lev, what=nxt, pct=at) if liq == NONE else
+                    E("index.js.n_isolated_limit").format(what=nxt, pct=at, liq=liq))
+            second = re.split(r"\s+→\s+", r["brk"])[1]
+            ok(f"isolated {'long' if side > 0 else 'short'} at {lev}×, {pct:g}% stop, equity ${eq:,}: the note names the "
+               f"{'exchange' if nxt == 'liq' else nxt} next, as the breakers do, and is the only one on isolated margin",
+               [x for x in r["notes"] if x.startswith(iso)] == [want] and second.startswith(LIQ.format(mode=iso) if nxt == "liq" else nxt + " " + at)
+               and (nxt == "liq") == (NEXT not in want), (want, r["notes"], r["brk"]))
         r = desk(side="-1", entry=77872, stop=85659.2)
         v = r["rows"][LIQ.format(mode=cross)][1]
         ok("F5: a short's liquidation past 100% is shown as computed", v.endswith("%") and float(v.rstrip("%").replace(",", "")) > 100

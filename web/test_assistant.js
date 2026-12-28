@@ -30,6 +30,23 @@ ok("ref2 cross liq 75.15 on this short: (equity ÷ notional − MMR) ÷ (1 + MMR
     .circuit_breakers.find((b) => /liquidation/.test(b.event)).adverse_move_pct;
   ok("isolated 5×: a long liquidates 19.6% away, a short 19.4% (the maintenance margin is on the notional at the higher price)", liqAt("long", 77638.384) === 19.6 && liqAt("short", 78105.616) === 19.4); }
 
+// --- a balance the visitor didn't give, that today's equity stands in for, is named among troid's assumptions (the owner,
+// 2026-12-28: a 2-Step at $96,000 read $5,000 left, and with a day that began at $102,000 it is $1,000 past the limit)
+{ const B = (x) => T.check_budget({ firm: "bitfunded", product: "2step_s1", quota: 100000, equity: 96000, ...x });
+  const DAY = "day start $96,000 — not given, so troid used today's equity; a day that began higher leaves less daily room";
+  const HIGH = "high at the last rollover $96,000 — not given, so troid used today's equity; a day that began higher leaves less daily room";
+  const HWM = "high-water mark $100,000 — not given, so troid used the higher of today's equity and the account size; an account that has been higher has less drawdown room";
+  const same = (x, want) => JSON.stringify(x.assumptions) === JSON.stringify(want), none = B({}), gave = B({ day_start: 102000 });
+  ok("check_budget, no day start given: $5,000 left, and the assumption it rests on", none.effective_budget === 5000 && same(none, [DAY]) && /rests on an entry under assumptions/.test(none.tier), none);
+  ok("check_budget, a day that began at $102,000: $1,000 past the limit, nothing assumed", gave.effective_budget === -1000 && gave.daily_floor === 97000 && !("assumptions" in gave) && !/assumption/.test(gave.tier), gave);
+  const bf = { firm: "brightfunded", product: "1step" };
+  ok("check_budget, BrightFunded's 1-Step: the high at the last rollover and the high-water mark, each only when it isn't given", same(B(bf), [HIGH, HWM]) && same(B({ ...bf, day_start: 97000 }), [HWM])
+     && same(B({ ...bf, high_at_rollover: 97000 }), [HWM]) && same(B({ ...bf, high_at_rollover: 97000, high_water_mark: 101000 }), undefined), [B(bf).assumptions, B({ ...bf, day_start: 97000 }).assumptions]);
+  const S = (x) => T.size_trade({ firm: "bitfunded", product: "2step_s1", quota: 100000, equity: 96000, side: "long", entry: 100, stop: 98, risk_pct: 0.5, leverage: 5, margin_mode: "cross", budget_cap_pct: 35, target_r: 2, ...x });
+  ok("size_trade: the same line, after its other assumptions; none when the day start is given; a refused trade says so too",
+     same(S({}), ["exchange liquidation uses a 0.5% maintenance margin — troid's assumption, no firm source", DAY]) && S({ day_start: 96000 }).assumptions.length === 1
+     && S({ stop: 102 }).verdict === "BLOCK" && same(S({ stop: 102 }), [DAY]) && same(S({ stop: 102, day_start: 96000 }), undefined), [S({}).assumptions, S({ stop: 102 })]); }
+
 // --- BrightFunded: max_balance_equity + trailing on equity, fee and leverage pending
 r = T.size_trade({ firm: "brightfunded", product: "1step", quota: 100000, equity: 100000, side: "long", entry: 77872, stop: 74814 });
 ok("BF binding daily 3000", r.binding === "daily loss limit" && r.effective_budget === 3000, [r.binding, r.effective_budget]);
@@ -248,14 +265,17 @@ ok("trade_math refuses what it can't compute: unknown calc, a missing input, out
   const liqOf = (r) => r.circuit_breakers.find((b) => /liquidation/.test(b.event));
   const crossLong = RC("size_trade", { ...fresh, side: "long", stop: 77872 * 0.9 }, "candidate"), crossLongL = RC("size_trade", { ...fresh, side: "long", stop: 77872 * 0.9 }, "live");
   const iso1 = RC("size_trade", { ...fresh, side: "long", stop: 77872 * 0.9, margin_mode: "isolated", leverage: 1 }, "candidate");
+  // nothing of the firm's is reached above zero either on a 15% stop ($3,317 of notional); on the 10% stop the daily limit is
+  const iso1Far = RC("size_trade", { ...fresh, side: "long", stop: 77872 * 0.85, margin_mode: "isolated", leverage: 1 }, "live");
   const crossShort = RC("size_trade", { ...fresh, side: "short", stop: 77872 * 1.1 }, "candidate");
-  ok("candidate F5: a cross long past 100% shows \"none above zero\" and sorts last, live the same (promoted 2026-10-08); isolated at 1× says the margin covers a fall to zero; a short, and a long whose notional is above equity, as computed",
+  ok("candidate F5: a cross long past 100% shows \"none above zero\" and sorts last, live the same (promoted 2026-10-08); isolated at 1× names the limit that comes next, or says the margin covers a fall to zero where no limit is reached above it (2026-12-28); a short, and a long whose notional is above equity, as computed",
      liqOf(crossLong).adverse_move_pct === "none above zero" && crossLong.circuit_breakers[crossLong.circuit_breakers.length - 1] === liqOf(crossLong)
      && W(crossLong, "exchange liquidation (cross)").value === "none above zero" && JSON.stringify(crossLongL) === JSON.stringify(crossLong)
-     && liqOf(iso1).adverse_move_pct === "none above zero" && iso1.notes.includes("isolated at 1×: no liquidation above zero — the position's own margin covers a fall to zero")
+     && liqOf(iso1).adverse_move_pct === "none above zero" && iso1.notes.includes("isolated at 1×: no liquidation above zero — past your stop, the daily limit comes next, at 80.61%, and fails the account")
+     && iso1Far.notes.includes("isolated at 1×: no liquidation above zero — the position's own margin covers a fall to zero")
      && typeof liqOf(crossShort).adverse_move_pct === "number" && liqOf(crossShort).adverse_move_pct > 100
      && liqOf(c2).adverse_move_pct === 75.15 && typeof liqOf(RC("size_trade", { ...fresh, side: "long", stop: 77872 * 0.998 }, "candidate")).adverse_move_pct === "number",
-     [liqOf(crossLong), liqOf(iso1), liqOf(crossShort), liqOf(c2)]);
+     [liqOf(crossLong), liqOf(iso1), iso1.notes, iso1Far.notes, liqOf(crossShort), liqOf(c2)]);
   // F1 (the calculator audit, 2026-09-29): a margin above equity can't be opened, so the size is cut to what equity carries
   // at this leverage. Every figure below is the audit model's (audit/model.py), worked independently of this code
   const tight = { ...fresh, side: "long", entry: 60000, stop: 59990, leverage: 5 };
@@ -1400,12 +1420,17 @@ fake.listen(18765, async () => {
       const last = b.messages[b.messages.length - 1];
       if (Array.isArray(last.content) && last.content[0].type === "tool_result") return msg("end_turn", [{ type: "text", text:
         "Quantity 1.622183.\n\nSources (SOURCED): daily/max %, fee 0.04%/side — Criteria to be Success, read 2026-09-18/2026-09-23.\n\n**Rule basis:**\n- daily 4% read 2026-09-23\n- max 6%\n\nNot financial advice. Verify with the firm before acting." }]);
-      return msg("tool_use", [{ type: "tool_use", id: "tu_1", name: "check_budget", input: { firm: "bitfunded", product: "1step", quota: 100000, equity: 96000 } }]);
+      return msg("tool_use", [{ type: "tool_use", id: "tu_1", name: "check_budget", input: { firm: "bitfunded", product: "1step", quota: 100000, equity: 96000, ...dayStart } }]);
     };
+    let dayStart = { day_start: 96000 };
     r = await post([U("budget?")], { disclosed: true });
     ok("a sources paragraph the model wrote is removed; the service's block goes before the closing line",
        !/2026-09-18\/2026-09-23|Rule basis|- daily 4% read 2026-09-23/.test(r.j.reply) && r.j.reply.startsWith("Quantity 1.622183.\n\nSources, each with the date troid read it:")
        && r.j.reply.endsWith(handler.EN["ask.tier.derived"] + "\n\n" + handler.EN["ask.note"]) && !/assumptions/.test(r.j.reply), r.j.reply);
+    dayStart = {};
+    r = await post([U("budget?")], { disclosed: true });
+    ok("no start-of-day balance given: the reply says today's equity stood in for it (the owner, 2026-12-28)", r.j.reply.endsWith(handler.EN["ask.tier.derived"]
+       + "\n\ntroid's assumptions, not the firm's rules: day start $96,000 — not given, so troid used today's equity; a day that began higher leaves less daily room.\n\n" + handler.EN["ask.note"]), r.j.reply);
     script = () => msg("end_turn", [{ type: "text", text: "Sources: none needed (DERIVED)." }]);
     r = await post([U("no tool")], { disclosed: true });
     ok("an answer without a tool is left as written", r.j.reply === "Sources: none needed (DERIVED).", r.j.reply);

@@ -137,10 +137,20 @@ def circuit_breakers(cfg: dict, side: int, entry: float, stop: float, qty: float
         warnings.append("Cross margin: exchange liquidation is beyond the firm's floor. Nothing "
                         "cuts a runaway position before the firm fails you; your stop is the "
                         "only circuit breaker in front of the floor.")
-    if mode == "isolated" and liq_pct < floor_pct and not none_above_zero:
-        warnings.append(f"Isolated margin: the exchange would liquidate this position at "
-                        f"{liq_pct:.1f}% adverse for its own ${notional/leverage:,.0f} margin, "
-                        f"before the firm's floor. A runaway costs the margin, not the account.")
+    if mode == "isolated":
+        # What comes next past the stop. The exchange takes the position's own margin only if it comes before both of the
+        # firm's limits: a floating loss counts toward each, so a limit that comes first fails the account. Until 2026-12-28
+        # this compared the liquidation with the floor alone, and said nothing at 1x, where a long has none above zero.
+        limit, limit_pct = min(("daily loss limit", daily_pct), ("max loss floor", floor_pct), key=lambda e: e[1])
+        if not none_above_zero and liq_pct < limit_pct:
+            warnings.append(f"Isolated margin: the exchange would liquidate this position at "
+                            f"{liq_pct:.1f}% adverse for its own ${notional/leverage:,.0f} margin, before the "
+                            f"firm's daily limit and floor. A runaway costs the margin, not the account.")
+        elif first == "your stop" and (side < 0 or limit_pct < 100 - 1e-9):           # a long can't fall 100% or more
+            warnings.append(f"Isolated margin: past your stop, the {limit} comes next, at {limit_pct:.2f}% adverse, and "
+                            "fails the account. " + (f"At {leverage:g}x the exchange has no liquidation price above zero. " if none_above_zero
+                                                     else f"The exchange would liquidate this position later, at {liq_pct:.2f}%. ")
+                            + "A runaway costs the account, not only the margin.")
     # Every other event keeps its sort by the computed figure (as troid's desk sorts them); a long's liquidation at 100%
     # or more, sorted last above, is reported as "none above zero" in place of a percentage it can't reach.
     if none_above_zero:

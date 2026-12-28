@@ -484,6 +484,10 @@ function budgets(a) {
   const quota = +a.quota, eq = +a.equity, ds = a.day_start != null ? +a.day_start : eq;
   const hwm = a.high_water_mark != null ? +a.high_water_mark : Math.max(eq, quota);
   const hi = a.high_at_rollover != null ? +a.high_at_rollover : ds;
+  // a balance the visitor didn't give, that today's equity stands in for, is listed as troid's assumption: the room can be
+  // smaller than the one it gives. A Bitfunded 2-Step at $96,000 read $5,000 left, with no word that a day which began at
+  // $102,000 had already breached (the owner, 2026-12-28)
+  const stood = [], usd = (x) => "$" + x.toLocaleString("en-US", { maximumFractionDigits: 2 });
   const dpct = p.d / 100, mpct = p.m / 100, pending = [], notes = [];
   // the same steps and formulas as the "show the working" table on troid's desk
   const working = [{ step: "inputs", formula: "quota · equity · day start", value: [quota, eq, ds] }];
@@ -493,11 +497,14 @@ function budgets(a) {
   else if (p.basis === "max_balance_equity") { dFloor = hi - quota * dpct; fd = `high at rollover − quota × ${p.d}%`;
     working.push({ step: "high at rollover", formula: "input (defaults to day start)", value: hi }); }
   else pending.push("daily_basis");
+  if (dFloor != null && a.day_start == null && (p.basis !== "max_balance_equity" || a.high_at_rollover == null))
+    stood.push(`${p.basis === "max_balance_equity" ? "high at the last rollover" : "day start"} ${usd(eq)} — not given, so troid used today's equity; a day that began higher leaves less daily room`);
   let ddFloor = null, locked = false;
   if (p.dd === "static") { ddFloor = quota * (1 - mpct); fdd = `quota × (1 − ${p.m}%)`; }
   else if (p.dd === "trailing") { locked = p.locks != null && hwm >= quota * (1 + p.locks / 100); ddFloor = locked ? quota : hwm - quota * mpct;
     fdd = locked ? `quota (locked after +${p.locks}%)` : `high-water mark − quota × ${p.m}%`;
-    working.push({ step: "high-water mark", formula: "input (defaults to max(equity, quota))", value: hwm }); }
+    working.push({ step: "high-water mark", formula: "input (defaults to max(equity, quota))", value: hwm });
+    if (a.high_water_mark == null) stood.push(`high-water mark ${usd(hwm)} — not given, so troid used the higher of today's equity and the account size; an account that has been higher has less drawdown room`); }
   else pending.push("drawdown_type");
   const dB = dFloor == null ? null : eq - dFloor, ddB = ddFloor == null ? null : eq - ddFloor;
   if (dFloor != null) working.push({ step: "daily floor", formula: fd, value: r2(dFloor) }, { step: "daily budget", formula: "equity − daily floor", value: r2(dB) });
@@ -530,7 +537,7 @@ function budgets(a) {
   return { firm: f.name, product: p.label, daily_basis: p.basis, drawdown_type: p.dd, hwm_basis: p.hwm,
            daily_floor: r2(dFloor), daily_budget: r2(dB), dd_floor: r2(ddFloor), dd_budget: r2(ddB),
            trailing_locked: p.dd === "trailing" ? locked : null, binding, effective_budget: r2(eff),
-           crossover_equity: r2(crossover), crossover_working: crossoverWork, formula, working, pending, notes, sources: sourcesFor(p, used), _p: p, _eq: eq, _used: used, _quota: quota };
+           crossover_equity: r2(crossover), crossover_working: crossoverWork, formula, working, pending, notes, sources: sourcesFor(p, used), _p: p, _eq: eq, _used: used, _quota: quota, _stood: stood };
 }
 const r2 = (x) => (x == null ? null : Math.round(x * 100) / 100);
 const nth = (n) => n + ((n % 100 >= 11 && n % 100 <= 13) ? "th" : (["th", "st", "nd", "rd"][n % 10] || "th"));
@@ -560,11 +567,13 @@ function sourcesFor(p, used) {
   });
 }
 
+const ON_ASSUMED = ". A figure that rests on an entry under assumptions is troid's assumption, not the firm's rule";
 function check_budget(a) {
   const b = budgets(a);
   if (b.error) return b;
-  const { _p, _eq, _used, _quota, ...out } = b;
-  out.tier = "DERIVED from the firm's rules in firms.json; each rule's source is under sources";
+  const { _p, _eq, _used, _quota, _stood, ...out } = b;
+  out.tier = "DERIVED from the firm's rules in firms.json; each rule's source is under sources" + (_stood.length ? ON_ASSUMED : "");
+  if (_stood.length) out.assumptions = _stood;
   if (!out.binding) out.verdict = "PENDING: troid has no daily basis or drawdown type recorded for this product";
   return out;
 }
@@ -583,8 +592,9 @@ function size_trade(a, next) {
   const stop = pctStop != null ? +(entry * (1 - side * pctStop / 100)).toFixed(8) : +a.stop;
   const rpIn = a.risk_pct != null ? +a.risk_pct : 0.5, cpIn = a.budget_cap_pct != null ? +a.budget_cap_pct : 35, rp = rpIn / 100, cp = cpIn / 100;
   const lev = a.leverage != null ? +a.leverage : 5, mode = a.margin_mode === "isolated" ? "isolated" : "cross";
-  const { _p, _eq, _used, _quota, ...base } = b;
-  base.tier = "DERIVED from the firm's rules in firms.json; each rule's source is under sources. A figure that rests on an entry under assumptions is troid's assumption, not the firm's rule";
+  const { _p, _eq, _used, _quota, _stood, ...base } = b;
+  base.tier = "DERIVED from the firm's rules in firms.json; each rule's source is under sources" + ON_ASSUMED;
+  if (_stood.length) base.assumptions = _stood;                       // a refused trade says so too
   if (!b.binding) return { verdict: "PENDING", reasons: ["troid has no daily basis or drawdown type recorded for this product, so there is no budget to size against"], ...base };
   const dist = Math.abs(entry - stop), blocks = [];
   if (side > 0 && stop >= entry) blocks.push("stop at or above entry on a long");
@@ -682,6 +692,7 @@ function size_trade(a, next) {
   if (a.risk_pct == null) assumed.push("risk " + rpIn + "% of equity — troid's default, not an input you gave");
   if (a.budget_cap_pct == null) assumed.push("budget cap " + cpIn + "% of the binding budget — troid's default, not an input you gave");
   if (a.target_r == null) assumed.push("target " + tR + "R — troid's default, not an input you gave");
+  assumed.push(..._stood);
   const ord = [["your stop", sp]], fname = p.dd === "trailing" && !b.trailing_locked ? "trailing floor" : "max-loss floor";
   // R6 (next, extends F5): nor can a long's floor be reached above zero when it sits 100% or more below entry: it says so
   // in place of the figure and sorts after every finite distance, as troid's desk does. A short's stands as computed.
@@ -696,8 +707,14 @@ function size_trade(a, next) {
   ord.sort((x, y) => x[1] - y[1]);
   if (ord[0][0] !== "your stop") notes.push(`DANGER — ${ord[0][0]} binds at ${ord[0][1].toFixed(2)}% adverse, inside your stop`);
   else if (mode === "cross") notes.push("cross: nothing cuts a runaway before the firm's floor — your stop is the only breaker in front of it");
-  else if (none) notes.push(`isolated at ${levUsed}×: no liquidation above zero — the position's own margin covers a fall to zero`);
-  else notes.push(`isolated: exchange liquidates at ${liq.toFixed(1)}% for the position's own margin, before the floor`);
+  // isolated: what comes next past the stop, by the order above. Either the exchange, which takes the position's own margin,
+  // or a limit of the firm's, which fails the account (every firm troid covers counts floating losses). Until 2026-12-28 the
+  // note said the first of both, also on a position large enough for the daily limit to come first (on Bitfunded's 1-Step
+  // at 5×, a notional above about a fifth of the account)
+  else if (none) notes.push(`isolated at ${levUsed}×: no liquidation above zero — ` + (isFinite(ord[1][1])
+    ? `past your stop, the ${ord[1][0]} comes next, at ${ord[1][1].toFixed(2)}%, and fails the account` : "the position's own margin covers a fall to zero"));
+  else if (/^exchange liquidation/.test(ord[1][0])) notes.push(`isolated: exchange liquidates at ${liq.toFixed(1)}% for the position's own margin, before the floor`);
+  else notes.push(`isolated: past your stop, the ${ord[1][0]} comes next, at ${ord[1][1].toFixed(2)}%; it fails the account before the exchange would liquidate at ${liq.toFixed(2)}%`);
   // risk (next): what the trade risks, the loss at the stop, as the desk's readout shows it; the budget's risk (the working
   // row "risk") until F1 cuts the size, then less
   return { verdict: reduced || cut ? "REDUCE" : "OK", quantity: Math.round(qty * 1e6) / 1e6, notional: r2(notional),
@@ -705,7 +722,7 @@ function size_trade(a, next) {
            fee_share_of_risk_pct: feeKnown ? r2(fshare) : null, stop_distance_pct: r2(sp), target: r2(target),
            ...(next ? { loss_at_stop: r2(loss) } : {}), consumes_pct_of_budget: r2(consumes), losses_remaining: left, loss_that_reaches_limit: left + 1,
            circuit_breakers: ord.map(([e, v, t]) => ({ event: e, adverse_move_pct: t != null ? t : isFinite(v) ? r2(v) : null })),
-           assumptions: assumed, definitions: DEFINITIONS, ...base, working, notes };
+           definitions: DEFINITIONS, ...base, assumptions: assumed, working, notes };
 }
 
 // Bitfunded's restricted practices (RTP) and Terms. Modelled for Bitfunded only. Each finding names the
