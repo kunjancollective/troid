@@ -54,10 +54,9 @@ SOURCES = {
 
 def cryptostruct_day(asset):
     """The free last 24 hours of 1-minute bars of Binance's perpetual: how many minutes, how many missing or repeated."""
-    q = f"https://cryptostruct.com/api/search?q={asset}USDT&venue=binance&class=perp&base={asset}"
-    hits = [r for r in ask(q)["results"] if r["code"] == asset + "USDT"]
+    hits = [r for r in ask(f"https://cryptostruct.com/api/search?q={asset}USDT&class=perp")["results"] if (r["exchange"]["code"], r["code"]) == ("binance_swap", asset + "USDT")]
     if len(hits) != 1:
-        return f"{len(hits)} instruments called {asset}USDT; the search gives {[(r['exchange']['code'], r['code'], r['type']) for r in ask(q.split('&venue')[0] + '&class=perp')['results'][:8]]}"
+        return f"{len(hits)} instruments called {asset}USDT"
     i, had = hits[0]["instrument_id"], hits[0]["data"]
     req = urllib.request.Request(f"https://cryptostruct.com/api/analyze/instrument-last-24h-minutes/{i}?format=csv", headers={"User-Agent": "feed-check/1.0"})
     with urllib.request.urlopen(req, timeout=60) as r:
@@ -82,9 +81,12 @@ def reservoir():
     repo, base = "Hydromancer/hyperliquid-reservoir", "https://huggingface.co"
     files = sorted(f["path"] for f in ask(f"{base}/api/datasets/{repo}/tree/main/candles_1m") if f["type"] == "file")
     print(f"\nHydromancer Reservoir's copy on Hugging Face: {len(files)} days of 1-minute bars, {files[0]} to {files[-1]}")
-    for f in ask(f"{base}/api/datasets/{repo}/paths-info/main", {"paths": files[-6:], "expand": True}):
-        print(f"  {f['path']}: added {f.get('lastCommit', {}).get('date')}, {f['size'] / 1e6:.1f} MB")
-    day = lambda f: dt.date.fromisoformat(f[-18:-8])           # noqa: E731
+    added = {}
+    for f in ask(f"{base}/api/datasets/{repo}/paths-info/main", {"paths": files[-60:], "expand": True}):
+        added.setdefault(f["lastCommit"]["date"][:16], []).append(f["path"][-18:-8])
+    for when_added, had in sorted(added.items()):
+        print(f"  added {when_added} UTC: {len(had)} days, {min(had)} to {max(had)}")
+    day, clock = lambda f: dt.date.fromisoformat(f[-18:-8]), "minute"      # noqa: E731
     files = files[-30:]
     start, end = (int(dt.datetime.combine(d, dt.time(), dt.timezone.utc).timestamp()) for d in (day(files[0]), day(files[-1]) + dt.timedelta(1)))
     rows, five = {a: [] for a in ASSETS}, lambda table: pc.is_in(table["coin"], value_set=pa.array(ASSETS))      # noqa: E731
@@ -100,9 +102,7 @@ def reservoir():
             if f == files[0]:
                 print("  venues of the five:", sorted(set(table.filter(five(table))["dex"].to_pylist()), key=str))
         for b in table.filter(five(table)).to_pylist():
-            t0 = b["timestamp"]
-            t0 = int(t0.replace(tzinfo=t0.tzinfo or dt.timezone.utc).timestamp()) if isinstance(t0, dt.datetime) else int(t0) // (1000 if t0 > 1e11 else 1)
-            rows[b["coin"]].append((t0, *(num(b[k]) for k in ("open", "high", "low", "close", "volume"))))
+            rows[b["coin"]].append((int(b[clock].timestamp()), *(num(b[k]) for k in ("open", "high", "low", "close", "volume"))))
     for a, r in rows.items():
         if not r:
             print(f"  {a:5} no rows")
