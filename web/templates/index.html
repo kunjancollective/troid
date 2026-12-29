@@ -500,9 +500,12 @@ function compute(rng){
   if(feeKnown)used.push(["fee",F(T.u_fee,{fee:p.fee})]);
   else{pend.push("fee");notes.push(T.n_fee_pending);}
   var band=levCapFor(p,quota),levCap=band?band.lev:null,levUsed=lev,held=null;
-  if(levCap!=null){used.push(["lev",F(p.levb?T.u_lev_band:T.u_lev,{lev:levCap,quota:$(quota)})]);
+  // a cap that is only for some of the firm's platforms names them, and says what the others allow (firms.json lev_platforms)
+  var on=p.levp&&levCap!=null&&levCap<p.levp.others_lev?p.levp:null,lo={lev:levCap,quota:$(quota)};
+  if(on){lo.platforms=andj(on.capped);lo.others=andj(on.others);lo.most=on.others_lev}
+  if(levCap!=null){used.push(["lev",F(p.levb?(on?T.u_lev_band_on:T.u_lev_band):on?T.u_lev_on:T.u_lev,lo)]);
     if(band.pv)p.pv.lev=band.pv;
-    if(lev>levCap){levUsed=levCap;notes.push(F(T.n_lev_capped,{lev:levCap}));}}
+    if(lev>levCap){levUsed=levCap;notes.push(F(on?T.n_lev_capped_on:T.n_lev_capped,lo));}}
   else{pend.push("leverage cap");
     // no class recorded at this size (Crypto Fund Trader between $25k and $50k): held to the lowest cap the firm records,
     // not the highest (calculator audit, 2026-09-29), since the cap now bounds the margin check below

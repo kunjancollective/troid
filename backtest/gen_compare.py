@@ -262,12 +262,14 @@ def js_data(k, f, T):
             if t != p[x]:
                 pt[x] = t
     qs = f.get("_open_questions") or []
+    on = pc.get("lev_platforms", c.get("lev_platforms"))      # the platforms the cap is for, where the firm's others allow more
     return {"key": k, "name": f["name"], "p": p, "pt": pt, "label": T.data(p["label"]),
         "basis": pc.get("daily_basis", c.get("daily_basis")),
         "lock": pc.get("locks_at_initial_after_pct", c.get("locks_at_initial_after_pct")),
         "prov": dict({x: cite(f, x, p.get("key")) for x in FIELDS if p.get(x) is not None},
                      **{b["cite"]: cite(f, b["cite"]) for b in (c.get("lev_bands") or []) if "max_leverage" not in pc}),
         "levb": None if "max_leverage" in pc else c.get("lev_bands"),
+        **({"levp": on} if on else {}),
         "verified_n": sum(1 for x in FIELDS if p.get(x) is not None), "total": len(FIELDS),
         "open_n": len(qs), "open1": T.data(qs[0]).split(".")[0] if qs else None,
         "url": f.get("affiliate_url") if link_ok else None,
@@ -479,8 +481,13 @@ def static_column(d, T, inputs=DEFAULTS):
                 cap, ck = b["lev"], b["cite"]
     if cap is not None:
         L = min(lev, cap)
+        # a cap that is only for some of the firm's platforms names them, as on the desk (firms.json lev_platforms)
+        on, lo = f.get("levp"), {"cap": cap, "quota": usd(Q)}
+        on = on if on and cap < on["others_lev"] else None
+        if on:
+            lo |= {"platforms": K_.andj(on["capped"]), "others": K_.andj(on["others"]), "most": on["others_lev"]}
         h += row(J["row_liq"], F(J["v_liq"], {"pct": fx((1 - (1 - 1 / L)) * 100, 0), "lev": L}),
-                 pv([ck], F(J["f_liq"], {"cap": cap, "quota": usd(Q)})))
+                 pv([ck], F(J["f_liq_on" if on else "f_liq"], lo)))
     else:
         h += row(J["row_liq"], P)
     h += sec(J["sec_cost"])
@@ -664,7 +671,9 @@ function render(){{
     else h+=row(T.row_fee,P);
     var cap=p.max_leverage,ck="max_leverage";
     if(f.levb){{cap=null;f.levb.forEach(function(b){{if((b.max_quota==null||Q<=b.max_quota)&&(b.min_quota==null||Q>=b.min_quota)){{cap=b.lev;ck=b.cite}}}})}}
-    if(cap!=null){{var L=Math.min(lev,cap);h+=row(T.row_liq,F(T.v_liq,{{pct:fx(((1-(1-1/L))*100),0),lev:L}}),pv(f,[ck],F(T.f_liq,{{cap:cap,quota:$(Q)}})));}}
+    if(cap!=null){{var L=Math.min(lev,cap),on=f.levp&&cap<f.levp.others_lev?f.levp:null,lo={{cap:cap,quota:$(Q)}};
+      if(on){{lo.platforms=andj(on.capped);lo.others=andj(on.others);lo.most=on.others_lev}}
+      h+=row(T.row_liq,F(T.v_liq,{{pct:fx(((1-(1-1/L))*100),0),lev:L}}),pv(f,[ck],F(on?T.f_liq_on:T.f_liq,lo)));}}
     else h+=row(T.row_liq,P);
     h+=sec(T.sec_cost);
     h+=rr(f,T.row_price,"price");h+=rr(f,T.row_refund,"refund");h+=rr(f,T.row_split,"split");
@@ -846,8 +855,9 @@ def changes_html(f, T):
 
 
 def more_rows(k, f, T):
-    """The rules no compare row holds (the funded stage, the margin limit, how holding time is counted, payouts and their review, identity checks,
-    challenges bought earlier, the strategies the firm bans, the countries it serves), where troid recorded a source for them. A rule of the
+    """The rules no compare row holds (the funded stage, the margin limit, leverage where it depends on the platform or the account, how holding
+    time is counted, opposite positions, payouts and their review, identity checks, challenges bought earlier, the strategies the firm bans, the
+    countries it serves), where troid recorded a source for them. A rule of the
     whole firm (scope "firm" in its provenance) names no product in its source line: Instant's payouts are no 1-Step rule.
     Each is a box of its own: its name as a heading, its words (rule_html), the margin limit's steps under it, its source
     line. Returns the boxes and what the page's contents list links to, [(id, name)]."""
@@ -857,14 +867,15 @@ def more_rows(k, f, T):
     a = f.get("availability") or {}
     h, links = "", []
     for x, key, sid in (("trader_stage_rule", "firm.more.trader_stage", "funded-stage"), ("concentration_limit", "firm.more.margin", "margin-limit"),
-                        ("hold_counted", "firm.more.hold", "hold-limit"),
+                        ("max_leverage", "firm.more.leverage", "leverage"), ("hold_counted", "firm.more.hold", "hold-limit"),
+                        ("opposite_positions", "firm.more.opposite", "opposite-positions"),
                         ("payouts_note", "firm.more.payouts", "payouts"), ("payout_review", "firm.more.review", "payout-review"),
                         ("kyc", "firm.more.kyc", "identity-checks"), ("earlier_challenges", "firm.more.earlier", "earlier-challenges"),
                         ("prohibited_strategies", "firm.more.prohibited", "banned-strategies"), ("availability", "firm.more.availability", "countries")):
         c = cite(f, x)
         d["label"] = "" if (fields.get(x) or {}).get("scope") == "firm" else T.data(f["compare_product"]["label"])
         if x != "availability":
-            shown = rule_html(T.data(f[x]), 200) if f.get(x) else None
+            shown = rule_html(T.data(f[x]), 200) if isinstance(f.get(x), str) and f[x] else None    # one number is the compare's row
         else:
             shown = (rule_html(T.data(a["note"]), 200) if a.get("note")
                      else "<p>" + T("firm.more.excluded", list=", ".join(a["excluded"])) + "</p>" if a.get("excluded") else None)
