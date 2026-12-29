@@ -70,8 +70,8 @@ they are. `STYLE.md` has the voice and the per-language register.
 - Times: the reader's local time before the UTC time (the ledger's bars and runs, compare's daily reset). The
   chart captions keep UTC.
 - Your country: a selector on troid's compare and above the firms panel, preselected from the browser's language,
-  never from location, remembered in the browser only. Where a firm's recorded terms exclude that country the
-  firm's link is replaced by "not available in {country} per the firm's terms"; a platform-only exclusion is
+  never from location, remembered in the browser only. Where a firm's own documents, as recorded, exclude that country
+  the firm's link is replaced by "not available in {country} per the firm's own documents"; a platform-only exclusion is
   noted; a firm whose list troid has not recorded says so. Data: `availability` in each firm's `firms.json` entry.
 - Share: a button beside the language switcher, with `share.line` (Web Share, else the link is copied).
 - Layout mirrors for Arabic through CSS logical properties in every page's own styles.
