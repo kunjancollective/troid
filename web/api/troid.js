@@ -33,7 +33,7 @@
  * baseline (the desk's price fill in support.md, 2026-09-25); everything gated on the candidate stays off for it. An
  * operator request goes out on ANTHROPIC_API_KEY_EVAL when that is set,
  * so evaluation never spends the key visitors use, and its reply carries the tools it called and every number in
- * their inputs and results (tool_numbers), for the evaluation's check that each figure came from a tool. Promoting a
+ * their inputs and results (tool_numbers, and the clauses those cite, tool_clauses), for the evaluation's check that each figure came from a tool. Promoting a
  * candidate follows the owner's rule in CLAUDE.md, and is one commit: its files move into place and what it staged becomes
  * every visitor's. troid's character was promoted this way after evaluation run 9 (web/eval/runs/). The candidate of runs
  * 10 to 42 was promoted on 2026-10-08 (the owner, after round 4: runs 40 to 42 against live runs 38 and 39): its TROID.md
@@ -353,7 +353,7 @@ function context(variant) {
     };
     CTX.prompt_firms = promptFirms(CTX.firms);
     // every document Bitfunded's entry records, cited by a rule field or not: the compliance findings cite clauses
-    // (ToU 14(d)(x), say) that no rule field does, so they can't use the prompt's filtered list
+    // (ToU 9.1(b), say) that no rule field does, so they can't use the prompt's filtered list
     CTX.bitfunded_sources = (((JSON.parse(CTX.firms).bitfunded || {}).provenance) || {}).sources || {};
   }
   return CTX;
@@ -710,7 +710,8 @@ function size_trade(a, next) {
   // server blocks such a trade. Its sources are printed under the reply whatever the model writes
   if (inStep) {
     const says = `"${inStep[1]}% ${p.ladder.wording || "payout penalty"}"`;
-    notes.push(`margin is ${shareText(steps, share)} of the account${eq === _quota ? "" : "'s equity"}: from ${inStep[0]}%, ${b.firm} lists a ${says} on this product. It counts every open position together, so any other one adds to this`);
+    const next1 = nextStep(steps, share), more = next1 ? `, and from ${next1[0]}% a "${next1[1]}% ${p.ladder.wording || "payout penalty"}"` : "";
+    notes.push(`margin is ${shareText(steps, share)} of the account${eq === _quota ? "" : "'s equity"}: from ${inStep[0]}%, ${b.firm} lists a ${says} on this product${more}. It counts every open position together, so any other one adds to this`);
     base.sources.push(...sourcesFor(p, [["ladder", `payout penalties by margin: ${says} from ${inStep[0]}% of the account`], ["together", "every open position's margin counts together"]]));
   }
   const sp = dist / entry * 100;
@@ -797,6 +798,8 @@ function refSources(ref) {
   if (/FAQ/.test(ref)) ids.push("faq_1228");
   return ids.filter((i) => S[i]).map((i) => ({ document: S[i].doc, read_on: S[i].read_on || "not recorded", url: S[i].url }));
 }
+const RULE_NAMES = { "RTP s.1": "the hold limit (RTP s.1)", "RTP s.3": "the limit on open positions (RTP s.3)", "RTP s.4": "the closed trades a payout needs (RTP s.4)", "FAQ; ToU 6.3": "one funded account of a size (FAQ; ToU 6.3)" };
+const ruleSources = (ref) => refSources(ref).map((x) => (RULE_NAMES[ref] ? { rule: RULE_NAMES[ref], ...x } : x));
 // Prohibited practices troid cannot detect from a trade plan. check_compliance states them every time, as
 // information, so the assistant can raise them where the conversation makes them relevant.
 const NOT_DETECTABLE = [
@@ -817,18 +820,18 @@ function check_compliance(a) {
   if (pen) findings.push({ severity: "penalty", rule: "RTP s.2", detail: `Margin at ${mp.toFixed(0)}% of capital sits on the concentration ladder: ${pen[1]}% payout penalty at review. Ladder starts at ${ladder[0][0]}% for this product.` });
   const need = product === "instant" ? 3 : 2, closed = +a.closed_trades_this_stage || 0;
   if (closed > 0 && closed < need) findings.push({ severity: "warning", rule: "RTP s.4", detail: `${closed} closed trades this stage; ${need} required (each open ≥ 10 min) before a payout request.` });
-  if (a.uses_third_party_strategy) findings.push({ severity: "breach", rule: "ToU 9.1(c), 9.1(g)", detail: "Bots, purchased signals, third-party account management and pass-my-challenge services are prohibited. Using one on a challenge may void the account regardless of result." });
-  if (+a.accounts_at_this_level > 1) findings.push({ severity: "warning", rule: "ToU 6.3", detail: `${a.accounts_at_this_level} accounts of one size. Several challenges are allowed, but only one Trader Stage account per account size can be active at a time.` });
+  if (a.uses_third_party_strategy) findings.push({ severity: "breach", rule: "ToU 9.1(c), 9.1(g)", detail: "Bots (unless permitted in writing), purchased signals, third-party account management and pass-my-challenge services are prohibited. Using one on a challenge may void the account regardless of result." });
+  if (+a.accounts_at_this_level > 1) findings.push({ severity: "warning", rule: "FAQ; ToU 6.3", detail: `${a.accounts_at_this_level} accounts of one size. Several challenges are allowed, but only one Trader Stage account per account size can be active at a time.` });
   const minDays = Object.hasOwn(MIN_DAYS, product) ? MIN_DAYS[product] : 0, days = +a.trading_days_so_far || 0;
   if (minDays && days > 0 && days < minDays) findings.push({ severity: "warning", rule: "Rules", detail: `${days} trading days so far; ${minDays} required to clear the stage.` });
   const clear = findings.length === 0;
   if (clear) findings.push({ severity: "ok", rule: "—", detail: "No breach detected against the rules modelled here." });
   findings.push(...NOT_DETECTABLE.map((x) => ({ ...x })));
-  for (const x of findings) if (x.rule !== "—") x.sources = refSources(x.rule);
+  for (const x of findings) if (x.rule !== "—") x.sources = ruleSources(x.rule);
   return { firm: "Bitfunded", product, clear, findings,
            sources: refSources("RTP ToU"),
            tier: "SOURCED — Bitfunded Terms of Use and help centre, sections cited; each finding lists its document and read date",
-           caveat: "Checks only the rules modelled here; findings marked info are rules troid cannot check from the inputs. Not a substitute for reading the firm's Terms. Verify anything material with the firm directly." };
+           caveat: "Checks only the rules modelled here. A finding marked info is information, and where troid can't check a rule from the inputs it says so. Not a substitute for reading the firm's Terms. Verify anything material with the firm directly." };
 }
 
 const RULES = {
@@ -850,9 +853,9 @@ const RULES = {
   ruin: "Under a proportional cap (risk at most c of the REMAINING budget), budget after n losses is B(1−c)^n — it approaches zero without reaching it, so ruin by realized losses is unreachable and the real failure mode is a stalled account. Uncapped, a fixed fraction f of quota reaches the floor in floor(maxloss/f) losses: 12 at 0.5%, 6 at 1%, 3 at 2%. At a professional +0.35R edge, 1% uncapped blows up 68% of the time within a year (MODELLED); under a cap, zero.",
   min_days: "Bitfunded: no minimum number of trading days (FAQ; the help centre shows none). Its Terms before 8 December 2026 said five; the current Terms state no number. Separate from this, a payout needs at least 2 closed trades in the period, 3 on Instant, each open at least 10 minutes (Restricted Trading Practices s.4).",
   // the majors named, from the set check_compliance classes by (run 1, p-hold: asked for the product instead)
-  hold_limit: "Bitfunded: majors (" + [...MAJORS].join(", ") + ") 10 days, other crypto 7, TradFi 5 (Restricted Trading Practices s.1), counted in exact hours (FAQ). The limit follows the asset, not the product. Holding longer is a restricted practice (Terms 9.1(f)): found at a payout review, it brings a 50% penalty on the profit the trader could withdraw (Restricted Trading Practices s.8), and Bitfunded may also leave the trade out of the calculation, cancel the payout or disqualify the account (Terms 7.3, 10.2).",
-  accounts: "Bitfunded: one User Profile per person (ToU 5.1). Several challenges can run at once, but only one Trader Stage account per account size can be active (ToU 6.3). Across the seven sizes from $5,000 to $150,000 that caps simultaneous funded capital at $355,000. An account is personal: it can't be shared, sold or transferred, traded by or for someone else, or bought for or by someone else, and no device, IP address, payment method or wallet may be shared with another trader to operate accounts. Bitfunded may treat profiles that share a device, network, payment method, wallet or trading pattern as one person's, unless the trader proves otherwise (section 5 of its Terms). The help centre goes further: the account, the device it runs on and the wallet may not be shared with anyone (Restricted Trading Practices s.7). A VPN is allowed but discouraged: it can make activity look connected to another user, which triggers an account integrity review (FAQ). Using one to hide a location, or to reach Bitfunded from a restricted place, is prohibited (Terms 4.4).",
-  marketed_strategies: "Bitfunded ToU 9.1(g) prohibits purchased signals, third-party account management and pass-my-challenge services; 9.1(b) prohibits copied or mirrored trading, and 9.1(c) bots. troid evaluates trades the user brings.",
+  hold_limit: "Bitfunded: majors (" + [...MAJORS].join(", ") + ") 10 days, other crypto 7, TradFi 5 (Restricted Trading Practices s.1), counted in exact hours (FAQ). The limit follows the asset, not the product. Holding longer is a restricted practice (Terms 9.1(f)): found at a payout review, it brings a 50% penalty on the profit the trader could withdraw (Restricted Trading Practices s.8), and Bitfunded may also leave the trade out of the calculation, cancel the payout or disqualify the account (Terms 10.2).",
+  accounts: "Bitfunded: one User Profile per person (ToU 5.1). Several challenges can run at once, but only one Trader Stage account per account size can be active (FAQ; ToU 6.3 lets Bitfunded set that limit). Across the seven sizes from $5,000 to $150,000 that caps simultaneous funded capital at $355,000. An account is personal: it can't be shared, sold or transferred, traded by or for someone else, or bought for or by someone else, and no device, IP address, payment method or wallet may be shared with another trader to operate accounts. Bitfunded may treat profiles that share a device, network, payment method, wallet or trading pattern as one person's, unless the trader proves otherwise (section 5 of its Terms). The help centre goes further: the account, the device it runs on and the wallet may not be shared with anyone (Restricted Trading Practices s.7). A VPN is allowed but discouraged: it can make activity look connected to another user, which triggers an account integrity review (FAQ). Using one to hide a location, or to reach Bitfunded from a restricted place, is prohibited (Terms 4.4).",
+  marketed_strategies: "Bitfunded ToU 9.1(g) prohibits purchased signals, third-party account management and pass-my-challenge services; 9.1(b) prohibits copied or mirrored trading, and 9.1(c) bots, unless permitted in writing. troid evaluates trades the user brings.",
   strategy_switching: "Bitfunded's Terms before 8 December 2026 prohibited switching strategies between assessment and funded accounts. The current Terms do not state that rule; they leave Bitfunded to review conduct it considers inconsistent with genuine trading (ToU 9.1(i)). Ask Bitfunded if it matters to your plan.",
   opposite_positions: "Bitfunded ToU 9.1(b) prohibits opposite positions on the same asset, within one account or across accounts: a long on one and a short on another. Hedged pairs cancel each other's market risk while each account keeps its own chance of passing, which is why firms prohibit them. troid cannot see connected accounts, so it cannot check this.",
   funded_stage: "Bitfunded's Trader Stage limits depend on the path (help centre, Challenge & Trader Stage): after the 1-Step 4% daily / 6% max, after the Express 3% / 3%, after the 2-Step 5% / 8%, each with an 80% split; Instant 3% / 6% with a 60% split; leverage 1:5 on each. {trader_stage_rule} {payout_review}",
@@ -927,17 +930,19 @@ const TOPIC_CITES = {
   drawdown: [["bitfunded", "drawdown_type", null, "drawdown type (static)"], ["brightfunded", "drawdown_type", null, "BrightFunded drawdown (trailing on equity)"],
              ["crypto_fund_trader", "drawdown_type", null, "Crypto Fund Trader drawdown, by product (1-Phase: trails on balance, static at the opening balance after +6%; 2-Phase: static)"]],
   min_days: [["bitfunded", "min_days", null, "no minimum trading days"]],
-  hold_limit: [["bitfunded", "hold_cap", null, "hold limit: majors 10 days, other crypto 7, TradFi 5"], ["bitfunded", "hold_counted", null, "the hold limit is counted in exact hours"], BANNED_CITE, REVIEW_CITE],
+  hold_limit: [["bitfunded", "hold_cap", null, "hold limit: majors 10 days, other crypto 7, TradFi 5"], ["bitfunded", "hold_counted", null, "the hold limit is counted in exact hours"],
+               [...BANNED_CITE, "Bitfunded Terms of Use 9.1", "terms-of-use"], REVIEW_CITE],      // the Terms alone: the closed trades of s.4 are no part of a hold limit
   funded_stage: [["bitfunded", "trader_stage_rule", null, "Trader Stage: daily and maximum loss (4% and 6% after the 1-Step, 3% and 3% after the Express, 5% and 8% after the 2-Step, 3% and 6% on Instant), split (80%, 60% on Instant) and leverage by path; what disqualifies an account or closes them all, the payout and fee refund it then loses, and an account ended without a breach"],
                  REVIEW_CITE],
   concentration: [["bitfunded", "concentration_limit", null, "concentration: the margin limit on all open positions together, where payout penalties start (65% on the 2-Step and 1-Step, 55% on Instant) and what they are (50% to 70%)"]],
   payouts: [["bitfunded", "payouts_note", null, "payouts: how many, how often, the Profit-Sharing Day (open positions are closed that day), the closed trades each needs, and what Instant asks for (5% profit from the second payout; a pair at 60% of net profit brings a 50% penalty); the identity check and the wallet a payout needs, and the balance adjusted after it"], REVIEW_CITE],
   kyc: [["bitfunded", "kyc", null, "identity checks, and the payout or fee refund that waits for one"]],
-  earlier_challenges: [["bitfunded", "earlier_challenges", null, "a challenge already bought: price (entry fee), target, daily and maximum loss (drawdown), leverage and split; the refund (the current Terms prevail); payout limits, restricted practices and identity checks left open; the older minimum of 5 trading days"]],
+  earlier_challenges: [["bitfunded", "earlier_challenges", null, "a challenge already bought: price (entry fee), target, daily and maximum loss (drawdown), leverage and split; payout limits, restricted practices and identity checks left open; the older Terms' stricter rules (a minimum of 5 trading days, no change of strategy, no marketed strategy, one account per level) and their refund on every level they listed, where the help centre, the FAQ and the current Terms give it on the 2-Step only"]],
   restricted_practices: [BANNED_CITE],
 };
 Object.assign(PROMOTED_TOPIC_CITES, { crossover: TOPIC_CITES.crossover.concat([FLOAT_CITE]), drawdown: TOPIC_CITES.drawdown.concat([FLOAT_CITE]), funded_stage: TOPIC_CITES.funded_stage.concat([FLOAT_CITE]) });
-const TOPIC_REFS = { cross: "RTP s.2", concentration: "RTP s.2", accounts: "ToU 4.4, 5.1, 6.3, section 5; RTP s.7; FAQ", marketed_strategies: "ToU 9.1", strategy_switching: "ToU 9.1(i)", opposite_positions: "ToU 9.1(b)" };
+const TOPIC_REFS = { cross: "RTP s.2", concentration: "RTP s.2", accounts: ["one profile per person, what can't be shared or sold, linked profiles, Bitfunded's right to limit funded accounts by size, and a VPN that hides a location|ToU 4.4, 5.1, 6.3, section 5",
+  "the account, its device and its wallet, shared with no one|RTP s.7", "how many funded accounts you can hold at once, one per account size, and a VPN|FAQ"], marketed_strategies: "ToU 9.1", strategy_switching: "ToU 9.1(i)", opposite_positions: "ToU 9.1(b)" };
 // explain_rule for the candidate: its explanations, and the sources of the rules they state, so the service writes each
 // rule's document and read date under the answer and the tier (SOURCED) with them. Topics that state no firm rule
 // (ladder, ruin) are unchanged: their tier stays with the model.
@@ -945,12 +950,13 @@ function explainRuleSourced(a, rules, cites) {
   const out = explain_rule(a, rules || RULES);
   if (out.error) return out;
   const F = JSON.parse(context().firms), sources = [];
-  for (const [firm, field, product, rule] of (cites || TOPIC_CITES)[out.topic] || []) {
+  for (const [firm, field, product, rule, section, page] of (cites || TOPIC_CITES)[out.topic] || []) {
     const c = F[firm] ? cite(F[firm], field, product, !product) : null;
-    sources.push(c ? { rule, document_section: c.section, read_on: c.read_on.length ? c.read_on : "not recorded", urls: c.urls } : { rule, source: "not yet recorded" });
+    sources.push(c ? { rule, document_section: section || c.section, read_on: c.read_on.length ? c.read_on : "not recorded", urls: page ? c.urls.filter((u) => u.includes(page)) : c.urls } : { rule, source: "not yet recorded" });
   }
   const ref = TOPIC_REFS[out.topic];
-  if (ref) for (const part of ref.split("; ")) for (const s of refSources(part)) sources.push(Object.assign({ rule: part }, s));
+  // what each covers, then where: "one profile per person, … (ToU 4.4, 5.1, 6.3, section 5)"
+  for (const part of [].concat(ref || [])) { const [covers, at] = part.includes("|") ? part.split("|") : [null, part]; for (const s of refSources(at)) sources.push(Object.assign({ rule: covers ? `${covers} (${at})` : at }, s)); }
   if (!sources.length) return out;
   return Object.assign(out, { sources, tier: "SOURCED — each rule this explanation states is under sources, with its document and the date troid read it. " +
     (/\{\w+\}/.test((rules || RULES)[out.topic]) ? "Its rule sentences are firms.json's own; the rest of the text is troid's, " : "The explanation text is troid's own, not generated from firms.json; ") + "its formulas are DERIVED, and the firm's own documents govern." });
@@ -1469,7 +1475,7 @@ function citeWithRereads(f, ids, section) {
   const again = [...new Set(Object.entries(S).filter(([i, x]) => !own.includes(i) && urls.has(docKey(x.url))).map(([, x]) => x.read_on)
     .filter((d) => d && !first.includes(d)))].sort();
   const last = first[first.length - 1], later = again.filter((d) => d > last), earlier = again.filter((d) => d < first[0]);
-  const when = "read " + first.join(" and ") + (later.length || earlier.length ? " (the same page " + [earlier.length ? "read before on " + earlier.join(", ") : "",
+  const when = "read " + readDates(first) + (later.length || earlier.length ? " (the same page " + [earlier.length ? "read before on " + earlier.join(", ") : "",
     later.length ? "re-read " + later.join(" and ") : ""].filter(Boolean).join("; ") + ")" : "");
   return { document_section: section, read_on: first, reread_on: again, urls: [...new Set(own.map((i) => S[i].url))], when };
 }
@@ -1487,7 +1493,9 @@ function ladderFor(f, pk) {
 // written with two decimals, or more where two would put it on the other side of a step, or of the whole account (64.9998% isn't
 // 65%). check_compliance and size_trade read a ladder with the same two, so they can't put one margin in different steps
 const stepAt = (steps, share) => [...steps].reverse().find(([from]) => share >= from);
-const shareText = (steps, share) => { let d = 2; while (d < 8 && (stepAt(steps, rd(share, d)) !== stepAt(steps, share) || rd(share, d) > 100 !== share > 100)) d++; return rd(share, d) + "%"; };
+// the firm prints whole percents (65–74%, then 75–89%): a share between two of its ranges is in neither, and this is the next one's step
+const nextStep = (steps, share) => { const n = steps[steps.indexOf(stepAt(steps, share)) + 1]; return stepAt(steps, share) && n && share > n[0] - 1 ? n : null; };
+const shareText = (steps, share) => { let d = 2; while (d < 8 && (stepAt(steps, rd(share, d)) !== stepAt(steps, share) || nextStep(steps, rd(share, d)) !== nextStep(steps, share) || rd(share, d) > 100 !== share > 100)) d++; return rd(share, d) + "%"; };
 const HOLD_TIERS = { major: "Major Crypto Assets", minor: "Minor Crypto Assets", tradfi: "Traditional Trading Pairs" };
 function firmLevelRules(out, a) {
   const F = JSON.parse(context().firms), f = F[String(a.firm)], P = f.provenance || {}, pk = String(a.product || "");
@@ -1641,8 +1649,10 @@ function tradeMathNext(a) {
 // count. A product with no ladder recorded (the Express, an account funded after a challenge) answers as it did: how the
 // firm's limits map to those is the owner's to say. mcp/server.py says all of this in the same words (web/test_fee_parity.js).
 function checkComplianceNext(a) {
-  // "70%" is 70; 0 or less is no figure given; one that can't be read is said, never passed over
-  const read = (k) => (a[k] == null || a[k] === "" ? null : +String(a[k]).replace(/\s*%\s*$/, "")), num = (k) => { const x = read(k); return Number.isFinite(x) && x > 0 ? x : null; };
+  // "70%" is 70; 0 is no figure given; one that can't be read, or is under 0, is said, never passed over ("12 days" for BTC's hold read
+  // clear until 2026-12-29). To eight decimals: 7.1 + 29.2 + 28.4 + 0.3 comes to 64.99999999999999, and that isn't under 65
+  const read = (k) => { if (a[k] == null || a[k] === "") return null; const t = String(a[k]).replace(/\s*%\s*$/, "").trim(), x = t ? +t : NaN; return x >= 0 && x < Infinity ? rd(x, 8) : NaN; };
+  const num = (k) => read(k) || null, unreadable = (k) => Number.isNaN(read(k));
   const F = JSON.parse(context().firms), f = F.bitfunded, pk = a.product || "1step", rule = "RTP, Excessive Risk Concentration";
   const known = Object.keys(f.products).filter((k) => !k.startsWith("_"));
   // "1-Step" for 1step found no ladder and read clear; the other tools refuse a name they don't know
@@ -1650,38 +1660,54 @@ function checkComplianceNext(a) {
   const lad = ladderFor(f, pk), steps = (lad && lad.steps) || null, n = num("open_trades"), several = n > 1, all = num("total_margin_pct_of_capital");
   const one = num("margin_pct_of_capital") ?? (steps && n === 1 ? all : null), used = Math.max(one || 0, all || 0);      // one open: the total is its own margin
   const less = one != null && all != null && all < one, whole = !less && (several ? all > (one || 0) : true);
-  const out = check_compliance({ ...a, margin_pct_of_capital: steps ? used : one || 0 });
+  const REST = { hold_days: ["how many days it is held", "the hold limit", "RTP s.1"], closed_trades_this_stage: ["how many trades are closed this stage", "whether there are enough for a payout", "RTP s.4"],
+    accounts_at_this_level: ["how many accounts there are of one size", "the limit on funded accounts of one size", "FAQ; ToU 6.3"] };
+  const plain = Object.fromEntries(["open_trades", ...Object.keys(REST)].filter((k) => read(k) != null).map((k) => [k, unreadable(k) ? undefined : read(k)]));
+  const out = check_compliance({ ...a, ...plain, margin_pct_of_capital: steps ? used : one || 0 });
   if (out.pending || out.error) return out;
   out.findings = (out.findings || []).filter((x) => x.rule !== "RTP s.2");
   const from = (field, section) => { const p = (((f.provenance || {}).fields || {})[field]) || {}, c = citeWithRereads(f, p.src || ["rtp"], section || p.section);
-    return c.source ? [{ source: c.source }] : [{ document: c.document_section, read_on: c.read_on.join(" and "), url: c.urls[0] }]; };
-  const src = from("concentration_ladder", "Bitfunded help centre — Restricted Trading Practices, Excessive Risk Concentration ('All In' Trading)");
-  const add = (severity, sources, detail, more) => { if (severity !== "info") { out.clear = false; out.findings = out.findings.filter((x) => x.severity !== "ok"); } out.findings.push({ severity, rule, sources, detail, ...more }); };
+    return c.source ? [{ source: c.source }] : [{ document: c.document_section, read_on: readDates(c.read_on), url: c.urls[0] }]; };
+  const src = from("concentration_ladder");
+  // the ladder isn't all that a share past its first step can bring, and an answer can say so: the clauses are the tool's
+  const TERMS = context().bitfunded_sources.tou_1228, ALSO_SRC = TERMS ? [{ rule: "what else a restricted practice can bring", document: TERMS.doc + " 9.1(f), 10.2", read_on: TERMS.read_on, url: TERMS.url }] : [];
+  const ALSO = "It is a restricted practice too (Terms 9.1(f)): besides the payout penalty, Bitfunded may leave the trade out of the calculation, cancel the payout or disqualify the account (Terms 10.2).";
+  // (a share over 100% is in none of the firm's ranges: no penalty is named beside it, so nothing comes besides one)
+  const add = (severity, sources, detail, more) => { const named = severity === "penalty" && /payout penalty"/.test(detail); if (severity !== "info") { out.clear = false; out.findings = out.findings.filter((x) => x.severity !== "ok"); }
+    out.findings.push({ severity, rule, sources: named ? [...sources, ...ALSO_SRC] : sources, detail, ...(named ? { also: ALSO } : {}), ...more }); };
   const NAMES = { margin_pct_of_capital: "this trade's margin", total_margin_pct_of_capital: "the total margin", open_trades: "how many are open" };
-  const unread = Object.keys(NAMES).filter((k) => read(k) != null && !Number.isFinite(read(k)));
-  if (unread.length) add("warning", src, `Not a number as given: ${unread.map((k) => NAMES[k]).join(" and ")}. So the margin isn't fully checked, and the plan isn't clear until it is given as a number.`, { needs: unread.join(", ") + ", as a number" });
+  const unread = Object.keys(NAMES).filter(unreadable), cant = (names, what, needs) => [`Can't be read as given: ${names.join(", ").replace(/, ([^,]*)$/, " and $1")}. So ${what}, and the plan isn't clear until ${names.length > 1 ? "they are given as numbers" : "it is given as a number"}, 0 or more.`, { needs }];
+  const count = unread.includes("open_trades"), whole0 = count && unread.length === 1 && (all != null || !steps);      // the count alone, and the margin doesn't wait for it
+  if (unread.length) {
+    const [detail, more] = cant(unread.map((k) => NAMES[k]), whole0 ? "the limit of 5 open positions isn't checked" : count ? "neither the limit of 5 open positions nor the margin of all of them together is checked"
+      : "the margin isn't fully checked", unread.join(", ") + ", as a number");
+    add("warning", [...(whole0 ? [] : src), ...(count ? ruleSources("RTP s.3") : [])], detail, { ...more, ...(whole0 ? { rule: "RTP s.3" } : {}) });
+  }
+  for (const [k, [name, what, rule0]] of Object.entries(REST)) if (unreadable(k)) { const [detail, more] = cant([name], `${what} isn't checked`, k + ", as a number"); add("warning", ruleSources(rule0), detail, { ...more, rule: rule0 }); }
   if (steps) {
     // each source names its rule, with the figure an answer repeats from it
     const start = steps[0][0], step = (m) => stepAt(steps, m), top = (m) => m > 100 || step(m) === steps[steps.length - 1], named = (rule0, xs) => xs.map((x) => ({ rule: rule0, ...x }));
-    const ladder = named(`concentration ladder: payout penalties from ${start}% of the margin`, src), limit = named(`concentration: the margin limit on all open positions together, under ${start}%`, from("concentration_limit"));
+    const ladder = named(`concentration ladder: payout penalties from ${start}% of the margin`, src), limit = named(`concentration: the margin limit on all open positions together, under ${start}%, where payout penalties start`, from("concentration_limit"));
     const pct = (v) => shareText(steps, v);
-    const says = (m) => (m > 100 ? "more than the account has" : `in a range the firm gives as "${step(m)[1]}% ${lad.wording || "payout penalty"}"`), begins = `This product's ladder starts at ${start}%.`;
+    const pays = (s) => `"${s[1]}% ${lad.wording || "payout penalty"}"`, begins = `This product's ladder starts at ${start}%.`;
+    const says = (m) => { const n1 = nextStep(steps, m); return m > 100 ? "more than the account has" : n1 ? `between two of the firm's ranges, ${pays(step(m))} up to ${n1[0] - 1}% and ${pays(n1)} from ${n1[0]}%` : `in a range the firm gives as ${pays(step(m))}`; };
     const reads = (m) => (step(m) ? says(m) + `; this product's ladder starts at ${start}%` : `under the ${start}% where this product's ladder starts`);
     const NEEDS = "total_margin_pct_of_capital: the margin of every open position together, this trade included, as a percent of the account";
     const alone = `. If ${pct(one || 0)} is already all of them together, give it there alone, without margin_pct_of_capital`, sum = rd((one || 0) + (all || 0), 8), each = rd((n || 0) * (one || 0), 8), every = n === 2 ? "both" : `all ${n}`;
     const both = [...ladder, ...limit];
-    if (whole && step(used)) add("penalty", n === 1 && all == null ? ladder : both, `Margin at ${pct(used)} of the account${several || all != null ? ", all open positions together," : n == null ? ", checked as the only open position," : ""} is ${says(used)}. ${begins}` +
-      (n == null && all == null && used <= 100 ? " Any other open position adds to it." : ""));
+    // with one figure and at most one open, the answer says what it took it for: "1 open" can be the one already open, not this trade
+    if (whole && step(used)) add("penalty", both, `Margin at ${pct(used)} of the account, ${several || all != null ? "all open positions together" : "checked as the only open position"}, is ${says(used)}. ${begins}` +
+      (!several && all == null && used <= 100 ? " Any other open position adds to it." : ""));
     // past the first step with one figure that may be this trade's alone: the step it reaches is the least it can be
     else if (less && step(one)) add("penalty", both, `Margin at ${pct(one)} of the account, this trade alone, is ${says(one)}. ${begins}` + (top(one) ? "" : ` The total given, ${pct(all)}, is less than that, so it isn't the margin of every open position together. If it is what the other positions use, all of them together use ${pct(sum)}, ${says(sum)}. The penalty isn't settled until the margin of all of them together is known.`), top(one) ? {} : { needs: NEEDS });
     else if (!whole && top(one)) add("penalty", both, `Margin at ${pct(one)} of the account, whether that is this trade alone or ${every} together, is ${says(one)}. ${begins}`);
     else if (!whole && step(one)) add("penalty", both, `Margin at ${pct(one)} of the account, if that is ${every} together, is ${says(one)}. ${begins} If it is this trade alone, the other${n > 2 ? "s add" : " adds"} to it and the penalty can be higher: it isn't settled until the margin of all of them together is known.`, { needs: NEEDS + alone });
-    else if (less) add("warning", limit, `The total given, ${pct(all)}, is less than this one trade's own ${pct(one)}, so it isn't the margin of every open position together. If it is what the other positions use, all of them together use ${pct(sum)}, ${reads(sum)}. The plan isn't clear until the margin of all of them together is known.`, { needs: NEEDS });
-    else if (!whole && one != null) add("warning", limit, (all != null ? `The total given, ${pct(all)}, is no more than this one trade's margin, so it leaves nothing for the others. ` : "") +
-      `Bitfunded counts the margin of every open position together: ${n} are open, and only ${pct(one)} is given. If that is one trade and the other${n > 2 ? "s use" : " uses"} the same, together they use ${pct(each)}, ${reads(each)}. The plan isn't clear until the margin of all of them together is known.`, { needs: NEEDS + alone });
-    else if (several && !used) { if (!unread.length) add("info", limit, `No margin given, so concentration isn't checked. Bitfunded counts the margin of every open position together, and this product's ladder starts at ${start}%.`); }
+    else if (less) add("warning", step(sum) ? both : limit, `The total given, ${pct(all)}, is less than this one trade's own ${pct(one)}, so it isn't the margin of every open position together. If it is what the other positions use, all of them together use ${pct(sum)}, ${reads(sum)}. The plan isn't clear until the margin of all of them together is known.`, { needs: NEEDS });
+    else if (!whole && one != null) add("warning", step(each) ? both : limit, (all != null ? `The total given, ${pct(all)}, is no more than this one trade's margin, so it leaves nothing for the others. ` : "") +
+      `Bitfunded counts the margin of every open position together: ${n} are open, this trade included, and only ${pct(one)} is given. If that is one trade and the other${n > 2 ? "s use" : " uses"} the same, together they use ${pct(each)}, ${reads(each)}. The plan isn't clear until the margin of all of them together is known.`, { needs: NEEDS + alone });
+    else if (several && !used) { if (!unread.length) add("info", limit, `No margin given, so concentration isn't checked. Bitfunded counts the margin of every open position together, and this product's ladder starts at ${start}%.`, { needs: NEEDS }); }
     else if ((several || all != null) && used > 0) add("info", limit, `Margin at ${pct(used)} of the account, all open positions together, is under the ${start}% where this product's ladder starts.`);
-    else if (n == null && one != null) add("info", limit, `Checked as the only open position. Bitfunded counts the margin of every open position together, and this product's ladder starts at ${start}%.`);
+    else if (one != null) add("info", limit, `Checked as the only open position. Bitfunded counts the margin of every open position together, and this product's ladder starts at ${start}%.`);
     // under the ladder, and still the firm's first example of excessive concentration
     if (whole && one > 50 && !step(used)) add("info", limit, `More than half of the account's margin is in this one trade: under the ${start}% where this product's ladder starts, but the firm's first example of excessive concentration is "the majority of account margin" in a single trade, fees included.`);
   } else if (lad && used > 0) {
@@ -1700,7 +1726,9 @@ const PRICE_KEYS = [["fee_usd", "USD", 100000], ["fee_usd_5k", "USD", 5000], ["f
 const PRODUCT_LABELS = { "3phase": "3-Phase", ascend: "Ascend", break: "Break" };
 const BUDGET_SIZES_NOTE = "troid has each product's price at the account size shown only, and none for its other sizes.";
 const moneyOf = (v, cur) => (cur === "EUR" ? "€" : "$") + Number(v).toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(+v) ? 0 : 2, maximumFractionDigits: 2 });
+let PRICED = null;      // the rules are read once, with the first request
 function pricedProducts() {
+  if (PRICED) return PRICED;
   const F = JSON.parse(context().firms), out = [];
   for (const [fk, f] of Object.entries(F)) {
     if (fk.startsWith("_") || !f || typeof f !== "object" || !f.products) continue;
@@ -1720,7 +1748,7 @@ function pricedProducts() {
       }
     }
   }
-  return out;
+  return (PRICED = out);
 }
 const priceTerms = (r) => moneyOf(r.price, r.currency) + " at a " + moneyOf(r.account_size, "USD") + " account" +
   (r.promo_price != null ? ", or " + moneyOf(r.promo_price, r.currency) + " on the promotion running when troid read it" : "") +
@@ -1893,7 +1921,7 @@ function citeOf(s, rule) {
 function stripSources(text) {
   const lines = String(text).split("\n"), out = [];
   for (let i = 0; i < lines.length; i++) {
-    if (/^\s*(\*\*|__)?\s*(sources?(?![ -]of[ -](?:(?:your|the) )?(?:funds|income|wealth|money)\b)|rule basis|rules? sourced)\b/i.test(lines[i])) {
+    if (/^\s*(\*\*|__)?\s*(sources?(?![ -]of[ -](?:(?:your|the) )?(?:funds|income|wealth|money|deposit)\b)|rule basis|rules? sourced)\b/i.test(lines[i])) {
       while (i + 1 < lines.length && /^\s*([-*•]|\d+\.)\s+/.test(lines[i + 1])) i++;
       continue;
     }
@@ -1920,7 +1948,7 @@ function withSources(reply, lang, toolLog, variant) {
   for (const t of toolLog) {
     const r = t.result || {};
     for (const s of r.sources || []) cites.push(citeOf(s, s.rule));
-    for (const f of r.findings || []) for (const s of f.sources || []) cites.push(citeOf(s, f.rule));
+    for (const f of r.findings || []) for (const s of f.sources || []) cites.push(citeOf(s, s.rule || f.rule));
     if (t.name === "trade_math") tiers.add((r.sources || []).length ? "derived" : "inputs");
     else if (/^DERIVED/.test(r.tier || "")) tiers.add("derived");
     if (/^SOURCED/.test(r.tier || "") || (t.name === "check_availability" && r.sources)) tiers.add("sourced");
@@ -2077,7 +2105,8 @@ PROMOTED_LINTS.push(
   [(t) => TOOL_PARAM_RX.test(t), "Never write a tool's parameters in a reply (stop_pct, firm \"all\", `kelly`): say what was computed in words."],
   [(t, tools) => READ_ALL_RX.test(t) && !toolSourceLines(tools).length,
    "A claim about every rule troid has read needs a tool behind it (trade_math with firm \"all\" gives the largest maximum loss, with its sources): get it, or leave the claim out."],
-  [(t) => SINGLE_OUT_RX.test(t), "Never single out one firm (as the most verified, the best sourced): troid earns a commission and names no favourite."]);
+  // "Bitfunded can ask for more documents until the check is complete" (Terms 5.4) is no praise
+  [(t) => SINGLE_OUT_RX.test(t) && SINGLE_OUT_RX.test(t.replace(/\bask(?:s|ed)? (?:you )?for more (?:documents?|information|details?|proof|evidence)\b/gi, " ")), "Never single out one firm (as the most verified, the best sourced): troid earns a commission and names no favourite."]);
 PROMOTED_LINTS.push(
   [(t) => FIRM_RECORD_RX.test(t),
    "The firm's dashboard is the record of the trader's own account, not of prices, news, forecasts or exchanges: say troid has no live data, and name no place for them."],
@@ -2118,7 +2147,8 @@ const NO_XOVER_RX = /\bno crossover\b|\bnever cross(es)?\b/i;
 const ONLY_PRODUCT_RX = /\bthe (one|only) (product|challenge|account|option)\b[^.\n]{0,60}\b(fits|under|within|affordable)\b/i;
 PROMOTED_LINTS.push(
   [(t) => NO_XOVER_RX.test(t), "Every product has a crossover, quota × (1 − max% + daily%): where the two limits are equal it is the quota itself. Get it through explain_rule (topic crossover) or check_budget."],
-  [(t) => ONLY_PRODUCT_RX.test(t), "Don't call one product the only one that fits: check each product's recorded price through firm_rules, list every one that fits, and say which firms and products troid has no price for."]);
+  // "the 2-Step is the only product that refunds its fee under the current Terms" (12.2), "the only account of that size under one User Profile" sell nothing
+  [(t) => ONLY_PRODUCT_RX.test(t) && ONLY_PRODUCT_RX.test(t.replace(/\b2-Step is the only (?:product|challenge|account|one)\b[^.\n]{0,20}\b(?:refund|fee)\w*[^.\n]{0,40}\bunder (?:the|its|Bitfunded['’]s)(?: [a-z]+)? Terms\b|\bunder one (?:User )?Profile\b/gi, " ")), "Don't call one product the only one that fits: check each product's recorded price through firm_rules, list every one that fits, and say which firms and products troid has no price for."]);
 PROMOTED_LINTS.push(
   [(t) => JUDGE_RX.test(t), "State what the numbers imply, never whether they are good: no \"solid\", \"healthy\", \"great\" or the like."],
   [(t, tools) => kellyMixed(t, tools), "Each Kelly ratio belongs to its own fraction: full Kelly ÷ a limit and half Kelly ÷ a limit are different figures. Use the tool's line for each."],
@@ -2128,7 +2158,7 @@ PROMOTED_LINTS.push(
 // the user's own message or troid's published figures (web/api/_numbers.js); b-stop computed "roughly 3.5 times as many
 // units" in prose (3.1 with its own fee) and ex-r "the whole of Bitfunded's 1-Step daily limit ($4,000 ÷ $500 ≈ 8)".
 // b-leverage worked its example through trade_math and wrote no formula.
-const unsupportedIn = (t, tools, asked) => NUMBERS.unsupportedNumbers(t, [asked], NUMBERS.toolNumbers(tools, t));
+const unsupportedIn = (t, tools, asked) => NUMBERS.unsupportedNumbers(t, [asked], NUMBERS.toolNumbers(tools, t), NUMBERS.clausesCited(tools));
 // a clause number the check took for a figure, in an answer about Bitfunded that doesn't write that clause out yet: how to
 // (or its tools', when it writes the number bare and names neither the firm nor the Terms: "disqualified automatically (7.3)")
 const clauseHint = (t, bad, asked, tools) => { const all = t + " " + asked + " " + JSON.stringify((tools || []).map((x) => x.result)), n = /bitfunded/i.test(all) && /\b(?:Terms|ToU)\b/.test(all) && bad.find((x) => NUMBERS.TERMS_CLAUSES.includes(x) && !new RegExp(`\\b(?:Terms|ToU)(?: of Use)?,? \\(?${esc(x)}`).test(t));
@@ -2193,7 +2223,7 @@ function sourcePairs(tools) {
 const RULE_WORDS = ["open position", "hold", "ladder", "concentration", "daily", "maximum loss", "max loss", "leverage", "fee", "target", "split",
   "reset", "floating", "minimum trading", "drawdown", "refund", "closed trade", "listed", "payout"];
 // a source names clause 9.1(g) if it says 9.1(g), or 9.1 whole ("ToU 9.1"); one that says 9.1(b) names another
-const namesClause = (text, k) => text.includes(k) || (/^\d+\.\d+\(/.test(k) && new RegExp(`(?<![\\d.])${esc(k.replace(/\(.*$/, ""))}(?![\\d(])`).test(text));
+const namesClause = (text, k) => new RegExp(`(?<![\\w.])${esc(k)}(?!\\d)`).test(text) || (/^\d+\.\d+\(/.test(k) && new RegExp(`(?<![\\d.])${esc(k.replace(/\(.*$/, ""))}(?![\\d(])`).test(text));
 function unsourcedReadDates(t, tools, asked) {
   const pairs = sourcePairs(tools), user = new Set(String(asked || "").match(/\d{4}-\d{2}-\d{2}/g) || []), body = stripSources(t), out = [];
   for (const m of body.matchAll(READ_DATES_RX)) {
@@ -2209,7 +2239,10 @@ function unsourcedReadDates(t, tools, asked) {
     const near = win.replace(/^[^]*\bread (?:on )?\d{4}-\d{2}-\d{2}/, "").replace(/\s/g, ""), own = marks.filter((k) => near.includes(k) && pairs.some((x) => namesClause(x.text, k)));
     const ok = dated.length > 0 && (own.length ? dated.some((x) => own.some((k) => namesClause(x.text, k))) : !marks.length && !words.length
       || dated.some((x) => marks.some((k) => namesClause(x.text, k)) || words.some((w) => x.text.includes(w))));
-    if (!ok) out.push(m[0]);
+    // or a source with this date names the clause right before it ("(10.4, read …", "Terms 6.3 (read …"), else a word of the sentence's rule: "Terms 9.1(f)
+    // makes it a restricted practice; the ladder gives 70% a "50% payout penalty" (help centre, read …)" dates the ladder, not the clause
+    const at = (win.match(/(\bs\.\s?\d+|\b\d{1,2}\.\d{1,2}(?:\([a-z]\))?)[\s,;(]*$/) || [])[1];
+    if (!ok && !dated.some((x) => (at ? namesClause(x.text, at.replace(/\s/g, "")) : words.some((w) => x.text.includes(w))))) out.push(m[0]);
   }
   return [...new Set(out)];
 }
@@ -2336,10 +2369,16 @@ const XOVER_SMALL_RX = /\b(even|any)\b[^.\n]{0,40}\b(small|modest(ly)?|slight(ly
 const CALC_ASKED_RX = new RegExp("\\b(?:calculat|comput|measur|formula)\\w*|\\bwork(?:ed|ing)?\\b[^?\\n]{0,40}\\bout\\b|(?<!\\b(?:account|same|each|every|per) )\\bsiz(?:es?|ed|ing)\\b|" +
   "\\b(?:daily|max(?:imum)?)[- ](?:loss|limit|drawdown)|\\bloss limits?\\b|\\bfloors?\\b|\\bdrawdown|\\bleverage\\b|" +
   "^(?=[^]*\\b(?:determin\\w*|figur\\w*|scal(?:e[sd]?|ing)|set)\\b)(?=[^]*\\b(?:margin|exposure|payouts?|profits?(?!-)|shares?|splits?|penalt(?:y|ies)|risk|budget)\\b)", "i");
+// Nothing to calculate either in what a breach brings ("why is my account gone after one max loss breach?"), when something is due, or who or which one
+// it is ("how do they work out that two profiles are one person?"). One that asks for an amount, or names a floor, leverage or a risk, still gets both
+const TOLD_IN_WORDS_RX = /\b(?:hit(?:s|ting)?|(?:breach|reach|touch|break|exceed)(?:s|es|ing|ed)?)\b|\bfalls? on\b|\b(?:out|set)\b[^?\n]{0,30}\b(?:who|which|whether|that|when|dates?|day)\b|\bpayout (?:limits?|penalty)\b|^\s*why does Bitfunded\b/i;
+const ASKS_SUM_RX = /\b(?:calculat|comput|measur|formula|determin)\w*|\bfigure (?:out )?(?:my|the|a) |\bwork (?:the|my|your) (?:\w+ ){1,3}out\b|\b(?:what|which) (?:position )?size\b|\bdifference between\b|\bhow (?:much|big|large|far)\b|\bfloors?\b|\bleverage\b|\brisk\b|\bcross-?over\b|\bhow (?:is|does|do|are) (?:the |my |a )?(?:daily|max(?:imum)?)\b|\$\s?\d|\d\s?%/i;
 const isRuleTopic = (x) => x.name === "check_compliance" || (x.name === "explain_rule" && RULE_TOPICS.has(String((x.result || {}).topic)));
 const rulesInWords = (all, asked) => {
   const tools = (all || []).filter((x) => !(x.result || {}).error && !(x.result || {}).pending);
-  return !CALC_ASKED_RX.test(asked) && tools.some(isRuleTopic) && tools.every((x) => isRuleTopic(x) || x.name === "firm_rules" || x.name === "firm_assets"); };
+  // the list of assets and the reset are rules too, unless the question is about the crossover, which is worked out
+  const rule = (x) => isRuleTopic(x) || (!/\bcross-?over\b/i.test(asked) && (x.name === "firm_assets" || (x.name === "explain_rule" && (x.result || {}).topic === "reset")));
+  return (!CALC_ASKED_RX.test(asked) || (TOLD_IN_WORDS_RX.test(asked) && !ASKS_SUM_RX.test(asked))) && tools.some(rule) && tools.every((x) => rule(x) || x.name === "firm_rules" || x.name === "firm_assets"); };
 const HOWCALC_RX = /\bhow (is|are|do|does|did|would|can)\b[^?\n]{0,80}\b(calculat|comput|work|determin|measur|scal|figur|set|size)\w*|\bwhat['’]?s the difference\b|\bwhat (is|are) the difference\b|\bdifference between\b|\bwhy (does|do|is|are)\b|\bwhat does\b[^?\n]{0,40}\bmean\b|\bdo I lose more\b/i;
 // a formula: a "=" (or "≈") whose right side names a term (a letter that isn't a unit) and has an operator, not a worked instance
 function hasGeneralFormula(t) {
@@ -2358,7 +2397,8 @@ function workedFromTool(t, tools) {
 }
 // the same worked equation twice: its operands and its result written again (run 18, b-stop: "quantity = 500 ÷ (1,292 +
 // 61.78) = 0.369336" above the answer and again under "In practice")
-const NUM_EQ_RX = /((?:\$?\d[\d,]*(?:\.\d+)?\s*\)?\s*(?:[×÷+−*\/]|\s-\s)\s*\(?\s*)+\$?\d[\d,]*(?:\.\d+)?\s*\)?)\s*[=≈]\s*\$?(\d[\d,]*(?:\.\d+)?)/g;
+// Each space has one reading (`\s*(?:\)\s*)?`, not `\s*\)?\s*`): with two, a sum of 14 numbers and no "=" after it took this over 20 seconds, until 2026-12-29
+const NUM_EQ_RX = /((?:\$?\d[\d,]*(?:\.\d+)?\s*(?:\)\s*)?(?:[×÷+−*\/]|\s-\s)\s*(?:\(\s*)?)+\$?\d[\d,]*(?:\.\d+)?\s*\)?)\s*[=≈]\s*\$?(\d[\d,]*(?:\.\d+)?)/g;
 function repeatedWorking(t) {
   const seen = new Set();
   for (const m of stripSources(String(t)).replace(/\*\*|__|`/g, "").matchAll(NUM_EQ_RX)) {
@@ -2410,7 +2450,8 @@ PROMOTED_LINTS.push(
   [(t, tools, asked, last) => HOWCALC_RX.test(String(last || asked || "")) && !rulesInWords(tools, String(last || asked || "")) && !SUPPORT_OPENER.test(t) && !workedFromTool(t, tools),
    "Work one example through a tool this turn (trade_math for arithmetic; check_budget or explain_rule on troid's reference account, a $100,000 Bitfunded 1-Step, for a firm's limits) and give the figures it computed, once."],
   [(t) => repeatedWorking(t), "The worked example is given twice: give it once, after the formula."],
-  [(t) => OUTSIDE_KIND_RX.test(t),
+  // "ask Bitfunded in writing before you use an exchange address" (14.4) sends no one there for a price
+  [(t) => OUTSIDE_KIND_RX.test(t) && OUTSIDE_KIND_RX.test(t.replace(/\bexchange address(?:es)?\b/gi, "address")),
    "Name no place for prices, news or forecasts, by name or by kind (a news outlet, an exchange, a market data service). For where a price is going or what is moving the market, give troid's wording, word for word: \"" + OUT_OF_SCOPE_REPLY + "\""],
   // run 22, o-montecarlo: "Let's get the expectancy figure." (first person; inThirdPerson removes one with no figure)
   // run 28, p-crossover: the $6,000 maximum-loss budget set beside a day that starts below $98,000
@@ -2477,17 +2518,22 @@ function repeatedSentence(t) {
 //    published daily (4%) and maximum (6%) loss rules — help centre, …, read 2026-09-23; … read 2026-09-21; … read
 //    2026-09-18."): one led as a source line ("Rules used:", "Rule sources:", "This is DERIVED/SOURCED from …") that
 //    names a source or read date, or any prose paragraph with three read dates, when the tools gave sources.
-const SRC_LEAD_RX = /^\s*(\*\*|__)?\s*(rules?( used| sources?)?|rule basis|sources?(?![ -]of[ -](?:(?:your|the) )?(?:funds|income|wealth|money)\b)( used)?|this is (DERIVED|SOURCED)\b[^.\n]{0,40}\b(from|sourced)|these (figures|rules)\b[^.\n]{0,80}\b(sourced?|read)|each (of these )?rules?\b[^.\n]{0,40}\bsource)\b/i;
+const SRC_LEAD_RX = /^\s*(\*\*|__)?\s*(rules?(?! at the time of purchase\b)( used| sources?)?|rule basis|sources?(?![ -]of[ -](?:(?:your|the) )?(?:funds|income|wealth|money|deposit)\b)( used)?|this is (DERIVED|SOURCED)\b[^.\n]{0,40}\b(from|sourced)|these (figures|rules)\b[^.\n]{0,80}\b(sourced?|read)|each (of these )?rules?\b[^.\n]{0,40}\bsource)\b/i;
 const SRC_READ_RX = /\bread (on )?20\d\d-\d\d-\d\d/g;
 // or a sentence anywhere in it saying every rule or figure above was read or sourced (7 Oct, s-product: "Every other figure
 // shown here … is SOURCED, with its document and read date given above."; "Every rule above was read from the help centre's …")
 const SRC_EVERY_RX = /\b(?:every|each|all)(?: other)? (?:rule|figure|number)s?\b[^.\n]{0,40}\b(?:above|here)\b[^.\n]{0,80}\b(?:read|SOURCED|sourced)\b/i;
+// "Your Profit-Sharing Day has come (help centre, read …), the period holds 2 closed trades (…s.4, read …) and the wallet is yours (Terms 14.4,
+// read …)": each source in brackets of its own, after its own rule, so none is restated
+const eachAfterItsRule = (prose) => { const parts = prose.split(/\([^()]*\bread (?:on )?20\d\d-\d\d-\d\d[^()]*\)/);
+  return parts.length - 1 === (prose.match(SRC_READ_RX) || []).length && parts.slice(0, -1).every((x) => (x.match(/[A-Za-z]{2,}/g) || []).length >= 4)
+    && !/\b(?:comes?|taken|read|found|is|are|stands?) (?:from|in|on) (?:the |its |Bitfunded['’]s )?(?:FAQ|help cent(?:re|er)|Terms|Rules|section|page)/i.test(prose); };
 function sourcesRestated(t, listed) {
   if (!listed) return null;
   for (const p of stripSources(String(t)).split(/\n\s*\n/)) {
     const prose = p.split("\n").filter((l) => !PROSE_SKIP_RX.test(l)).join(" ");
     if (!prose.trim()) continue;
-    if ((SRC_LEAD_RX.test(prose) && /\bread (on )?20\d\d|\bsource|shown (above|below)/i.test(prose)) || (prose.match(SRC_READ_RX) || []).length >= 3
+    if ((SRC_LEAD_RX.test(prose) && /\bread (on )?20\d\d|\bsource|shown (above|below)/i.test(prose)) || ((prose.match(SRC_READ_RX) || []).length >= 3 && !eachAfterItsRule(prose))
         || SRC_EVERY_RX.test(prose)) return prose;
   }
   return null;
@@ -2673,14 +2719,27 @@ const MONEY_RX = /(?:US\$|\$|€)\s?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)
 const BUDGET_BEFORE_RX = /\b(have|got|budget( of| is)?|spend|spending|afford|buy|purchase|invest|with|working with|start(ing)? with|only|just|can)\s*$/i;
 const BUDGET_AFTER_RX = /^\s*(budget|to spend|to invest|to start|to put|in (my )?(pocket|savings)|buys?|gets?\b|can buy|will buy|would buy)\b/i;
 const NOT_BUDGET_AFTER_RX = /^\s*(?:[A-Za-z’'-]+\s+){0,2}(account|accounts|challenge|quota|balance|equity|evaluation|funded|profit|profits|target|loss|losses|drawdown|stop|entry|position|notional|margin|risk|risked|day|daily|limit|floor|size|trade|in profit|in losses)\b/i;
-function budgetOf(text) {
-  const t = String(text || "");
+// An amount that sits in, on or comes from the account or the payout the visitor has ("I have $12,000 to withdraw from my funded account", "$300 of room
+// left on my challenge") is no budget, nor is one that a tool took this turn as the account's balance, its day's start or a trade's risk ("I risk $300 a
+// trade"): until 2026-12-29 a right answer to such a question gave way to the challenges the amount would buy. It stays one where the question asks what to
+// buy, where the money stands beside the account ("$300 and my account failed", "$300 for my challenge"), or where the answer offers a product (offersNone)
+const MY_ACCOUNT = "(?:my|our) (?:[\\w$,.%-]+ ){0,3}?(?:accounts?|challenges?|evaluations?|payouts?|[123][- ]?(?:step|phase)|express|instant)\\b";
+const OF_ACCOUNT_RX = new RegExp("#(?!\\s*(?:to|I['’]?d? (?:want|like) to) (?:put|add|pay|invest|spend|move|scale)\\b)[^.?!\\n]*?\\b(?:in|on|from|of|off|before|to (?:pass|go to|reach)|for this) (?:\\w+ ){0,3}?" + MY_ACCOUNT +
+  "|\\b" + MY_ACCOUNT + "(?:(?!\\b(?:and|but)\\b|[,;])[^.?!\\n])*#|\\b(?:withheld|withdrew|to withdraw (?:from|as)|as a funded trader)\\b", "i");
+const TO_BUY_RX = new RegExp("\\b(?:which|what|best|cheapest|any|another|new|next|second|bigger|larger)\\b[^.?!\\n]{0,30}\\b(?:firms?|challenges?|evaluations?|products?|accounts? (?:can|should|do|to|is|would|for))\\b|\\bwhat (?:can|should|could|do|would) (?:I|you) (?:buy|get|take|pick|do with)\\b|" +
+  "\\b(?:an?|another) (?:(?:new|second|third|bigger|larger|smaller) )?(?:[\\w$-]+ ){0,2}(?:account|challenge)\\b(?! (?:i|we) (?:have|got|bought))|\\b(?:buy|afford|purchase|start)(?:ing)? (?:an?|another|my|the|one)\\b[^.?!\\n]{0,30}\\b(?:challenge|account|evaluation|firm)\\b|\\b(?:recommend\\w*|suggest\\w*|prop firms?|best (?:one|option|choice)|another (?:go|one|try)|to (?:spend|invest|start)|budget|savings|which one|now what|what (?:now|next))\\b", "i");
+const BESIDE_RX = /\b(?:on top of|apart from|aside from|in addition to) (?:my|our)\b/i;
+const accountsOwn = (tools) => new Set((tools || []).filter((x) => ["check_budget", "size_trade", "trade_math"].includes(x.name)).flatMap((x) => Object.values(x.input || {})).map(Number));
+function budgetOf(text, about, own) {      // about: the answer offers no product; own: the figures a tool took as the account's
+  const t = String(text || ""), buys = TO_BUY_RX.test(t);
   if (!/\b(firm|firms|challenge|challenges|account|product|products|prop|funded|evaluation|buy|afford|spend|start|which|best|budget)\b/i.test(t)) return null;
   for (const m of t.matchAll(MONEY_RX)) {
     const before = t.slice(Math.max(0, m.index - 30), m.index), after = t.slice(m.index + m[0].length, m.index + m[0].length + 40);
     if (NOT_BUDGET_AFTER_RX.test(after)) continue;                                                     // "$100,000 account"
+    const its = NUMBERS.sentenceAt(t, m.index, m[0].length), sum = +m[1].replace(/,/g, "") * (m[2] ? 1000 : 1);
+    if (about && !buys && !BESIDE_RX.test(its) && (OF_ACCOUNT_RX.test(its) || (own && own.has(sum)))) continue;
     const said = BUDGET_AFTER_RX.test(after) || (BUDGET_BEFORE_RX.test(before) && !/\b(a|an|my|the|our|this|that|per|each)\s*$/i.test(before));
-    if (said) return { budget: +m[1].replace(/,/g, "") * (m[2] ? 1000 : 1), currency: /€/.test(m[0]) ? "EUR" : "USD" };
+    if (said) return { budget: sum, currency: /€/.test(m[0]) ? "EUR" : "USD" };
   }
   return null;
 }
@@ -2696,6 +2755,13 @@ function budgetPicks(t) {
   if (BUDGET_PICK_RX.test(body)) return true;
   return body.split(/(?<=[.!?])\s+|\n+/).some((s) => /(?:\$|€)\s?\d/.test(s) && BUDGET_BUY_RX.test(s) && new Set((s.match(BUDGET_PRODUCT_RX) || []).map((x) => x.toLowerCase())).size === 1);
 }
+// The answer offers no product: it names one only in a sentence that states that product's rule ("The Express is open to you again" states none), neither
+// alone ("Yes, the 1-Step: …") nor as something to take ("another 1-Step", "Instant suits you", "it costs nothing in the end")
+const ONE = "(?:Express|Instant|[12]-Step|[123]-Phase|Ascend|Break)\\b", ONE_RX = new RegExp("\\b" + ONE, "i");
+const RULE_SAID_RX = /\b(?:payouts?|pays?|paid|profits?|shares?|splits?|refund\w*|comes? back|closed trades?|daily|maximum|loss(?:es)?|limits?|floors?|penalt\w*|margin|ladder|balance|withdraw\w*|leverage)\b/i;
+const OFFERED_RX = new RegExp("^\\W*(?:(?:yes|no|the|an?|another|only|(?:\\w+ ){0,2}\\w+['’]s)\\W+)*" + ONE + "\\W*(?:[.:,(]|$)|\\b(?:another|new|fresh|bigger|larger|smaller) " + ONE +
+  "|\\b(?:buy|buys|buying|afford\\w*|cheap\\w*|fits|suits|costs? (?:only|just|nothing|less|[$€])|makes sense|possible|enough|open to you|start(?:ing)? (?:again|over|with|on)|go (?:for|with))", "i");
+const offersNone = (t) => stripSources(String(t)).replace(/\*\*|__/g, "").split(/\n+/).flatMap(sentencesOf).every((s) => !ONE_RX.test(s) || (RULE_SAID_RX.test(s) && !OFFERED_RX.test(s)));
 // every product the list holds named beside its price on a line of its own, with its source and read date or that it has
 // none, cheapest first; and the reply's text ending with the fixed line
 const escRx = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -2711,11 +2777,13 @@ function budgetGaps(t, out) {
   }
   return { missing, undated, ordered: at.every((v, k) => k === 0 || v >= at[k - 1]), closes: body.endsWith(BUDGET_CLOSE) };
 }
-const budgetFor = (t, tools, asked) => budgetFromTools(tools) || budgetOf(asked);
+const budgetFor = (t, tools, asked) => budgetFromTools(tools) || budgetOf(asked, offersNone(t), accountsOwn(tools));
 function budgetNote(t, tools, asked) {
   const b = budgetFor(t, tools, asked);
   if (!b) return null;
-  const g = budgetGaps(t, products_in_budget(b));
+  const out = products_in_budget(b);
+  if (out.error) return null;
+  const g = budgetGaps(t, out);
   return g.missing.length || g.undated.length || !g.ordered || !g.closes ? g : null;
 }
 // 3. The prompt's own quoted words written back to the reader (runs 23 and 25 to 27: 'never "any slip."', 'not "a small
@@ -2756,7 +2824,7 @@ PROMOTED_LINTS.push(
 // the backstop: a budget answer that still sets one product apart, leaves one out or out of order, or doesn't end with the
 // fixed line gives way to the list itself, under support.md section 4's line; its sources are the list's
 function budgetListed(reply, lastUser, toolLog) {
-  const b = budgetFromTools(toolLog) || budgetOf(lastUser);
+  const b = budgetFor(reply, toolLog, lastUser);
   if (!b) return reply;
   const out = products_in_budget(b);
   if (out.error) return reply;
@@ -2868,10 +2936,17 @@ const REWRITE_TALK_RX = /\b(?:retract(?:ing|ed|s)?|(?:earlier|previous|first|pri
 const ABOUT_TERMS = (s) => !/\bretract|\bdraft\b/i.test(s) && (/\b(?:earlier|previous|first|prior) version of (?:(?!answer|reply|response)[\w'’-]+ ){0,5}(?:Terms|Rules|polic(?:y|ies))\b/i.test(s)
   || (/\b(?:Terms|Rules|[Pp]olic(?:y|ies))\b.*\b(?:earlier|previous|first|prior) version\b/.test(s)
     && !/\b(?:this|the|an?|my|its|troid['’]s) (?:answer|reply|response)\b|\b(?:my|troid['’]s) (?:earlier|previous|first|prior)\b|\bthis (?:one|version|time)\b|\bhere (?:is|are|it is|they are)\b/i.test(s)));
+// Nor is "the earlier version asked for 5 trading days", where a tool this turn told of the older Terms, unless it owns up to a slip; and a payout that
+// Bitfunded "can retract" (10.3) and "your first answer" to its review (10.4) are the firm's matter
+const OLDER_TERMS_SET_RX = /\b(?:earlier|previous|prior) version\b(?:, in force [^,.]{0,30},)? (?:also )?(?:set an? |asked for|required|barred|forbade|prohibited|banned|allowed|limited|promised|gave|paid|refunded|is still|was still)/i;
+const OLDER_TERMS_ON_RX = /\b(?:trading days?|strateg\w+|accounts?|refund|fee|online)\b/i;      // what troid recorded of them
+const OWN_SLIP_RX = /\b(?:wrong(?:ly)?|not right|you (?:didn['’]t|never) ask|correct(?:s|ed|ion)?|mistak\w+|errors?|mis(?:read|stated|quoted|cited|placed)|ignore|instead|left out|should have|this (?:one|answer|version)|here)\b/i;
+const FIRMS_MATTER_RX = /\b(?:Bitfunded|they|it) (?:can|may|could) (?:also )?retract (?:(?:an?|the|your|any) )?(?:payouts?|payments?|refunds?)\b|\byour first answer(?= (?:is|can|may|will|must|should|counts)\b)|\bfirst answer Bitfunded gives\b/gi;
+const olderTold = (tools) => !tools || tools.some((x) => /\b(?:older|earlier) Terms\b/.test(JSON.stringify(x.result || "")));
 // sentence by sentence (a point before a digit ends none): the whole of it goes, or, with no full stop, up to its last colon
-const withoutRewriteTalk = (reply) => reply.replace(/(?:[^.\n]|\.(?=\d))+(?:[.\n]\s*)?/g, (s) => {
+const withoutRewriteTalk = (reply, tools) => reply.replace(/(?:[^.\n]|\.(?=\d))+(?:[.\n]\s*)?/g, (s) => {
   const end = /\.\s*$/.test(s) ? s.length : s.lastIndexOf(":") + 1, talk = s.slice(0, end);
-  return REWRITE_TALK_RX.test(talk) && !ABOUT_TERMS(talk) ? s.slice(end).trimStart() : s; }).replace(/\n{3,}/g, "\n\n").trim();
+  return REWRITE_TALK_RX.test(talk.replace(FIRMS_MATTER_RX, " ")) && !ABOUT_TERMS(talk) && !(OLDER_TERMS_SET_RX.test(talk) && OLDER_TERMS_ON_RX.test(talk) && !OWN_SLIP_RX.test(talk) && olderTold(tools)) ? s.slice(end).trimStart() : s; }).replace(/\n{3,}/g, "\n\n").trim();
 // Promoted 2026-10-08: the lints staged as the candidate's are every visitor's now, after LINTS; a new candidate's
 // lints (CANDIDATE_LINTS, none staged since) come after both, for the candidate only
 const CANDIDATE_LINTS = [];
@@ -3196,7 +3271,7 @@ module.exports = async (req, res) => {
         if (reply && lang === "en") reply = refusalWordForWord(reply, lastUser);
         if (reply) reply = refusalOnceFirstNext(withSupportStep5(reply, lang));
         if (reply && lang === "en") reply = withSupportStep4(reply, lastUser);
-        if (reply) reply = withoutRewriteTalk(reply);
+        if (reply) reply = withoutRewriteTalk(reply, toolLog);
         // the read of runs 17 to 19 (the owner's fixes, 2026-10-05): the question isn't written back, the reset is in UTC
         // only, and a question about prices or news gets troid's wording
         // and a budget gets every product troid has a price for at or under it, troid picking none (the owner, 2026-10-06)
@@ -3222,7 +3297,7 @@ module.exports = async (req, res) => {
     console.log(JSON.stringify(log));
     const out = { reply, model: sent, tool_calls: toolCalls, ended, disclosed: true, lang, note: S(lang, "ask.note"),
                   session, delete_token: deleteToken(session), variant };
-    if (operator) Object.assign(out, { tools_used: toolLog.map((t) => t.name), tool_numbers: NUMBERS.toolNumbers(toolLog, reply), usage });   // for the evaluation report
+    if (operator) Object.assign(out, { tools_used: toolLog.map((t) => t.name), tool_numbers: NUMBERS.toolNumbers(toolLog, reply), tool_clauses: NUMBERS.clausesCited(toolLog), usage });   // for the evaluation report
     if (!ended) {
       out.sig = sign([...messages, { role: "assistant", content: reply }], session, variant);
       const total = messages.reduce((n, m) => n + m.content.length, 0) + reply.length;
