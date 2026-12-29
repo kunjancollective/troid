@@ -316,6 +316,16 @@
           "https://www.bitfunded.com/faq/"
         ],
         "url_note": "Browser read by Claude for troid's owner on 2026-12-24; pages as displayed, no hash."
+      },
+      {
+        "date": "2026-12-29",
+        "found": "The 1-Step Express is on sale on Bitfunded's home page. On 2026-10-18 the plan selector there didn't offer it, although the help centre did, and troid logged the conflict; the page has changed since (last on 2026-12-24). It sells seven sizes under the help centre's rules: 9% target, 3% daily loss, 3% maximum loss, no minimum days, 1:5. Both pages give $39 for $5,000, $49 for $10,000, $74 for $15,000 and $124 for $25,000. Above that they differ: $249 on the home page and $199 in the help centre for $50,000, $499 and $399 for $100,000, $649 and $549 for $150,000. For those three, plan on the home page's price, the higher, until Bitfunded confirms. The one Express price troid uses, $39 for $5,000, stands.",
+        "urls": [
+          "https://www.bitfunded.com/",
+          "https://bitfunded.gitbook.io/support/introduction/challenge-type",
+          "https://www.bitfunded.com/terms-of-use/"
+        ],
+        "url_note": "Fetched by Claude for troid's owner on 2026-12-29; the three pages' sha256 are in provenance.sources."
       }
     ],
     "external_payout_evidence": null,
@@ -670,6 +680,27 @@
           "read_on": "2026-12-24",
           "doc_dated": null,
           "read_via": "browser read by Claude for troid's owner on 2026-12-24, page as displayed, no hash: 100,000 USDT: One Step $999, Two Steps $799, Express $399; 5,000 USDT: Express $39, Instant $299."
+        },
+        "home_1229": {
+          "doc": "Bitfunded home page: Challenge Plans",
+          "url": "https://www.bitfunded.com/",
+          "read_on": "2026-12-29",
+          "doc_dated": "2026-12-24",
+          "read_via": "fetched by Claude for troid's owner on 2026-12-29 (sha256 of the page a74a3b2573fb9520; its last change 2026-12-24T05:40:23+00:00) and checked in a browser: the plan selector's tabs include '2 Steps', '1 Step', 'Express' and 'Instant'. Express: 'Base $5,000' '$39', 'Starter (Best Seller) $10,000' '$49', 'Skilled New $15,000' '$74', 'Intermediate $25,000' '$124', 'Advanced $50,000' '$249', 'Expert (Popular) $100,000' '$499', 'Apex $150,000' '$649'; every size's table: 'Profit Target' '9%', 'Max Daily Loss' '3%', 'Max Loss' '3%', 'Min Trading Days' '0', 'Max Leverage' '1:5', Trader Stage '3%' and '3%'. 2 Steps and 1 Step: the help centre's price for every size here (no $150,000 2 Steps). Instant: 'Kickstart $2,500' '$129', 'Base $5,000' '$249', 'Starter $10,000' '$449'. The tables are JSON in the page's scripts (uc_ue_table_elementor_\u2026): the cell a visitor sees is 'column_text'; 'title' is an editor's label and can differ. A banner image advertises a Christmas sale; no sale price is recorded."
+        },
+        "challenge_type_1229": {
+          "doc": "Bitfunded help centre: Challenge Type",
+          "url": "https://bitfunded.gitbook.io/support/introduction/challenge-type",
+          "read_on": "2026-12-29",
+          "doc_dated": null,
+          "read_via": "fetched by Claude for troid's owner on 2026-12-29 (sha256 of the page's .md b8b2007e6af1b745): One Step Express 'Base 5,000 USDT $39', 'Starter 10,000 USDT $49', 'Skilled 15,000 USDT $74', 'Intermediate 25,000 USDT $124', 'Advanced 50,000 USDT $199', 'Expert 100,000 USDT $399', 'Apex 150,000 USDT $549'; One Step Evaluation 'Expert 100,000 USDT $999'; Two Steps Evaluation 'Expert 100,000 USDT $799', 'Apex 150,000 USDT $1,099'; Instant Funding Challenge 'Base 5,000 USDT $299', 'Kickstart 2,500 USDT 149$'."
+        },
+        "tou_1229": {
+          "doc": "Bitfunded Terms of Use",
+          "url": "https://www.bitfunded.com/terms-of-use/",
+          "read_on": "2026-12-29",
+          "doc_dated": "2026-12-08",
+          "read_via": "fetched by Claude for troid's owner on 2026-12-29 (sha256 of the page f01a9c350720323a): 'Last updated: 8 December 2026'. 6.1 'Bitfunded offers the following products, among others: \u2026 (c) 1-Step Express Challenges \u2026 Each product is offered in the account sizes, Entry Fees and parameters published on the website and in the trader portal at the time of purchase'; 11.1 'Entry Fees are stated in USD or USDT on the website at the time of purchase'. The Terms name the website as www.bitfunded.com and the help centre as the User Guide. The trader portal needs a login and was not read."
         }
       },
       "fields": {
@@ -1301,38 +1332,33 @@
           }
         ],
         "troid": "$249, the price the home page's plan selector shows; the help centre's $299 is printed beside it",
-        "confirmed_on": "2026-10-18",
+        "confirmed_on": "2026-12-29",
         "confirmed_src": [
-          "home_1018",
-          "challenge_type_1018"
+          "home_1229",
+          "challenge_type_1229"
         ]
       },
       {
-        "topic": "Is the 1-Step Express sold?",
-        "logged": "2026-10-18",
+        "topic": "Price of the 1-Step Express above $25,000",
+        "logged": "2026-12-29",
         "sides": [
           {
-            "src": "challenge_type_1018",
+            "src": "home_1229",
+            "doc": "home page, Challenge Plans, Express tab",
+            "says": "on sale in seven sizes; $249 for $50,000, $499 for $100,000, $649 for $150,000"
+          },
+          {
+            "src": "challenge_type_1229",
             "doc": "help centre, Challenge Type, One Step Express table",
-            "says": "sold: Base $39 to Expert $399"
+            "says": "the same seven sizes; $199, $399 and $549 for those three"
           },
           {
-            "src": "trader_stage_1018",
-            "doc": "help centre, Challenge & Trader Stage, One Step Express Evaluation table",
-            "says": "its rules: 3% daily, 3% maximum, 9% target"
-          },
-          {
-            "src": "faq_1018",
-            "doc": "FAQ",
-            "says": "listed: '1-Step Express: profit target 9% \u00b7 max daily loss 3% \u00b7 max loss 3%'"
-          },
-          {
-            "src": "home_1018",
-            "doc": "home page, Challenge Plans",
-            "says": "not offered: the plan selector shows 2 Steps, 1 Step, Instant and Day Trader"
+            "src": "tou_1229",
+            "doc": "Terms of Use, 6.1",
+            "says": "the Express is among the products offered, at the fee 'published on the website and in the trader portal at the time of purchase'"
           }
         ],
-        "troid": "the Express's help-centre figures, unchanged; the plan selector where challenges are bought doesn't offer it, and the owner decides whether troid keeps it"
+        "troid": "$39 for the $5,000 account, the only Express price it uses; both pages give it. For the three larger accounts, plan on the home page's price, the higher, until Bitfunded confirms"
       }
     ],
     "_conflicts_note": "Conflicts between Bitfunded's own documents, one entry per rule. A side's 'src' is a key in provenance.sources (its URL and read date); a side without one names a document that is not a provenance source, with the read date rule_changes records for it. troid's compare prints every entry, each side with its document and read date, and the count. A disagreement between Bitfunded and troid's own earlier configuration is not a conflict here: the daily-basis correction (FAQ: initial balance) is in rule_changes.",
