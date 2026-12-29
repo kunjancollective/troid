@@ -16,7 +16,7 @@
         "brightfunded": ["CU", "IR", "KP", "SY", "VN"],
         "crypto_fund_trader": []
       },
-      "caveat": "Bitfunded's Terms list no excluded countries (4(b) puts local law on the trader); a third-party review lists some, which troid hasn't read in Bitfunded's own documents, so they hide nothing."
+      "caveat": "Bitfunded's Terms of 8 December 2026 bar people who live in, or are located in, a jurisdiction it lists as restricted (4.2). troid found no published list on 2026-12-28. A third-party review lists some countries; troid hasn't read them in Bitfunded's own documents, so they hide nothing."
     },
     "embargo": {
       "title": "Comprehensive embargoes",

@@ -11,7 +11,7 @@ against the real rule set and check it for disqualification risk, in conversatio
 |---|---|
 | `check_budget` | Both loss ceilings, which one binds, the crossover equity |
 | `size_trade` | Verdict, size, margin, fee share, losses remaining — net of fees |
-| `check_compliance` | Tiered hold limit, margin concentration, simultaneous trades, min days, account limits, marketed strategies — with ToU section refs; also states two prohibitions a plan cannot show (strategy switching between assessment and funded, 14(d)(ix); opposite positions across connected accounts, 13(c)(v)) |
+| `check_compliance` | Tiered hold limit, margin concentration, simultaneous trades, closed trades before a payout, account limits (ToU 6.3), bots and purchased signals (ToU 9.1(c), 9.1(g)) — each finding with its section; also states two prohibitions a plan cannot show (copied, mirrored or coordinated trading, and opposite positions across connected accounts, both ToU 9.1(b)) |
 | `explain_rule` | Rule mechanics with the arithmetic. 14 topics |
 | `list_profiles` | Rule sets modelled, with room-before-max-loss for each |
 
@@ -32,10 +32,10 @@ Claude Desktop — add to `claude_desktop_config.json`:
 
 Generate entry signals. Place orders. Touch credentials.
 
-The first is a product decision with a contractual basis: Bitfunded ToU 14(d)(v)
-prohibits using third-party or marketed strategies to pass an evaluation, so a signal
-tool would put users in breach of the agreement they signed. troid evaluates the idea
-you bring; it does not produce one.
+The first is a product decision with a contractual basis: Bitfunded's ToU (8 December 2026,
+read 2026-12-28) prohibit trading any account on purchased signals (9.1(g)), or with bots
+unless permitted in writing (9.1(c)), so a signal tool could put users in breach of the
+agreement they signed. troid evaluates the idea you bring; it does not produce one.
 
 ## Verified
 
