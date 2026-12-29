@@ -45,13 +45,13 @@ def edges():
     e("high-water mark typed below equity, a firm that trails on equity (F4)", "brightfunded", "1step",
       {"hwm": 103000, "ddF": 97000}, hwm=100000, equity=103000)
     e("high-water mark typed below quota (F4)", "brightfunded", "1step", {"hwm": 100000, "ddF": 94000}, hwm=95000, equity=95500)
-    e("CFT $25k: the Student band's 5x", "crypto_fund_trader", "1phase", {"lev_used": 5}, quota=25000, equity=25000,
+    e("CFT $25k, the former 1-Phase: the Student band's 5x", "crypto_fund_trader", "1phase", {"lev_used": 5}, quota=25000, equity=25000,
       daystart=25000, lev=20)
     e("CFT $30k: no band recorded, held to the lowest cap, 5x (D6)", "crypto_fund_trader", "1phase", {"lev_used": 5},
       quota=30000, equity=30000, daystart=30000, lev=200)
     e("CFT $50k: the Advanced band's 100x", "crypto_fund_trader", "1phase", {"lev_used": 100}, quota=50000, equity=50000,
       daystart=50000, lev=150)
-    e("CFT Instant: drawdown type pending, the loosest floor (F3), cap 5x", "crypto_fund_trader", "instant",
+    e("CFT's former Instant: drawdown type pending, the loosest floor (F3), cap 5x", "crypto_fund_trader", "instant",
       {"ddF": 9400, "lev_used": 5}, quota=10000, equity=10000, daystart=10000, lev=20)
     e("CFT 2-Phase, static", "crypto_fund_trader", "2phase", {"ddF": 90000, "lev_used": 10}, lev=10)
     e("isolated at 5x", "bitfunded", "1step", {"liq": 19.5979899, "liq_none": False}, mode="isolated", lev=5)
@@ -113,7 +113,7 @@ def regressions():
       {"hwm": 100000, "ddF": 94000, "hwm_raised": "quota"}, hwm=95000, equity=95500, daystart=95500)
     r("F4", "BrightFunded: high-water mark $95,000, below quota only", "brightfunded", "1step",
       {"hwm": 100000, "ddF": 94000, "hwm_raised": "quota"}, hwm=95000, equity=94500, daystart=94500)
-    r("F4", "CFT 1-Phase trails on balance: a mark below equity stays", "crypto_fund_trader", "1phase",
+    r("F4", "CFT's former 1-Phase trails on balance: a mark below equity stays", "crypto_fund_trader", "1phase",
       {"hwm": 100000, "ddF": 94000}, hwm=100000, equity=103000, daystart=103000)
     r("F4", "BrightFunded: high at rollover $99,000, below the $100,000 day start", "brightfunded", "1step",
       {"hi": 100000, "dF": 97000, "hi_raised": True}, hirollover=99000)
@@ -141,6 +141,24 @@ def regressions():
       equity=40000, daystart=40000, lev=10)
     r("D6", "CFT $30k at 3x: below the lowest cap, not held", "crypto_fund_trader", "1phase", {"lev_used": 3}, quota=30000,
       equity=30000, daystart=30000, lev=3)
+    # CFT's plans since December 2026 (Terms 8(viii), read 2026-12-29): 3% of the day start, and 6%, 5% or 3% of the initial
+    # balance, static. Worked by hand on $100,000: floors at $94,000, $95,000 and $97,000, whatever the account has reached
+    r("CFT", "1-Phase Classic at the start: $3,000 to the daily limit, $6,000 to the floor", "crypto_fund_trader", "1phase_classic",
+      {"v": "OK", "dF": 97000, "dB": 3000, "ddF": 94000, "ddB": 6000, "eff": 3000, "risk": 500, "left": 5})
+    r("CFT", "1-Phase Classic after a $10,000 profit: the daily limit is 3% of the day start, the floor hasn't moved", "crypto_fund_trader",
+      "1phase_classic", {"dF": 106700, "dB": 3300, "ddF": 94000, "ddB": 16000, "eff": 3300}, equity=110000, daystart=110000)
+    r("CFT", "1-Phase Classic, day start $96,000: the floor binds", "crypto_fund_trader", "1phase_classic",
+      {"dF": 93120, "dB": 2880, "ddF": 94000, "ddB": 2000, "eff": 2000}, equity=96000, daystart=96000)
+    r("CFT", "1-Phase Pro, day start $97,000: the floor at $95,000 binds", "crypto_fund_trader", "1phase_pro",
+      {"dF": 94090, "dB": 2910, "ddF": 95000, "ddB": 2000, "eff": 2000}, equity=97000, daystart=97000)
+    r("CFT", "1-Phase Turbo at the start: both limits are $3,000, a tie the daily limit takes", "crypto_fund_trader", "1phase_turbo",
+      {"v": "OK", "dB": 3000, "ddB": 3000, "eff": 3000, "left": 5})
+    r("CFT", "1-Phase Turbo, day start $98,500: $1,500 left above a $97,000 floor, risk held to the 35% cap", "crypto_fund_trader",
+      "1phase_turbo", {"v": "OK", "dB": 2955, "ddF": 97000, "ddB": 1500, "eff": 1500, "risk": 492.5}, equity=98500, daystart=98500)
+    r("CFT", "1-Phase Turbo $25k at 20x: the 5x of Match-Trader and MT5", "crypto_fund_trader", "1phase_turbo",
+      {"lev_used": 5, "ddF": 24250, "dB": 750, "ddB": 750}, quota=25000, equity=25000, daystart=25000, lev=20)
+    r("CFT", "1-Phase Classic $50k at 150x: the Advanced band's 100x", "crypto_fund_trader", "1phase_classic", {"lev_used": 100},
+      quota=50000, equity=50000, daystart=50000, lev=150)
     # the binding limit (SPEC.md: daily when dB <= ddB): a tie, each side of it, and the notes that name it. On
     # Bitfunded's 1-Step, $100k, the floors are day start - $4,000 and $94,000 (exact in floating point, both sides)
     r("bind", "a tie: day start $98,000, both budgets $5,000, the daily limit binds", "bitfunded", "1step",

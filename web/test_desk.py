@@ -119,6 +119,11 @@ REWORDED = ["index.js.f_fpu", "index.js.f_size", "index.js.f_left",             
             "index.js.n_lev_held", "index.js.f_lev_pending_held"]                    # held to the lowest cap, not the highest
 # reworded where a placeholder carries markup ({n} is a glossary term), so mapped back by its parts
 REWORDED_TPL = ["index.js.n_left"]                                                     # this one included (the owner, 2026-10-08)
+# a leverage cap that is only for some of a firm's platforms names them, and says what the others allow (firms.json
+# lev_platforms; the owner, 2026-12-29): each wording with the one it stands for, and every set of platforms recorded
+CAP_ON = {"index.js.n_lev_capped_on": "index.js.n_lev_capped", "index.js.u_lev_band_on": "index.js.u_lev_band", "index.js.u_lev_on": "index.js.u_lev"}
+CAP_SETS = [x["lev_platforms"] for f in FIRMS.values() if isinstance(f, dict) and f.get("calc")
+            for x in (f["calc"], *f["calc"]["products"].values()) if x.get("lev_platforms")]
 NEW_ROWS = ["index.js.st_margin_check", "index.js.st_loss"]                            # F1, F6
 # the working table's rows, by label, whose figures the audit left as they were
 KEPT = ["inputs", "high at rollover", "high-water mark", "daily floor", "daily budget", "max-loss floor", "drawdown budget",
@@ -159,6 +164,9 @@ def as_old(h):
     for k in ("index.js.n_isolated_margin", "index.js.n_isolated_limit", "index.js.n_isolated_none_limit"):
         for what in ("index.js.br_daily", "index.js.dd_floor", "index.js.trailing_floor"):
             h = h.replace(_key(k, {k: EN[k].replace("{what}", EN[what])}), _key("index.js.n_isolated", EN0))
+    for k, was in CAP_ON.items():
+        for x in CAP_SETS:
+            h = h.replace(_key(k, {k: EN[k].replace("{platforms}", " and ".join(x["capped"])).replace("{others}", " and ".join(x["others"]))}), _key(was, EN0))
     h = h.replace(_key("index.js.f_dd_loosest", EN), _key("index.js.f_dd_static", EN0))
     return h.replace("<div>" + _key("index.js.n_dd_loosest", EN) + "</div>", "").replace('<div class="notes"></div>', "")
 
@@ -810,6 +818,32 @@ def main():
         ok(f"CFT 1-Phase, $30,000 at 200×: no class recorded at this size, so leverage is held to {low}×, the lowest cap the firm records",
            r["rows"]["leverage used"] == [E("index.js.f_lev_pending_held").format(lev=low), f"{low}×"]
            and E("index.js.n_lev_held").format(lev=low) in r["notes"] and r["cells"]["margin"] == r["rows"]["margin"][1], r)
+        # Crypto Fund Trader's plans since December 2026: the three 1-Phase plans and the 2-Phase, then the two it no longer sells,
+        # marked, for who holds one; the desk opens on the first (the owner, 2026-12-29)
+        pg.select_option("#firm", "bitfunded")
+        pg.select_option("#firm", "crypto_fund_trader")
+        plans = pg.evaluate("()=>[...document.querySelectorAll('#profile option')].map(o=>[o.value,o.textContent.trim(),o.selected])")
+        ok(f"{cft}: the plans on sale first, the desk opening on the 1-Phase Classic; the former 1-Phase and Instant last, marked (OLD): no longer sold",
+           plans == [["1phase_classic", "1-Phase Classic", True], ["1phase_pro", "1-Phase Pro", False], ["1phase_turbo", "1-Phase Turbo", False], ["2phase", "2-Phase", False],
+                     ["1phase", "1-Phase (OLD): no longer sold", False], ["instant", "Instant (OLD): no longer sold", False]], plans)
+        # each new plan's limits, read from the page: 3% of the day start; 6%, 5% or 3% of the initial balance, static. No high-water mark is asked for
+        for prod, name, floor, room in (("1phase_classic", "1-Phase Classic", "$94,000.00", "$6,000.00"), ("1phase_pro", "1-Phase Pro", "$95,000.00", "$5,000.00"), ("1phase_turbo", "1-Phase Turbo", "$97,000.00", "$3,000.00")):
+            r = desk(firm="crypto_fund_trader", prod=prod, entry=60000, stop=59400)
+            hw = pg.evaluate("()=>{const e=document.getElementById('hwm');return !!e&&!!e.offsetParent}")
+            ok(f"{cft} {name}, $100,000: a daily floor of $97,000 and a static {floor}, $3,000 and {room} of room; no high-water mark asked for",
+               r["rows"]["daily floor"][1] == "$97,000.00" and r["rows"]["max-loss floor"] == [E("index.js.f_dd_static").format(m={"1phase_classic": 6, "1phase_pro": 5, "1phase_turbo": 3}[prod]), floor]
+               and r["rows"]["drawdown budget"][1] == room and not hw, (r["rows"].get("max-loss floor"), r["rows"].get("drawdown budget"), hw))
+        # the cap at $25,000 and under is Match-Trader's and MT5's: named, with what the others allow; one that is every platform's names none
+        on, note = "Match-Trader and MT5", E("index.js.n_lev_capped_on")
+        for prod, q, others in (("1phase_classic", 25000, "Bybit and CFT Terminal"), ("1phase_turbo", 10000, "Bybit and CFT Terminal"), ("2phase", 5000, "Bybit and CFT Terminal"), ("1phase", 25000, "Bybit"), ("instant", 10000, "Bybit")):
+            r = desk(firm="crypto_fund_trader", prod=prod, quota=q, equity=q, daystart=q, lev=20, entry=77872, stop=74814)
+            said, prov = note.format(lev=5, platforms=on, others=others, most=100), pg.inner_text("#result .prov")
+            ok(f"{cft} {prod}, ${q:,} at 20×: held to 5× on {on}, and {others} said to allow up to 100×; the rule used names the platforms too",
+               said in r["notes"] and r["rows"]["leverage used"][1] == "5×" and f"on {on} from " in prov and E("index.js.n_lev_capped").format(lev=5) not in r["notes"], (r["notes"], prov[:500]))
+        for f_, prod, q, lev, cap in (("crypto_fund_trader", "1phase_classic", 100000, 150, 100), ("bitfunded", "1step", 100000, 20, 5)):
+            r = desk(firm=f_, prod=prod, quota=q, equity=q, daystart=q, lev=lev, entry=77872, stop=74814)
+            ok(f"{FIRMS[f_]['name']} {prod}, ${q:,} at {lev}×: {cap}× is every platform's cap, so none is named",
+               E("index.js.n_lev_capped").format(lev=cap) in r["notes"] and not any("Match-Trader" in x for x in r["notes"]) and " on Match-Trader and MT5 from " not in pg.inner_text("#result .prov"), r["notes"])
         # the review's cases (2026-09-30), each read from the page. A margin cut: the explainer shows the cut, never "the
         # loss is the same either way", and every figure called the trade's risk is the loss its cell shows
         r = desk(entry=60000, stop=59990)

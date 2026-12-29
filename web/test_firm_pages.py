@@ -179,10 +179,10 @@ for page, k in site_build.FIRM_PAGES.items():
     more = section(s, "more")
     rl = boxes(more)
     ok(f"{page}: each rule in sentences is a box with its name, its text and its source line ({len(rl)})", len(rl) == more.count('class="r rl"'), list(rl))
-    for x, lab, sid in (("trader_stage_rule", "trader_stage", "funded-stage"), ("concentration_limit", "margin", "margin-limit"), ("hold_counted", "hold", "hold-limit"), ("payouts_note", "payouts", "payouts"), ("payout_review", "review", "payout-review"), ("kyc", "kyc", "identity-checks"), ("earlier_challenges", "earlier", "earlier-challenges"), ("prohibited_strategies", "prohibited", "banned-strategies")):
+    for x, lab, sid in (("trader_stage_rule", "trader_stage", "funded-stage"), ("concentration_limit", "margin", "margin-limit"), ("max_leverage", "leverage", "leverage"), ("hold_counted", "hold", "hold-limit"), ("opposite_positions", "opposite", "opposite-positions"), ("payouts_note", "payouts", "payouts"), ("payout_review", "review", "payout-review"), ("kyc", "kyc", "identity-checks"), ("earlier_challenges", "earlier", "earlier-challenges"), ("prohibited_strategies", "prohibited", "banned-strategies")):
         c, got = gen_compare.cite(f, x), rl.get(sid)
-        if not (c and f.get(x)):
-            ok(f"{page}: no {lab} row: none recorded with a source", got is None and T("firm.more." + lab) not in [b[0] for b in rl.values()])
+        if not (c and isinstance(f.get(x), str)):                       # a firm's leverage in one figure has its own row in the compare's column
+            ok(f"{page}: no {lab} row: none recorded in sentences with a source", got is None and T("firm.more." + lab) not in [b[0] for b in rl.values()])
             continue
         firmwide = f["provenance"]["fields"][x].get("scope") == "firm"
         ok(f"{page}: {lab}: firms.json's own words, every one and in order, with its source and read date" + (", for the whole firm: no product in the line" if firmwide else ""),
@@ -192,7 +192,8 @@ for page, k in site_build.FIRM_PAGES.items():
         ok(f"{page}: {lab}: " + ("a list, a sentence to a line" if long else "short: one paragraph"), bool(got) and got[1].startswith("<ul><li>" if long else "<p>"), got and got[1][:80])
     # every row, by its label and in this order: a row lost, moved or mislabelled shows here. Written out, not read from en.json
     want = {"bitfunded": ["Funded stage", "Margin limit", "How the hold limit is counted", "Payouts", "Payout review", "Identity checks", "Challenges bought earlier", "Banned strategies", "Countries"],
-            "brightfunded": ["Funded stage", "Banned strategies", "Countries"]}.get(k, [])
+            "brightfunded": ["Funded stage", "Banned strategies", "Countries"],
+            "crypto_fund_trader": ["Funded stage", "Leverage by platform and account size", "Opposite positions"]}.get(k, [])
     labels = [b[0] for b in rl.values()]
     ok(f"{page}: the rules no compare row holds, in order: {', '.join(want) or 'none'}", labels == want, labels)
     if k == "bitfunded":
