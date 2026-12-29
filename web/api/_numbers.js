@@ -156,8 +156,10 @@ const NOT_FIGURES = [/https?:\/\/\S+/g, /\b\d{4}-\d{2}-\d{2}\b/g, new RegExp(`\\
   new RegExp(`\\b${MONTHS} \\d{1,2},? \\d{4}\\b`, "g"), /\b\d{1,2}:\d{2}\b/g, /\bUTC\s?[+−-]\s?\d+\b/g, /\b\d+(?:\([a-z]+\))+/g,
   /\b[sS]\.\s?\d+\b/g, /\b\d+\.[ivx]+\b/g, /\b\d\s?-?\s?(?:step|phase)\b/gi, /\b(?:stage|step|phase|level|section|tier|part|rule)\s\d+\b/gi,
   /^\s*(?:#+\s*)?\d+[.)]\s/gm, /(?<![$\d,.])\b(?:19|20)\d\d\b(?![,.]?\d)/g];
-const NUM_RX = /(?<![\p{L}\p{N}_.])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?=(?:\s?%|R|x|×|k)?(?![\p{L}\p{N}_]))/gu;
-const numbersIn = (t) => [...String(t || "").matchAll(NUM_RX)].map((m) => ({ s: m[1], v: +m[1].replace(/,/g, ""), dec: (m[1].split(".")[1] || "").length }));
+// JSON writes a price under a millionth with an exponent: 3.4e-7 is one number, not a 3.4 and a 7
+const NUM_RX = /(?<![\p{L}\p{N}_.])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?(?:e[+-]\d+)?)(?=(\s?%|R|x|×|k)?(?![\p{L}\p{N}_]))/gu;
+const numbersIn = (t) => [...String(t || "").matchAll(NUM_RX)].map((m) => { const s = m[1].replace(/,/g, ""), [c, e] = s.split("e");
+  return { s: m[1], v: +s, dec: (c.split(".")[1] || "").length - (+e || 0), unit: m[2] || "" }; });
 // every number in the tools' inputs and results: [{ input, result }]. A clause of Bitfunded's that a tool quotes ("ToU 9.1(b)")
 // is no figure there either: its digits would let "the position is 9.1 units" through. Another firm's clauses, and one that
 // CLAUSE_SUBJECT doesn't hold, still count, or an answer that cites them would be sent back. So do all of them for an answer
@@ -166,19 +168,28 @@ const TOOL_CLAUSES = [...CLAUSES, new RegExp(`\\(${ONE}(?=[),])`, "g")];
 const unquoted = (s) => (/bitfunded/i.test(s) ? TOOL_CLAUSES.reduce((x, rx) => x.replace(rx, (m) => m.replace(/\d+\.\d+/g, (n) => (TERMS_CLAUSES.includes(n) ? " " : n))), s) : s);
 const clausesCited = (log) => [...new Set((log || []).map((t) => JSON.stringify([t.input, t.result])).flatMap((s) => TOOL_CLAUSES.flatMap((rx) => s.match(rx) || [])).flatMap((m) => m.match(/\d+\.\d+/g)))];
 const toolNumbers = (log, answer) => { const english = answer == null || /\b(?:the|your?)\b/i.test(answer);
-  return [...new Set((log || []).map((t) => JSON.stringify([t.input, t.result])).flatMap((s) => (english ? unquoted(s) : s).match(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/g) || [])
+  return [...new Set((log || []).map((t) => JSON.stringify([t.input, t.result])).flatMap((s) => (english ? unquoted(s) : s).match(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?(?:e[+-]\d+)?/g) || [])
     .map((s) => s.replace(/,/g, "")))]; };
+// The prices of each trade size_trade worked out, with how far a rounding may move one: a tenth of the stop distance. From 0.0821 with a stop at 0.0815, a target
+// of 0.0833 isn't "0.08": that is under the entry (2026-12-29)
+const tradePrices = (log) => (log || []).flatMap(({ result }) => {
+  const row = ((result || {}).working || []).find((w) => Array.isArray(w.value) && /^(?:long|short)$/.test(w.value[0]));
+  return row ? [row.value[1], row.value[2], result.target].map((p) => [p, Math.abs(row.value[1] - row.value[2]) / 10]) : [];
+});
+const within = (n) => 0.5 * 10 ** -n.dec + Math.min(1e-9, 10 ** (-n.dec - 3));      // the tool's value, rounded as the reply shows it
+const tooCoarse = (n, prices) => (n.unit ? [] : (prices || []).filter(([p, far]) => { const off = Math.abs(n.v - p); return off <= within(n) && off > far; }).map(([p]) => p));
 
-// given: the clauses this turn's tools cite (clausesCited)
-function unsupportedNumbers(text, allowedTexts, allowedNums, given) {
+// given: the clauses this turn's tools cite (clausesCited); prices: its trades' own (tradePrices)
+function unsupportedNumbers(text, allowedTexts, allowedNums, given, prices) {
   // "min(480,700)" is two numbers, not 480,700
   let t = String(text || "").replace(/\*\*|__|`/g, "").replace(/\b(min|max)\((\d[\d.]*),(\d[\d.]*)\)/g, "$1($2, $3)");
   t = dropCitedClauses(t, (allowedTexts || []).join(" "), given);
   for (const rx of NOT_FIGURES) t = t.replace(rx, " ");
   const allowed = [...PUBLISHED_NUMBERS, ...(allowedNums || []).map((x) => +String(x).replace(/,/g, "")),
                    ...(allowedTexts || []).flatMap((x) => numbersIn(x).map((n) => n.v))].filter((v) => Number.isFinite(v));
-  const ok = (n) => { const tol = 0.5 * 10 ** -n.dec + 1e-9;   // the tool's value, rounded as the reply shows it; 25% for 0.25
-    return allowed.some((a) => Math.abs(n.v - a) <= tol || Math.abs(n.v - a * 100) <= tol || Math.abs(n.v - a / 100) <= tol); };
+  const ok = (n) => { const tol = within(n), coarse = tooCoarse(n, prices);      // 25% for 0.25; and a trade's price rounded too far is no tool's, unless another figure is
+    return coarse.length ? allowed.some((a) => a === n.v || (Math.abs(n.v - a) <= tol && !prices.some(([p]) => p === a)))
+      : allowed.some((a) => Math.abs(n.v - a) <= tol || Math.abs(n.v - a * 100) <= tol || Math.abs(n.v - a / 100) <= tol); };
   const exempt = new Set();                      // the numbers of a written chain that holds and rests on supported numbers
   for (const line of t.replace(/(\d),(?=\d{3}(?!\d))/g, "$1").split("\n")) {
     const parts = line.split(/\s(=|≈)\s/), pairs = [];
@@ -189,8 +200,8 @@ function unsupportedNumbers(text, allowedTexts, allowedNums, given) {
     for (const x of exprs) for (const n of numbersIn(x.s)) exempt.add(n.v);
   }
   const out = [];
-  for (const n of numbersIn(t)) if (!ok(n) && !exempt.has(n.v) && !out.includes(n.s)) out.push(n.s);
+  for (const n of numbersIn(t)) if (!ok(n) && (!exempt.has(n.v) || tooCoarse(n, prices).length) && !out.includes(n.s)) out.push(n.s);
   return out;
 }
 
-module.exports = { sentenceAt, clausesCited, CLAUSES, arithTokens, arithParse, arithSides, arithHolds, MATHY, PUBLISHED_NUMBERS, TERMS_CLAUSES, numbersIn, toolNumbers, unsupportedNumbers };
+module.exports = { sentenceAt, clausesCited, tradePrices, tooCoarse, CLAUSES, arithTokens, arithParse, arithSides, arithHolds, MATHY, PUBLISHED_NUMBERS, TERMS_CLAUSES, numbersIn, toolNumbers, unsupportedNumbers };
