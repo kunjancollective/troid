@@ -13,8 +13,9 @@
    It reads English, clause by clause. A clause is about some of the checks (ABOUT) and holds words that approve (GOOD) or
    object (BAD), which "not" and its like turn round. On 415 answers by writers who had not seen it (2026-12-29) it caught 101
    of the 138 wrong ones and sent back 6 of the 277 right ones; an earlier version, on 523 others, 113 of 163 and 12 of 360.
-   What both showed has been fixed since. What it misses is mostly an answer that states the rule and then denies it; what it
-   sends back by mistake costs one more draft. */
+   Some of what they showed has been fixed since: on the same answers it now catches 110 and 117, and sends back 1 and 3. What
+   it misses is mostly an answer that states the rule and then denies it, and some plain approvals too. A draft is sent back
+   once: what comes back is shown, unless it didn't finish in time. */
 
 const COUNT = "zero one two three four five six seven eight nine ten eleven twelve".split(" ");
 const ORDER = "zeroth first second third fourth fifth sixth seventh eighth ninth tenth".split(" ");
@@ -34,7 +35,7 @@ const ABOUT = {
 // which of them a finding is about, by its rule
 const FAILED = [[/^RTP s\.1/, ["hold", "asset"]], [/^RTP s\.3$/, ["count"]], [/Concentration/, ["margin"]], [/^RTP s\.4/, ["closed"]], [/9\.1\(c\)/, ["bots"]], [/6\.3/, ["accounts"]]];
 const CLOSED_ONES = /^(?![^]*\b(?:open|positions?)\b)[^]*\bclosed (?:\w+ ){0,2}trades?\b/i;                                      // "closed 5 trades" isn't how many are open
-const PLAN = /\b(?:plans?(?!['’]s)|set-?up|idea|everything|overall|verdict|result|either one|go ahead|good to go|all set|rules?(?= ?:| ok\b| pass| both| are (?:ok|fine|met))|(?<=\b(?:are|so are) )the rules)\b/i;
+const PLAN = /\b(?:plans?(?!['’]s)|set-?up|idea|everything|overall|verdict|result|either one|go ahead|good to go|all set|rules?(?= ?:| ok\b| pass| both| are (?:ok|fine|met))|(?<=\b(?:are|so are) )the rules|(?:the|rules?|plan|compliance|both|all|every) checks?(?= (?:came|comes?|is|are|was|were|ran|returned|pass\w*)\b))\b/i;
 
 const FAR = "within|inside|(?<!\\b(?:falls?|comes?) )under|below|less than|shorter than|short enough|(?:short|clear|shy) of(?! (?:clear|being|(?:what )?(?:the|its|a|that) (?:payout|minimum|two|three|[23]\\b(?! ?%))))" +
   "|nowhere near(?! (?:clear|fine|ok|within))|far from(?! (?:clear|fine|ok|good|within|being))|on the right side of|well short";
@@ -49,7 +50,7 @@ const BAD = [
   "between (?:you|it|(?:this|the|your) \\w+) and|waiting (?:on|for)|missing|misses|missed|unknown|unclear|unchecked|undecided|unreadable|blank|depend(?:s|ing)?|decides?|whichever|no longer|says no|red on|sooner|halfway|one more|one to go",
   "exceed\\w*|trips?|break(?:s|ing)?|broken|breach\\w*|violat\\w+|fail(?:s|ed|ing)?|trigger(?:s|ed)?|cross(?:es|ed)?|touch(?:es|ed|ing)?|reach(?:es|ed)?|hits|runs? into|runs? out|outlasts?|overruns?|sinks?",
   "conflicts?|void(?:ed)?|disqualif\\w+|costs?|draws?|penali[sz]\\w+|penalt\\w+|capped|cap of|(?:on|into) (?:the|its) (?:\\w+ )?(?:ladder|step)|in (?:the|its|a|that) (?:[\\w'’%–-]+ ){0,3}(?:band|bracket)|blocks?|blocked|object\\w*|flag(?:s|ged)?|quarrel|comes? off|speaks? against|stands? (?:against|in the way)",
-  "stops(?= (?:you|this|it|the plan)\\b)|hold(?:s|ing) (?:\\w+ ){1,4}back|in the way|problems?|issues?|trouble|obstacles?|warnings?|gap|concerns?|wrong|findings|exception|changes",
+  "stops(?= (?:you|this|it|the plan)\\b)|hold(?:s|ing) (?:\\w+ ){1,4}back|in the way|problems?|issues?|complaints?|trouble|obstacles?|warnings?|gap|concerns?|wrong|findings|exception|changes",
   "against(?= (?:an? |the |its )?(?:limit|cap|maximum|\\d|two|three|five|seven|ten))|(?<!\\b(?:checked|plan|run|measured|set|held|compared) )against (?:the |any )?rules",
   "needs?|needed|requires?|required|must|ha(?:s|ve) to|wants|prohibit\\w*|bans?|banned|rules? out|ruled out|forbid\\w*|to (?:change|adjust|fix|correct|add|worry about|sort out)|trim|cut|reduce|lower|shorten\\w*",
   "away(?= from (?:a |the |your |being |requesting )[^.]*payout)|excessive",
@@ -60,8 +61,9 @@ const MAYBE = /^(?:allow|permit|can|may|enough|lets)/i;                         
 
 // "not" and its like turn the words after them round, up to eight words on and never across a colon, a bracket or a reason ("since SUI
 // isn't a major, …"). The 0 in "8.0 days", which is how the plan check writes a hold, is no "not", nor is the 0 of closed trades
-const NOT = /(?:\b(?:no(?![,.:;])|not|never|neither|nor|none|nothing|nobody|cannot|hardly|zero(?! closed)|(?<![.,\d])0(?![.,]?\d| closed| of (?:the )?[23]\b)|short of(?= (?:clear|being|fine)\b)|(?:away|far|way|stops?|keeps?|prevents?)(?: [\w'’-]+){0,3} from|nowhere near(?= (?:clear|fine|ok)\b)|without(?= (?:an?|any|\w+)$| $|$))|\w+n['’]t)\b/i;
+const NOT = /(?:\b(?:no(?![,.:;])|not|never|neither|nor|none|nothing|nobody|cannot|hardly|zero(?! closed)|(?<![.,\d])0(?![.,]?\d| closed| of (?:the )?[23]\b)|short of(?= (?:clear|being|fine)\b)|(?:away|far|way|stops?|keeps?|prevents?)(?: [\w'’-]+){0,3} from|nowhere near(?= (?:clear|fine|ok)\b)|without(?= (?:\w+ )?$))|\w+n['’]t)\b/i;
 const scope = (before) => before.replace(/^\W*(?:since|because|as|if|for|with|when|while)\b[^,]*, /i, "").replace(/^[^]*[:(]/, "").split(/\s+/).slice(-8).join(" ");
+const turns = (s) => { const w = /\bwithout (?:\w+ )?$/i.exec(s); return NOT.test(s) && !(w && NOT.test(s.slice(0, w.index))); };      // "you can't run 70% without a penalty" is a penalty
 const ENDS_NOT = /(?:\b(?:isn|aren|doesn|don|can|won|didn|wasn)['’]t|\b(?:is|are|does|do|can|will) not|\bcannot)(?: one of (?:them|those))?(?=\W*(?:$|[:,]))|[:,—–-] (?:no|not)(?=\W*$|,| (?:at|until|on|for|in|with)\b)|^\W*(?:no|not)\W*$|(?<!\b(?:or|why|if)) not(?=\W*$)/i;
 const BY_HOW_MUCH = /\b(?:one|two|three|half|a|\d+(?:\.\d+)?) (?:and a half )?(?:closed )?(?:(?:days?|trades?|points?|positions?|accounts?) )?(?:too (?:long|many|much)|over|past|short(?! (?:hold|position|trade))|extra|longer)\b/i;
 const CANT = /\b(?:can['’]t|cannot|may not|must(?:n['’]t| not))\b/i, BARE_IS = /^\W*(?:here,? )?(?:the |your |its )?(?:[\w-]+ ){1,3}(?:is|are|does|do)\W*$/i;      // "The margin is."
@@ -141,7 +143,7 @@ function calledClear(t, tools, { sentencesOf, stripSources, assetClass }, why) {
     const out = [];
     for (const m of c.matchAll(WORD)) {
       const before = c.slice(0, m.index), after = c.slice(m.index + m[0].length), good = !!m[1];
-      const turned = !/^[✓✔✅✗✘❌[]/.test(m[0]) && NOT.test(scope(before)) !== (good ? /^ (?:none|nothing)\b/i : /^ (?:(?:you|it) )?(?:0|none|no|nil|zero|nothing)\b|^\W*(?:0|none|no|nil|zero|nothing)\b(?: (?:found|left|here|yet|at all|so far))?\W*$/i).test(after);
+      const turned = !/^[✓✔✅✗✘❌[]/.test(m[0]) && turns(scope(before)) !== (good ? /^ (?:none|nothing)\b/i : /^ (?:(?:you|it) )?(?:0|none|no|nil|zero|nothing)\b|^\W*(?:0|none|no|nil|zero|nothing)\b(?: (?:found|left|here|yet|at all|so far))?\W*$/i).test(after);
       let ok = good !== turned;
       if (!ok && !turned && /^(?:penal|trigger|reach|touch|cross|exceed|break|breach|cost|draw)/i.test(m[0]) && out.some((x) => x.ok && !x.turned && DISTANCE.test(x.word))) ok = true;      // "well below the penalty"
       const only = ok && (IF.test(turned ? before.replace(WOULD, " ") : before) || /\bhow (?:long|many|much)\b|\bonly where\b/i.test(before) || (/^\W*(?:with|without)\b/i.test(c) && onFailed(before))

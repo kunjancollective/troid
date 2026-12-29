@@ -184,30 +184,36 @@ BUDGET_CAP_PCT = 35.0        # troid default: cap a trade at this share of remai
 # venue, quote, contract and multiplier are off, isn't placed: None, and never a limit by a guess. web/api/troid.js has the same lists and takes
 # the same steps (web/test_fee_parity.js).
 MAJOR_NAMES = "XBT BITCOIN ETHER ETHEREUM BINANCECOIN RIPPLE SOLANA TRON HYPERLIQUID ZCASH DOGECOIN CARDANO".split()
-OTHER_CRYPTO = ("0G 1000SATS 1INCH AAVE ACE ACH AERO AEVO AGIX AGLD AI16Z AIOZ AIXBT AKT ALCH ALGO ALGORAND ALICE ANIME ANKR APE "
-                "APECOIN API3 APT APTOS AR ARB ARBITRUM ARKM ARWEAVE ASTER ASTR ATH ATOM AUCTION AUDIO AVALANCHE AVAX AVNT "
-                "AXIEINFINITY AXL AXS BABY BAL BANANA BAND BAT BCH BEAM BEAMX BERA BERACHAIN BGB BICO BIGTIME BIO BITCOINCASH "
-                "BITCOINGOLD BITCOINSV BITTENSOR BLUR BNT BOME BONK BRETT BSV BTG BTT C98 CAKE CARV CATI CELESTIA CELO CELR CETUS "
-                "CFX CGPT CHAINLINK CHILIZ CHILLGUY CHR CHZ CKB COMP COOKIE COSMOS COSMOSHUB COTI COW CRO CRONOS CRV CSPR CTK CTSI "
-                "CURVEDAO CVC CYBER DASH DCR DECENTRALAND DEEP DEGEN DENT DEXE DGB DODO DOGECHAIN DOGS DOGWIFHAT DOLO DOT DRIFT "
-                "DUSK DYDX DYM EDU EGLD EIGEN EIGENLAYER ELF ENA ENJ ENS EOS ETC ETHENA ETHEREUMCLASSIC ETHFI ETHW EUL FANTOM "
-                "FARTCOIN FET FETCHAI FIL FILECOIN FLOCK FLOKI FLOW FLR FLUID FLUX FORM FORTH FRAXSHARE FRAXSHARES FTM FXS GALA "
-                "GHST GLM GLMR GMT GMX GNO GOAT GRASS GRIFFAIN GRT GTC HBAR HEDERA HFT HMSTR HNT HOOK HOT HUMA HYPER ICP ICX ID "
-                "IDEX ILV IMMUTABLE IMX INIT INJ INJECTIVE INTERNETCOMPUTER IO IOST IOTA IOTX IP JASMY JELLYJELLY JOE JST JTO JUP "
-                "JUPITER KAIA KAITO KAS KASPA KAVA KBONK KCS KDA KDOGS KERNEL KFLOKI KITE KLAY KLUNC KMNO KNC KNEIRO KPEPE KSHIB "
-                "KSM KUCOINSHARES LAYER LAYERZERO LDO LEO LIDO LIDODAO LINEA LINK LISTA LITECOIN LPT LQTY LRC LSK LTC LUMIA LUNA LUNA2 LUNC "
-                "MAGIC MAGICEDEN MAKER MAKERDAO MANA MANTA MANTLE MASK MATIC MAVIA MBOX ME MELANIA MERL METIS MEW MINA MKR MNT "
-                "MOCA MOG MON MONERO MOODENG MORPHO MOVE MOVR MTL MUBARAK MYRO MYX NEAR NEIRO NEO NEWT NEXO NFP NIL NKN NMR NOT "
-                "NOTCOIN NTRN NXPC OCEAN OKB OM OMNI ONDO ONDOFINANCE ONE ONG ONT OP OPTIMISM ORCA ORDI OSMO OXT PANCAKESWAP PARTI "
-                "PENDLE PENGU PEOPLE PEPE PEPECOIN PHA PHB PIPPIN PIXEL PLUME PNUT POL POLKADOT POLYGON POLYX POPCAT PORTAL POWR "
-                "PROVE PUFFER PUMP PUNDIX PYTH QNT QTUM QUICK RAY RAYDIUM RED RENDER RESOLV REZ RIF RLC RNDR ROCKETPOOL RON RONIN "
-                "ROSE RPL RSR RUNE RVN SAFE SAGA SAHARA SAND SC SCR SCRT SEI SFP SHIB SHIB1000 SHIBA SHIBAINU SIGN SKL SKY SLERF "
-                "SLP SNX SOLV SOMI SONIC SOPH SPELL SPK SPX6900 SQD SSV STACKS STARKNET STEEM STELLAR STELLARLUMENS STG STORJ STRK "
-                "STX SUI SUN SUPER SUSHI SUSHISWAP SWARMS SWELL SXP SYN SYNTHETIX SYRUP SYS TAIKO TAO TERRACLASSIC TEZOS THEGRAPH THESANDBOX "
-                "THETA THORCHAIN TIA TLM TNSR TON TONCOIN TOSHI TOWNS TRAC TRB TRUMP TST TURBO TWT UMA UNI UNISWAP USDC USDCOIN "
-                "USELESS USTC USUAL UXLINK VANA VANRY VECHAIN VELODROME VET VIC VINE VIRTUAL VIRTUALS VTHO VVV WAL WAVES WAXP WBTC "
-                "WCT WIF WLD WLFI WOO WORLDCOIN WORLDLIBERTYFINANCIAL WRAPPEDBITCOIN XAI XCH XDC XEC XEM XLM XMR XPL XRD XTZ XVG "
-                "XVS YFI YGG ZEN ZEREBRO ZETA ZIL ZILLIQA ZK ZKJ ZORA ZRC ZRO ZRX").split()
+OTHER_CRYPTO = ("0G 1000SATS 1INCH AAVE ACE ACH AERO AERODROMEFINANCE AEVO AGIX AGLD AI16Z AIOZ AIXBT AKT ALCH ALCX ALGO ALGORAND "
+                "ALICE ANIME ANKR APE APECOIN API3 APT APTOS AR ARB ARBITRUM ARKM ARTIFICIALSUPERINTELLIGENCEALLIANCE ARWEAVE "
+                "ASTER ASTR ATH ATOM AUCTION AUDIO AVALANCHE AVAX AVNT AXIEINFINITY AXL AXS BABY BABYDOGE BAL BANANA BAND BAT BCH "
+                "BEAM BEAMX BERA BERACHAIN BGB BICO BIGTIME BINANCELIFE BIO BITCOINCASH BITCOINGOLD BITCOINSV BITTENSOR BLUAI "
+                "BLUR BLZ BNSOL BNT BOME BONK BRETT BSV BTCB BTG BTT BTTC C98 CAKE CANTONNETWORK CARV CATI CBBTC CBETH CELESTIA "
+                "CELO CELR CETUS CFX CGPT CHAINLINK CHILIZ CHILLGUY CHR CHZ CKB COAI COMP COOKIE COSMOS COSMOSHUB COTI COW CPOOL "
+                "CRO CRONOS CRV CSPR CTK CTSI CUDOS CURVEDAO CVC CYBER DASH DCR DECENTRALAND DECRED DEEP DEGEN DENT DEXE DGB "
+                "DIGIBYTE DIMO DODO DOGECHAIN DOGS DOGWIFHAT DOLO DOOD DOT DRIFT DUSK DYDX DYM EDU EGLD EIGEN EIGENLAYER ELF ENA "
+                "ENJ ENS ENSO EOS ETC ETHENA ETHEREUMCLASSIC ETHERFI ETHFI ETHW EUL EZETH FANTOM FARTCOIN FET FETCHAI FIL "
+                "FILECOIN FIRO FLOCK FLOKI FLOW FLR FLUID FLUX FORM FORTH FRAXSHARE FRAXSHARES FRXETH FTM FTT FWOG FXS GALA GEOD "
+                "GHST GLM GLMR GMT GMX GNO GOAT GRASS GRIFFAIN GRT GTC HAEDAL HBAR HEDERA HFT HMSTR HNT HOOK HORIZEN HOT HTX HUMA "
+                "HYPER HYPERLANE ICP ICX ID IDEX ILV IMMUTABLE IMX INIT INJ INJECTIVE INTERNETCOMPUTER IO IOST IOTA IOTX IP JASMY "
+                "JELLYJELLY JITO JITOSOL JOE JST JTO JUP JUPITER JUPSOL KAIA KAITO KAS KASPA KAVA KBONK KCS KDA KDOGS KEETA "
+                "KERNEL KFLOKI KITE KLAY KLUNC KMNO KNC KNEIRO KPEPE KSHIB KSM KTA KUCOINSHARES KUJI LAUNCHCOIN LAYER LAYERZERO "
+                "LBTC LDO LEO LIDO LIDODAO LIDOSTAKEDETHER LINEA LINK LISTA LITECOIN LPT LQTY LRC LSK LTC LUMIA LUNA LUNA2 LUNC "
+                "MAGIC MAGICEDEN MAKER MAKERDAO MANA MANTA MANTLE MASK MATIC MAVIA MBOX ME MELANIA MERL METIS MEW MICHI MINA MKR "
+                "MNT MOCA MOG MON MONAD MONERO MOODENG MORPHO MOVE MOVR MSOL MTL MUBARAK MYRO MYX NEAR NEIRO NEO NEWT NEXO NFP "
+                "NIL NKN NMR NOT NOTCOIN NTRN NXPC OBOL OCEAN OFFICIALTRUMP OKB OM OMNI ONDO ONDOFINANCE ONE ONG ONT ONYXCOIN OP "
+                "OPTIMISM ORCA ORDI OSMO OXT PANCAKESWAP PARTI PEAQ PENDLE PENGU PEOPLE PEPE PEPECOIN PHA PHB PIEVERSE PINETWORK "
+                "PIPPIN PIXEL PLUME PNUT POL POLKADOT POLYGON POLYX PONKE POPCAT PORTAL POWR PROVE PUDGYPENGUINS PUFFER PUMP "
+                "PUNDIX PUPS PYTH QNT QTUM QUICK RAVENCOIN RAY RAYDIUM RED RENDER RESOLV RETH REZ RIF RLC RNDR ROCKETPOOL RON "
+                "RONIN ROSE RPL RSETH RSR RUNE RVN SAFE SAGA SAHARA SAMO SAND SAPIEN SC SCR SCRT SEI SFP SFRXETH SHIB SHIB1000 "
+                "SHIBA SHIBAINU SIACOIN SIGN SKL SKY SLERF SLP SNEK SNX SOLV SOMI SONIC SOPH SPELL SPK SPX6900 SQD SSV STACKS "
+                "STAKEDETHER STARKNET STEEM STELLAR STELLARLUMENS STETH STG STORJ STRAX STRK STX SUI SUN SUPER SUSHI SUSHISWAP "
+                "SWARMS SWELL SXP SYN SYNTHETIX SYRUP SYS TAIKO TAO TERRACLASSIC TEZOS TFUEL THEGRAPH THESANDBOX THETA "
+                "THORCHAIN TIA TLM TNSR TON TONCOIN TOSHI TOWNS TRAC TRB TRUMP TST TURBO TWT UMA UNI UNISWAP USDC USDCOIN USELESS "
+                "USTC USUAL UXLINK VANA VANRY VAULTA VECHAIN VELODROME VET VIC VINE VIRTUAL VIRTUALS VTHO VVV WAL WAVES WAXP "
+                "WBETH WBT WBTC WCT WEETH WIF WLD WLFI WOO WORLDCOIN WORLDLIBERTYFINANCIAL WORMHOLE WRAPPEDBITCOIN WSTETH X2Y2 "
+                "XAI XCH XCN XDC XEC XEM XLM XMR XPIN XPL XRD XTZ XVG XVS YFI YGG ZBCN ZEBEC ZEN ZENT ZEREBRO ZETA ZIL ZILLIQA ZK "
+                "ZKJ ZKSYNC ZORA ZRC ZRO ZRX").split()
 TRADFI = ("XAU XAG TSLA GOLD SILVER TESLA XPT XPD XCU PLATINUM PALLADIUM COPPER OIL WTI USOIL UKOIL BRENT CRUDE CRUDEOIL XTI XBR "
           "NATGAS NATURALGAS SP500 SPX500 US500 NDX NAS100 US100 USTEC USTEC100 USTECH100 NASDAQ NASDAQ100 DJI DJIA US30 WS30 DOW "
           "DOWJONES US2000 RUSSELL2000 DAX DAX40 DE30 DE40 GER30 GER40 EU50 STOXX50 FTSE FTSE100 UK100 JP225 NIKKEI NIKKEI225 HK50 "
@@ -216,23 +222,26 @@ TRADFI = ("XAU XAG TSLA GOLD SILVER TESLA XPT XPD XCU PLATINUM PALLADIUM COPPER 
           "WTICO BCO USOUSD UKOUSD XNG NGAS HSI HANGSENG CAC40 FRA40 AUS200 ASX200 JPN225 JAPAN225 DJ30 EUSTX50 EUROSTOXX50 SPA35 "
           "IBEX35 NIFTY50 RUSSELL COINBASE ROBINHOOD").split()
 FIAT = "EUR GBP JPY CHF AUD CAD NZD CNH CNY HKD SGD SEK NOK DKK MXN ZAR TRY PLN INR KRW BRL".split()
-UNSURE = ["PAXG", "XAUT", "RIPPLEUSD"]       # gold in a token; and Ripple USD, a dollar coin written as XRP's pair is
+# two things under one name. PAXG and XAUT are gold in a token; the others are a coin either way: Ripple USD, a dollar coin written as XRP's pair is; tBTCUSD,
+# Bitfinex's code for BTC and the pair of another coin, tBTC; BTCBUSD, BTC in BUSD or BTCB in dollars; and Binance Bitcoin, BTC on Binance or BTCB's full name
+UNSURE, EITHER_COIN = ["PAXG", "XAUT"], ["RIPPLEUSD", "TBTC", "BTCBUSD", "BINANCEBITCOIN"]
 ASSET_TIER = {**dict.fromkeys([*MAJORS, *MAJOR_NAMES], "major"), **dict.fromkeys(OTHER_CRYPTO, "minor"),
-              **dict.fromkeys([*TRADFI, *FIAT], "tradfi"), **dict.fromkeys(UNSURE, "unsure")}
+              **dict.fromkeys([*TRADFI, *FIAT], "tradfi"), **dict.fromkeys(UNSURE, "unsure"), **dict.fromkeys(EITHER_COIN, "crypto")}
 QUOTED_IN = ["USDTM", "USDCM", "USDM", "USDT", "USDC", "FDUSD", "USD", "BTC", "ETH", "BNB", *FIAT]    # as the end of a ticker: BTCUSDT, KuCoin's XBTUSDTM, ETHBTC
 PRICED_IN = {*"USD USDT USDC FDUSD BUSD TUSD USDE USDS USD1 DAI RLUSD PYUSD USDG TETHERUS".split(), *FIAT}    # as a word of its own: BTC/BUSD, Bitcoin / TetherUS
 # words that say nothing about which asset it is ("BTC (Major Crypto Assets)" is how firms.json lists it), and words that say it is a coin ("coin" is one too, but COIN is Coinbase's ticker)
 CONTRACT_WORDS = set("PERP PERPS PERPETUAL PERPETUALS SWAP SPOT FUTURE FUTURES CONTRACT CFD PF INDEX NETWORK PROTOCOL CHAIN THE SYMBOL "
-                     "TICKER PAIR PAIRS ASSET ASSETS MARKET INSTRUMENT POSITION TRADE TRADING LONG SHORT BUY SELL VS MAJOR MINOR TRADITIONAL TRADFI".split())
+                     "TICKER PAIR PAIRS ASSET ASSETS MARKET INSTRUMENT POSITION TRADE TRADING LONG SHORT BUY SELL MAJOR MINOR TRADITIONAL TRADFI".split())
 COIN_WORDS = set("COINS TOKEN TOKENS CRYPTO CRYPTOS CRYPTOCURRENCY ALTCOIN ALTCOINS MEMECOIN MEMECOINS STABLECOIN".split())
-CHAINS = set("ETHEREUM SOLANA TRON HYPERLIQUID CARDANO CHAIN NETWORK".split())      # "Ethereum token" may be any coin on Ethereum; "ETH token" is ETH
+CHAINS = set("ETHEREUM SOLANA TRON HYPERLIQUID CARDANO".split())      # "Ethereum token" may be any coin on Ethereum; "ETH token" is ETH
 COMPANY_WORDS, DENIALS = set("STOCK STOCKS SHARE SHARES EQUITY ETF INC CORP CORPORATION PLC LTD".split()), {"NOT", "NO", "NON", "ISN", "ISNT"}
-NOT_A_COIN = re.compile(rf"(?:\A| )(?!NOT TOKEN\Z)(?:NOT|NO|NON|ISNT|ISN T)(?: AN?)? (?:{'|'.join(COIN_WORDS)})")      # "non-crypto", "isn't a coin"; "NOT token" is Notcoin
+NOT_A_COIN = re.compile(rf"(?:\A| )(?:NOT|NO|NON|ISNT|ISN T)(?: AN?)? (?:{'|'.join(COIN_WORDS)})")      # "non-crypto", "isn't a coin"
 STOCK_VENUES = set("NASDAQ NASDAQGS NASDAQGM NASDAQCM XNAS NYSE XNYS NYSEAMERICAN AMEX ARCA NYSEARCA US BATS CBOE OTC LSE XETR FWB EURONEXT "
                    "TSX ASX HKEX TSE NSE BSE SSE SZSE KRX COMEX NYMEX CBOT MINI TVC".split())      # CME_MINI:ES1! and TradingView's TVC:GOLD among them
 VENUES = set("BINANCE BINANCEUS BYBIT OKX COINBASE KRAKEN BITSTAMP BITFINEX GEMINI KUCOIN GATE GATEIO MEXC HTX HUOBI BITGET BINGX PHEMEX "
              "DERIBIT BITMEX BITFUNDED CRYPTOCAP".split())
-VENUE_COINS = set("HYPERLIQUID ASTER DYDX WOO JUPITER GMX DRIFT AEVO UNISWAP PANCAKESWAP SUSHI SUSHISWAP ORCA RAYDIUM CETUS VELODROME".split())      # each a venue and a coin
+VENUE_COINS = set("HYPERLIQUID ASTER DYDX WOO JUPITER GMX DRIFT AEVO UNISWAP PANCAKESWAP SUSHI SUSHISWAP ORCA RAYDIUM CETUS VELODROME PYTH SYNTHETIX "
+                  "MYX ROBINHOOD".split())      # each a venue, and a coin or a company
 EXPIRY = re.compile(r"([0-9]{6}|[0-9]{8}|[0-9]{1,2}(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)([0-9]{2}|[0-9]{4}))")
 
 
@@ -241,8 +250,13 @@ def _asset_words(t):
 
 
 def _joined_tier(ws):
-    x = re.sub(r"COINS\Z", "COIN", "".join(ws))      # Bitcoin Cash, Binance coin, US 30
-    return ASSET_TIER.get(x) if len(ws) > 1 and (len(x) > 4 or re.search("[0-9]", x)) else None
+    x = re.sub(r"COINS\Z", "COIN", "".join(ws))      # Bitcoin Cash, Binance coin, US 30; never BTC-BUSD
+    return ASSET_TIER.get(x) if len(ws) > 1 and ws[-1] not in PRICED_IN and (len(x) > 4 or re.search("[0-9]", x)) else None
+
+
+def _one_name(ws):
+    x = [w for w in ws if w not in PRICED_IN]            # Binance coin USDT, KuCoin Shares token
+    return _joined_tier(x) or _joined_tier([w for w in x if w not in COIN_WORDS])
 
 
 def _tier_of(name):
@@ -267,9 +281,12 @@ NOTHING = "nothing"                          # no asset is named: USDT, or "perp
 def _kind_of(text):
     """One asset as it was written: major, minor or tradfi; "crypto" where it is a coin and nothing says which; "unsure"; None where
     troid can't tell; NOTHING where no asset is named."""
-    ws = _asset_words(text)
-    if any(w in COMPANY_WORDS and not (i and ws[i - 1] in ("FRAX", "KUCOIN")) for i, w in enumerate(ws)):
-        return None if DENIALS & set(ws) else "tradfi"
+    words = _asset_words(text)
+    has = lambda *xs: bool(set(xs) & set(words))
+    if any(w in COMPANY_WORDS and not (i and w in ("SHARE", "SHARES") and words[i - 1] in ("FRAX", "KUCOIN")) for i, w in enumerate(words)):
+        return None if DENIALS & set(words) else "tradfi"
+    if ("RIPPLE", "USD") in zip(words, words[1:]):
+        return "crypto"                      # "Ripple USD coin" is the dollar coin, not XRP
     if ":" in text:                          # a venue before the pair (BINANCE:BTCUSDT), or what it is priced or settles in after it (BTC/USDT:USDT)
         before, after = text.rsplit(":", 1)
         b, a = _asset_words(before), _asset_words(after)
@@ -288,49 +305,69 @@ def _kind_of(text):
         return kind if kind == _kind_of(after) else None
     # TradingView's perpetual (BTCUSDT.P) and next futures contract (BTC1!), a broker's XAUUSD.r and US30.cash, never Bitcoin.cash
     s = re.sub(r"(\.(P|PRO|ECN|RAW|R|M)|(?<!BITCOIN)(?<!BTC)\.CASH|[12]!)[\W_]*\Z", "", text)
-    s = re.sub(r"([A-Z0-9]+)[/_-](BTC|ETH|BNB)(?![^\W_])", lambda m: m[0] if m[1] in PRICED_IN | CONTRACT_WORDS | VENUES else m[1], s)      # SUI/BTC is SUI; KRW-BTC is BTC, and so is PERP_BTC_USDC
-    tiers, said = set(), []
+    # SUI/BTC and "Chainlink / Bitcoin" are the first, and "altcoin vs BTC" is some coin; KRW-BTC is BTC, and so is PERP_BTC_USDC; wrapped-bitcoin is one name
+    s = re.sub(r"([A-Z0-9]+)( */ *|[_-]| +VS\.? +)(BTC|ETH|BNB|XBT|BITCOIN|ETHEREUM)(?![^\W_])", lambda m: m[0] if (
+        m[2] in "_-" and len(m[3]) > 3) or m[1] in PRICED_IN | CONTRACT_WORDS | VENUES else m[1], s)
+    tiers, said, more = set(), [], any(not EXPIRY.fullmatch(w) for w in set(_asset_words(s)) - VENUES - CONTRACT_WORDS - COIN_WORDS - PRICED_IN)
     for part in re.split(r"[()[\]{}]+", s):  # what is in brackets is a second name, and has to be the same kind of asset: Bitcoin (BTC), Bitcoin Cash (BCH)
-        if _joined_tier(_asset_words(part)):                                                                 # Doge Chain
-            tiers.add(_joined_tier(_asset_words(part)))
+        raw = [_asset_words(x) for x in re.split(r"/|(?<![^\W_])VS(?![^\W_])", part)]      # two words are one name only on the same side: "Bitcoin vs gold" isn't Bitcoin Gold
+        if len(raw) < 2 and _joined_tier(raw[0]):                                                            # Doge Chain
+            tiers.add(_joined_tier(raw[0]))
             continue
-        ws = [w for w in _asset_words(part) if w not in CONTRACT_WORDS and not EXPIRY.fullmatch(w)]
+        sides = [[w for w in x if w not in CONTRACT_WORDS and not EXPIRY.fullmatch(w)] for x in raw]
+        # "Binance BTCUSDT" and "BTC/USDT (Coinbase)" are BTC, but COINBASE-USD is Coinbase; KuCoin Shares is a name, and "BTC / Coinbase" may be two assets
+        sides = [x if _one_name(x) or (len(raw) > 1 and len(x) == 1 and _tier_of(x[0]))
+                 else [w for w in x if w not in VENUES or (not more and _tier_of(w))] for x in sides]
+        ws = [w for x in sides for w in x]
         own = [w for w in ws if w not in COIN_WORDS]
         named = [w for w in own if w not in PRICED_IN]
         said += [w for w in ws if w in COIN_WORDS]
         if [w for i, w in enumerate(own) if i < 2 or w not in PRICED_IN] == ["USD", "COIN"]:                 # USD Coin / TetherUS is USDC, not Coinbase's COIN
             tiers.add("minor")
             continue
-        if named and any({a, b} <= PRICED_IN and {a, b} & set(FIAT) for a, b in zip(own, own[1:])):      # BTC/USDT EUR/USD is a coin and a pair of currencies
+        if (named or len(own) > 2) and any({a, b} <= PRICED_IN and {a, b} & set(FIAT) for a, b in zip(own, own[1:])):      # BTC/USDT EUR/USD is a coin and a pair of currencies
             tiers.add("tradfi")
         if own and own != ["USD"] and all(w == "USD" or w in FIAT for w in own):                             # USD/JPY
             tiers.add("tradfi")
         elif named:
-            tiers |= {_joined_tier(named)} if _joined_tier(named) else set(map(_tier_of, named))
+            for x in sides:
+                tiers |= {_one_name(x)} if _one_name(x) else {_tier_of(w) for w in x if w in named}
         elif set(own) - {"USD", "USDT"}:                                                                     # USDC/USDT
             tiers.add(_tier_of(own[0]))
-    index, kind = "INDEX" in _asset_words(text), next(iter(tiers), NOTHING)
-    if len(tiers) > 1 or (index and (said or kind not in ("tradfi", NOTHING))):                              # the MOVE index isn't MOVE
+    kind = next(iter(tiers), NOTHING)
+    if len(tiers) > 1 or (has("INDEX") and (said or kind not in ("tradfi", NOTHING))):                       # the MOVE index isn't MOVE
         return None
-    if said and NOT_A_COIN.search(" ".join(_asset_words(text))):
+    if kind == NOTHING and not said:
+        return NOTHING
+    # "Solana memecoin", "Solana coins" and "BNB chain coin" are a coin on that chain, never SOL or BNB: of the ten only DOGE is a memecoin,
+    # and none is a stablecoin. "OGN token" is a coin; "gold token" may be one, and "coin" alone may be Coinbase's ticker
+    other = lambda w: (not any(x.startswith("DOGE") for x in words) if re.match("MEME|STABLE", w)
+                       else has("CHAIN", "NETWORK") or (re.match("TOKEN|ALT|CRYPTOS", w) and has(*CHAINS))
+                       or (w.startswith("ALT") and has("BTC", "XBT", "BITCOIN", "PAIR", "PAIRS")))
+    if kind == NOTHING:
+        kind = "crypto" if set(said) - {"COINS"} else None
+    elif kind == "major" and any(map(other, said)):
+        kind = "crypto"
+    elif said:
+        kind = {None: "crypto", "tradfi": None}.get(kind, kind)
+    # a name that says it is something else is left: "minor crypto (Solana)", "DASH (tradfi)"; and a crypto miner or treasury is a company
+    if (kind == "major" and has("MINOR")) or (kind != "tradfi" and has("TRADFI", "TRADITIONAL")) or (
+            kind == "crypto" and has("MINER", "MINERS", "MINING", "COMPANY", "TREASURY")):
         return None
-    if said and kind == NOTHING:             # "crypto", but "coin" may be Coinbase's ticker
-        return "crypto" if set(said) - {"COINS"} else None
-    # "Solana memecoin" is a coin on Solana, never SOL: of the ten only DOGE is a memecoin, and none is a stablecoin
-    words = _asset_words(text)
-    if kind == "major" and any(not any(x.startswith("DOGE") for x in words) if re.match("MEME|STABLE", w)
-                               else re.match("TOKEN|ALT|CRYPTOS", w) and CHAINS & set(words) for w in said):
-        return "crypto"
-    return {None: "crypto", "tradfi": None}.get(kind, kind) if said else kind      # "OGN token" is a coin; "gold token" may be one
+    return kind
 
 
 def _asset_tier(symbol):
     given = str(symbol).strip()
     if len(given) > 100:                     # no asset's name is that long, and a page of text would take seconds to read as one
         return None
-    s = re.sub(r"(?<![^\W_])[Cc]oin(?![^\W_]|\s*[/:_-])", "coins", given)      # "OGN coin", never COIN or coin/usdt
+    s = re.sub(r"(?<![^\W_])coins(?![^\W_])", "tokens", given, flags=re.I)      # "Solana coins" are coins on Solana, "Solana coin" is SOL
+    s = re.sub(r"(?<![^\W_])[Cc]oin(?![^\W_]|\s*[/:_-])", "coins", s)      # "OGN coin", never COIN or coin/usdt
     s = unicodedata.normalize("NFKC", s).upper().replace("₮", "T")
     s = re.sub(r"U\.S\. DOLLAR|US DOLLAR", "USD", s)
+    plain = " ".join(w for w in _asset_words(s) if w not in CONTRACT_WORDS | PRICED_IN)
+    if NOT_A_COIN.search(plain) and not (re.fullmatch("NOT (COINS|TOKENS?)", plain) and "NOT" in given):
+        return None                          # "DASH, not the coin"; "NOT coin" is Notcoin
     # a list (never Nike, Inc., or Procter & Gamble stock) has to name one kind of asset: BTC/USDT, EUR/USD is two
     parts = [y for x in re.split(r"[,;|\n](?!\s*(?:INC|CORP|LTD|PLC)(?![^\W_]))", s)
              for y in ([x] if COMPANY_WORDS & set(_asset_words(x)) else re.split(r"\+|\s&\s", x))]
@@ -394,9 +431,9 @@ class NoText(NotGiven, str): pass
 
 
 def _side(side):
-    """1 for a long, -1 for a short, None for anything else. A "buy" was read as a short until 2026-12-29."""
+    """1 for a long, -1 for a short, None for anything else, "long/short" too. A "buy" was read as a short until 2026-12-29."""
     m = re.match(r"(l\Z|long|buy)|(s\Z|short|sell)", str(side).strip(), re.I)
-    return None if not m else 1 if m[1] else -1
+    return None if not m or re.search("short|sell" if m[1] else "long|buy", str(side), re.I) else 1 if m[1] else -1
 
 
 def _mode(margin_mode):
@@ -809,10 +846,12 @@ def check_compliance(hold_days: float = NoDays(0), open_trades: int = 0,
                       "may void the account regardless of result."})
     if accounts_at_this_level > 1 and not unreadable(accounts_at_this_level):      # only the funded accounts are limited to one (FAQ; ToU 6.3)
         (findings if funded else counts).append({"severity": "warning" if funded else "info",
-            "rule": "FAQ; ToU 6.3, 7.2" if profile == "instant" else "FAQ; ToU 6.3",
+            "rule": "FAQ; ToU 6.3, 7.2" if profile == "instant" else "FAQ; ToU 6.3" if funded else "FAQ; ToU 6.3; the older ToU 6(b)",
             "detail": f"{accounts_at_this_level} accounts of one size. Several challenges are "
                       f"allowed, but only one Trader Stage account per account size can be active at a time." +
-                      (" An Instant Funding account starts in the Trader Stage." if profile == "instant" else "")})
+                      (" An Instant Funding account starts in the Trader Stage." if profile == "instant" else "" if funded else
+                       " The Terms before 8 December 2026 allowed one per size without written consent: for a challenge bought then, ask "
+                       "Bitfunded in writing, and keep to one until it answers.")})
     # what nobody gave is said, once, and never passes for checked; 0 open is no count given
     listing = lambda xs: " and ".join([", ".join(xs[:-1])] * (len(xs) > 1) + xs[-1:])
     nameless = not _asset_name(symbol)
