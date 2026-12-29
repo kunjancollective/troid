@@ -17,8 +17,44 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import sys
 from pathlib import Path
+
+# ------------------------------------------------------------------- balances
+
+# The balances every figure here is worked out from, checked in this one place before any of them is: each a number above
+# zero, or text that is plainly one ("102,000"), as ask troid's tools check theirs (balances() in web/api/troid.js).
+# Anything else stops the script, which names the field and what it held, used by the profile or not. Until 2026-12-29 a
+# day start of 0 gave a $100,000 2-Step at $96,000 a daily floor of -$5,000 and a trade that read OK, where a day that
+# began at $102,000 is $1,000 past its limit; "102,000" and a blank gave a traceback.
+BALANCES = ("initial_balance", "current_balance", "current_equity", "day_start_balance", "high_water_mark")
+BALANCES_NEEDED = ("initial_balance", "current_balance")      # each of the others falls back to one of these when left out
+PLAIN_NUMBER = re.compile(r"([0-9]+|[1-9][0-9]{0,2}(,[0-9]{3})+)(\.[0-9]+)?")   # commas between thousands only: "102,00" isn't 10200, nor "0,500" 500
+
+
+def balances(account: dict) -> tuple[dict, list[str]]:
+    """Return (the account with its balances as numbers, what is wrong with each one that can't be read as one).
+
+    A field left out stays out, and the budget model below fills it in. One that is there and null is refused, where ask
+    troid takes it as left out: nobody has filled that field in, and another balance in its place would be a guess at the
+    room left.
+    """
+    checked, bad = dict(account), []
+    for field in BALANCES:
+        if field not in account and field not in BALANCES_NEEDED:
+            continue
+        value = number = account.get(field)
+        if isinstance(value, str) and PLAIN_NUMBER.fullmatch(value.strip()):
+            number = float(value.strip().replace(",", ""))
+        # type(), so that true isn't 1. NaN, infinity and a number too long for a float all fail the comparison
+        if type(number) in (int, float) and 0 < number <= sys.float_info.max:
+            checked[field] = number
+        else:
+            got = json.dumps(value, ensure_ascii=False)[:40] if field in account else "nothing"      # as the config has it
+            bad.append(f"{field} must be a number above zero (got {got})")
+    return checked, bad
+
 
 # ---------------------------------------------------------------- budget model
 
@@ -404,7 +440,7 @@ def print_size(r: dict) -> None:
 
 
 def load_config(path: str, profile: str | None = None) -> dict:
-    """Load config and overlay the active challenge profile onto rules.
+    """Load config, overlay the active challenge profile onto rules, and check the account's balances.
 
     Profiles let one config serve 1-Step, both 2-Step stages and the funded
     Trader stage. The entry strategy is rule-agnostic; only sizing changes.
@@ -421,6 +457,9 @@ def load_config(path: str, profile: str | None = None) -> dict:
         cfg["rules"].update({k: v for k, v in profiles[name].items()
                              if not k.startswith("_")})
         cfg["_active"] = profiles[name].get("_name", name)
+    cfg["account"], bad = balances(cfg.get("account") or {})
+    if bad:
+        sys.exit(f"{path}: {'; '.join(bad)}")
     return cfg
 
 
