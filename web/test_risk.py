@@ -196,9 +196,10 @@ BINDING: max drawdown — $3,000.00 of room
     ok(f"{name}, prints what it did", got == (code, want, ""), got)
 
 # --- the rule is ask troid's: the same values taken, for the same numbers, and the same refused
+# The other balances are next to nothing there, so that none of them raises a high-water mark given below it (kunjancollective/troid#105)
 ASK = """
 const run = require("./api/troid.js")._runTool, { texts, fields } = JSON.parse(process.argv[1]);
-const at = { firm: "brightfunded", product: "1step", quota: 100000, equity: 101250.5, day_start: 100500, high_water_mark: 102000 };
+const at = { firm: "brightfunded", product: "1step", quota: 0.001, equity: 0.001, day_start: 0.001, high_water_mark: 0.001 };
 const value = (t) => ({ NaN, Infinity, "-Infinity": -Infinity })[t] ?? JSON.parse(t);
 const taken = (r) => [...r.working[0].value, r.working.find((w) => w.step === "high-water mark").value];     // quota, equity, day start, high-water mark
 console.log(JSON.stringify(fields.map((k, i) => texts.map((t) => { const r = run("check_budget", { ...at, [k]: value(t) }, "live"); return r.error ? null : taken(r)[i]; }))));
