@@ -150,7 +150,8 @@ Bitfunded rewrote its Terms on 2026-12-08 (read 2026-12-24): every older clause 
   `index.html` and `faq.html`, and each compared firm's page, `/firms/<slug>` (`firm.html`, `render_firm`): the compare
   column's rows without its sizing block or foot, troid's one labelled link under the page's disclosure while the firm's
   link is live (the desk's sentence and markup, no code; the owner, 2026-11-24), each other product's figures only beside that product's own source,
-  the conflicts and the rule changes (`web/test_firm_pages.py`). Their words are the generic `firm.*` strings, the name
+  the conflicts and the rule changes, a rule in sentences as a list cut from firms.json's own words (`rule_items`; the layout is `BRAND.md`'s
+  "A firm's page") (`web/test_firm_pages.py`). Their words are the generic `firm.*` strings, the name
   filled in (`site_build.page_T`, which also names the firms in `/compare`'s title and description). Generic text
   never names a firm. Edit `firms.json`, not the HTML.
   The compare's columns are in the served page at its default inputs (`static_column`, figures by `backtest/jsnum.py`

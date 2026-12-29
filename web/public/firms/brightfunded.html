@@ -190,7 +190,9 @@ footer{border-top:1px solid var(--line);margin-top:40px;padding:22px 0 60px;
   font-family:var(--mono);font-size:11px;color:var(--dim);line-height:1.8}
 </style>
 <style>
-/* a firm's rules (gen_compare.render_firm): the compare column's rows, full width, and each product's */
+/* a firm's rules (gen_compare.render_firm). Two patterns: a figure is a row, its label at the start and its value at the
+   end, in Plex Mono with its source line under it; text is a name beside a reading column, in Inter (BRAND.md: prose is
+   Inter, figures and labels the mono), the name above the text on a phone. */
 .fr{border-top:1px solid var(--line);padding:22px 0 8px;scroll-margin-top:16px}
 .fr h2{font-size:17px;margin:0 0 6px;line-height:1.35}
 .meta{font-family:var(--mono);font-size:11.5px;color:var(--dim);margin:12px 0 0}
@@ -200,12 +202,44 @@ footer{border-top:1px solid var(--line);margin-top:40px;padding:22px 0 60px;
 .r{padding:8px 16px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:12px}
 .r:last-child{border-bottom:0}
 .r .rt{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px}.r .pv{font-size:10px;line-height:1.5;color:var(--dim);margin-top:4px}
-.r .pv code{font-size:10px;padding:0 3px}.r .l{color:var(--dim)}.r .v{font-variant-numeric:tabular-nums;text-align:end;margin-inline-start:auto;min-width:0;overflow-wrap:break-word}
-#more .r .v{flex:1 0 100%;margin:2px 0 0;text-align:start;line-height:1.6}   /* sentences, not values: they read from the start of the line */
+.r .pv code{font-size:10px;padding:0 3px}.r .l{color:var(--dim)}
+.r .v{font-variant-numeric:tabular-nums;margin-inline-start:auto;min-width:0;overflow-wrap:break-word}   /* a figure sits at the end of its line; one that wraps fills it and reads from the start */
+/* what the page holds, in its order: the sections, and after "More of" each of its rules by name, lighter. It runs on like
+   the header's links, so it stays short on a phone; each link is 32 px tall */
+.toc{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:0 24px;border:1px solid var(--line);border-radius:4px;background:var(--surface);
+  padding:10px 16px;margin:0 0 26px;font-family:var(--mono);font-size:12px}
+.toc .eyebrow{margin:0;line-height:32px}.toc ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:0 18px}.toc ul ul,.toc .more{display:contents}
+.toc a{display:inline-block;line-height:20px;padding:6px 0;border:0;font-weight:600}.toc ul ul a{font-weight:400}.toc a:hover{text-decoration:underline;text-underline-offset:3px}
+/* a rule in sentences: one to a line, the parts of a list inside one under it, the clause it is from dimmed */
+.rl{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:0 24px;padding:16px;scroll-margin-top:12px}
+.rl h3{grid-row:1/span 4;margin:0;font-family:var(--mono);font-size:12.5px;line-height:21px;font-weight:500}
+.rl>.tx,.rl>.steps,.rl>.pv{grid-column:2;min-width:0}.rl:target{background:var(--surface2)}
+.tx{font-family:var(--sans);font-size:14px;line-height:21px;overflow-wrap:break-word}
+.tx p{margin:0}.tx ul{list-style:disc;margin:0;padding-inline-start:16px}.tx li{margin:0 0 5px}.tx li:last-child{margin-bottom:0}.tx li::marker{color:var(--dim)}
+.tx ul ul{list-style:circle;margin:2px 0 0}.tx ul ul li{margin:0 0 1px}.tx .ref{color:var(--dim)}
+.rl .pv{margin-top:8px}
+/* the margin limit's steps, as the firm's page lists them */
+.steps{margin:12px 0 4px}.steps table{width:100%;max-width:440px;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+.steps caption{text-align:start;color:var(--dim);font-size:11px;line-height:1.6;padding:0 0 6px}
+.steps th,.steps td{padding:6px 0 6px 12px;padding-block:6px;padding-inline:12px 0;text-align:end;font-weight:400;border-top:1px solid var(--line);vertical-align:bottom}
+.steps th:first-child{text-align:start;padding-inline-start:0}.steps thead th,.steps .no{color:var(--dim)}
+.steps p{margin:8px 0 0;color:var(--dim);font-size:11px;line-height:1.6}.steps bdi{white-space:nowrap}
 .r.sec{background:var(--surface2);color:var(--dim);font-size:9.5px;text-transform:uppercase;letter-spacing:.12em;padding:6px 16px}
 .pend{color:var(--dim);font-style:italic}
-.chg{padding-inline-start:18px;margin:0 0 12px;font-size:13.5px;line-height:1.6}.chg li{margin:0 0 6px}
-.chg .d{font-family:var(--mono);font-size:12px;color:var(--dim)}
+.cf ul{list-style:none;margin:8px 0 0;padding:0}
+.cf li{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:0 24px;padding:12px 0;border-top:1px solid var(--line)}
+.cf strong{grid-row:1/span 9;color:var(--ink);font-weight:600}.cf .sd,.cf .sh{grid-column:2;min-width:0;overflow-wrap:break-word;margin-bottom:3px}
+.cf b{color:var(--ink);font-weight:400}.cf .rd{white-space:nowrap}.cf .sh{margin:3px 0 0;padding-inline-start:18px;position:relative;color:var(--ink)}
+.cf .sh::before{content:"\2192";content:"\2192" / "";position:absolute;inset-inline-start:0;color:var(--signal)}[dir=rtl] .cf .sh::before{transform:scaleX(-1)}
+@media(max-width:760px){.cf li{grid-template-columns:minmax(0,1fr)}.cf strong{grid-row:auto;margin-bottom:3px}.cf .sd,.cf .sh{grid-column:1}}
+.rows.cf{font-family:var(--sans);font-size:14px;line-height:21px;color:var(--dim)}.rows.cf ul{margin:0}.rows.cf li{padding:14px 16px}.rows.cf li:first-child{border-top:0}
+.rows.cf strong,.rows.cf b{font-family:var(--mono);font-size:12.5px;font-variant-numeric:tabular-nums}.rows.cf strong{font-weight:500}
+/* what changed, newest first: the date beside its entry; the earlier ones folded */
+.chg{list-style:none;padding:0}.chg .e{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:0 24px;padding:14px 16px;border-top:1px solid var(--line)}
+.chg .e:first-child{border-top:0}.chg .d{font-family:var(--mono);font-size:12.5px;line-height:21px}
+.older summary{font-family:var(--mono);font-size:12px;line-height:20px;padding:12px 0;color:var(--signal);cursor:pointer}
+@media(max-width:760px){.toc,.rl,.chg .e{grid-template-columns:minmax(0,1fr)}.toc .eyebrow{line-height:24px}
+  .rl h3,.rows.cf strong,.chg .d{font-weight:600}.rl h3{grid-row:auto}.rl h3,.chg .d{margin:0 0 4px}.rl>.tx,.rl>.steps,.rl>.pv{grid-column:1}}
 /* troid's link for this firm, under the disclosure: the desk's affiliate line (_desk2.css .affl), the same sizes */
 .affl{min-width:0;margin:-10px 0 22px;font-family:var(--mono);font-size:11px;line-height:1.65;color:var(--dim);overflow-wrap:anywhere}
 .affl p{margin:0}.affl .al{margin-top:6px;font-size:13px}.affl .al a,.affl .geono a{display:inline-block;padding:4px 0}
@@ -288,6 +322,23 @@ var m=matchMedia("(min-width:641px)");(m.addEventListener?m.addEventListener("ch
 <div class="geono" data-geo-no="brightfunded">This firm's link isn't shown in your region. <a href="/faq#regions">Why</a></div>
 </div>
 
+
+<div class="toc" role="navigation" aria-labelledby="toc-h">
+<p class="eyebrow" id="toc-h">On this page</p>
+<ul>
+<li><a href="#rules">The rules</a></li>
+<li><a href="#products">The other products troid holds</a></li>
+<li class="more"><a href="#more">More of BrightFunded's rules</a>
+<ul>
+<li><a href="#funded-stage">Funded stage</a></li>
+<li><a href="#banned-strategies">Banned strategies</a></li>
+<li><a href="#countries">Countries</a></li>
+</ul></li>
+<li><a href="#conflicts">Where BrightFunded's own documents disagree · 1 logged</a></li>
+<li><a href="#changes">What changed, as troid logged it</a></li>
+<li><a href="#arithmetic">The arithmetic</a></li>
+</ul>
+</div>
 <section class="fr" id="rules">
 <h2>The rules</h2>
 <p class="s">The rows <a href="/compare">troid's compare</a> shows for BrightFunded, each with its document and the date troid read it. A dollar amount beside a percentage is for the account size the compare opens at; <a href="/">troid's desk</a> and the compare work them out for yours.</p>
@@ -300,20 +351,52 @@ var m=matchMedia("(min-width:641px)");(m.addEventListener?m.addEventListener("ch
 </section>
 <section class="fr" id="more">
 <h2>More of BrightFunded's rules</h2>
-<div class="rows"><div class="r"><div class="rt"><span class="l">Funded stage</span><span class="v">Payouts: any day from the first funded trading day, with no minimum or maximum amount; 1% of the account, measured on the closed balance, stays in it as a buffer. After each payout a new account is issued and the trailing max loss restarts. News: no trading from 5 minutes before to 5 minutes after high-impact news; profit on those trades is removed and the account is not breached. Inactivity: no new trade in 30 calendar days is a hard breach; reactivation can be requested until 30 Nov 2026 only.</span></div><div class="pv">Computed from BrightFunded 1-Step Daily rules as published on 2026-11-17 — help centre: 'How do payouts work on 1-Step Daily?', '1-Step Daily: evaluation rules', 'Can I trade news?' and 'How does my Reward Split work on my Funded Account?'. Rules change without notice. Verify with the firm before trading.</div></div><div class="r"><div class="rt"><span class="l">Banned strategies</span><span class="v">hedging across accounts; exploiting platform errors or delays; external or delayed data feeds; coordinated multi-account trading; automated software, AI or high-speed tools; trading high-impact news on funded accounts; overleveraging, overexposure, one-sided bets and account rolling; grid trading, arbitrage, tick scalping and HFT</span></div><div class="pv">Computed from BrightFunded 1-Step Daily rules as published on 2026-11-04 — help centre: 'Which strategies are prohibited at BrightFunded?'. Rules change without notice. Verify with the firm before trading.</div></div><div class="r"><div class="rt"><span class="l">Countries</span><span class="v">excluded: CU, IR, KP, SY, VN</span></div><div class="pv">Computed from BrightFunded 1-Step Daily rules as published on 2026-11-17 — Terms and Conditions s.2: restricted jurisdictions. Rules change without notice. Verify with the firm before trading.</div></div></div>
+<div class="rows"><div class="r rl" id="funded-stage"><h3>Funded stage</h3>
+<div class="tx"><ul><li>Payouts: <ul><li>any day from the first funded trading day, with no minimum or maximum amount;</li> <li>1% of the account, measured on the closed balance, stays in it as a buffer.</li></ul></li>
+<li>After each payout a new account is issued and the trailing max loss restarts.</li>
+<li>News: <ul><li>no trading from 5 minutes before to 5 minutes after high-impact news;</li> <li>profit on those trades is removed and the account is not breached.</li></ul></li>
+<li>Inactivity: <ul><li>no new trade in 30 calendar days is a hard breach;</li> <li>reactivation can be requested until 30 Nov 2026 only.</li></ul></li>
+</ul></div><div class="pv">Computed from BrightFunded 1-Step Daily rules as published on 2026-11-17 — help centre: 'How do payouts work on 1-Step Daily?', '1-Step Daily: evaluation rules', 'Can I trade news?' and 'How does my Reward Split work on my Funded Account?'. Rules change without notice. Verify with the firm before trading.</div></div>
+<div class="r rl" id="banned-strategies"><h3>Banned strategies</h3>
+<div class="tx"><ul><li>hedging across accounts;</li>
+<li>exploiting platform errors or delays;</li>
+<li>external or delayed data feeds;</li>
+<li>coordinated multi-account trading;</li>
+<li>automated software, AI or high-speed tools;</li>
+<li>trading high-impact news on funded accounts;</li>
+<li>overleveraging, overexposure, one-sided bets and account rolling;</li>
+<li>grid trading, arbitrage, tick scalping and HFT</li>
+</ul></div><div class="pv">Computed from BrightFunded 1-Step Daily rules as published on 2026-11-04 — help centre: 'Which strategies are prohibited at BrightFunded?'. Rules change without notice. Verify with the firm before trading.</div></div>
+<div class="r rl" id="countries"><h3>Countries</h3>
+<div class="tx"><p>excluded: CU, IR, KP, SY, VN</p></div><div class="pv">Computed from BrightFunded 1-Step Daily rules as published on 2026-11-17 — Terms and Conditions s.2: restricted jurisdictions. Rules change without notice. Verify with the firm before trading.</div></div>
+</div>
 </section>
 <section class="fr" id="conflicts">
-<div class="s" style="margin:10px 0 0;line-height:1.7"><h2>Where BrightFunded's own documents disagree · 1 logged</h2>
-<ul style="margin:4px 0 0;padding-inline-start:18px"><li><strong>Payout ratio</strong>. <a href="https://brightfunded.com/cfds/comparison-table">comparison table, the Payout Ratio row (1-Step Daily)</a> (read 2026-11-17): Up to 90% · <a href="https://brightfunded.com/cfds/comparison-table">comparison table, the 1-Step Daily heading</a> (read 2026-11-17): Up To 100% Payout Ratio · <a href="https://help.brightfunded.com/en/articles/18457137-how-does-my-reward-split-work-on-my-funded-account">help centre, &#x27;How does my Reward Split work on my Funded Account?&#x27;</a> (read 2026-11-17): 80%, 90% with the add-on; &#x27;The profit split can also be scaled up to 100/0 with our Scaling Plan.&#x27; · <a href="https://brightfunded.com/cfds/1-step-daily">1-Step Daily product page</a> (read 2026-11-17): &#x27;Up to 90%&#x27; payout ratio; &#x27;Unlimited Scaling Plan&#x27;. troid shows 80%, 90% with the paid add-on, and the &#x27;Unlimited Scaling Plan&#x27; the product page lists; no top split for the scaling plan.</li></ul></div>
+<h2>Where BrightFunded's own documents disagree · 1 logged</h2>
+<div class="rows cf"><ul><li><strong>Payout ratio</strong>
+<span class="sd"><a href="https://brightfunded.com/cfds/comparison-table">comparison table, the Payout Ratio row (1-Step Daily)</a> <span class="rd">(read 2026-11-17):</span> <b>Up to 90%</b></span>
+<span class="sd"><a href="https://brightfunded.com/cfds/comparison-table">comparison table, the 1-Step Daily heading</a> <span class="rd">(read 2026-11-17):</span> <b>Up To 100% Payout Ratio</b></span>
+<span class="sd"><a href="https://help.brightfunded.com/en/articles/18457137-how-does-my-reward-split-work-on-my-funded-account">help centre, &#x27;How does my Reward Split work on my Funded Account?&#x27;</a> <span class="rd">(read 2026-11-17):</span> <b>80%, 90% with the add-on; &#x27;The profit split can also be scaled up to 100/0 with our Scaling Plan.&#x27;</b></span>
+<span class="sd"><a href="https://brightfunded.com/cfds/1-step-daily">1-Step Daily product page</a> <span class="rd">(read 2026-11-17):</span> <b>&#x27;Up to 90%&#x27; payout ratio; &#x27;Unlimited Scaling Plan&#x27;</b></span>
+<span class="sh">troid shows 80%, 90% with the paid add-on, and the &#x27;Unlimited Scaling Plan&#x27; the product page lists; no top split for the scaling plan.</span></li></ul></div>
 </section>
 
 <section class="fr" id="changes">
 <h2>What changed, as troid logged it</h2>
 <p class="s">SOURCED: each entry is the day troid found a change in BrightFunded's documents, as recorded in <a href="https://github.com/kunjancollective/troid/blob/main/firms.json">firms.json</a> (rule_changes). The rules above are as troid read them after it.</p>
-<ul class="chg">
-<li><span class="d">2026-11-16</span> BrightFunded replaced its plans on 16 Nov 2026. The 1-Step is now &#39;BrightFunded 1-Step (OLD)&#39;, for accounts bought before that date; its help article (14284743, renamed) says: &#39;Your rules do not change, except for inactivity: it is now a hard breach and reactivation can be requested until 30 Nov 2026 only.&#39; brightfunded.com/1-step now opens 1-Step Daily: on $100K, €497, a 10% target, and by the help centre the same 3% daily loss and 6% max loss trailing equity in real time; but no minimum trading days, payouts any day from the first funded trading day with 1% of the account kept as a buffer, and a split of 80% (90% with a paid add-on). The help centre&#39;s per-plan table, reward split and consistency articles are marked OLD as well. troid&#39;s compare and the rules above show 1-Step Daily from 2026-11-17.</li>
-<li><span class="d">2026-11-16</span> 2-Step Classic is now an OLD plan only, for accounts bought before 16 Nov 2026 (help centre article 14284844, renamed); neither the product page nor the comparison table lists it. 2-Step Bright is sold under new rules from 16 Nov 2026: the same 8% and 5% targets, 4% daily loss and 8% static max loss, but each phase needs 3 profitable days, each closed with at least 0.5% net profit, where it needed 5 trading days, and the first payout comes 14 days after the first funded trade, where it came after 30. The OLD 2-Step Bright and 2-Step Classic articles (14284817, 14284844) carry the OLD 1-Step&#39;s sentence: &#39;Your rules do not change, except for inactivity: it is now a hard breach and reactivation can be requested until 30 Nov 2026 only.&#39; So does &#39;BrightFunded Original Accounts (OLD)&#39;, for accounts bought before 13 Apr 2026. From 2026-11-17 the 2-Step Bright rows above show the new plan; the 2-Step Classic rows are the OLD plan&#39;s.</li>
-<li><span class="d">2026-11-16</span> A new plan, Instant, sold from 16 Nov 2026: no evaluation, funded from the purchase; 3% daily loss; 5% max loss trailing the highest balance or equity and locking at the starting balance; open losses capped at 1% of the starting size; no positions over the weekend (closed at Friday&#39;s market close); payouts once five requirements hold together, a 15% consistency rule among them; a split of 90% (100% with a paid add-on). troid does not show it.</li>
+<ul class="rows chg"><li class="e"><span class="d">2026-11-16</span> <div class="tx"><ul><li>BrightFunded replaced its plans on 16 Nov 2026.</li>
+<li>The 1-Step is now 'BrightFunded 1-Step (OLD)', for accounts bought before that date; its help article (14284743, renamed) says: 'Your rules do not change, except for inactivity: it is now a hard breach and reactivation can be requested until 30 Nov 2026 only.'</li>
+<li>brightfunded.com/1-step now opens 1-Step Daily: <ul><li>on $100K, €497, a 10% target, and by the help centre the same 3% daily loss and 6% max loss trailing equity in real time;</li> <li>but no minimum trading days, payouts any day from the first funded trading day with 1% of the account kept as a buffer, and a split of 80% (90% with a paid add-on).</li></ul></li>
+<li>The help centre's per-plan table, reward split and consistency articles are marked OLD as well.</li>
+<li>troid's compare and the rules above show 1-Step Daily from 2026-11-17.</li>
+</ul></div></li>
+<li class="e"><span class="d">2026-11-16</span> <div class="tx"><ul><li>2-Step Classic is now an OLD plan only, for accounts bought before 16 Nov 2026 <span class="ref">(help centre article 14284844, renamed)</span>; neither the product page nor the comparison table lists it.</li>
+<li>2-Step Bright is sold under new rules from 16 Nov 2026: the same 8% and 5% targets, 4% daily loss and 8% static max loss, but each phase needs 3 profitable days, each closed with at least 0.5% net profit, where it needed 5 trading days, and the first payout comes 14 days after the first funded trade, where it came after 30.</li>
+<li>The OLD 2-Step Bright and 2-Step Classic articles (14284817, 14284844) carry the OLD 1-Step's sentence: 'Your rules do not change, except for inactivity: it is now a hard breach and reactivation can be requested until 30 Nov 2026 only.'</li>
+<li>So does 'BrightFunded Original Accounts (OLD)', for accounts bought before 13 Apr 2026.</li>
+<li>From 2026-11-17 the 2-Step Bright rows above show the new plan; the 2-Step Classic rows are the OLD plan's.</li>
+</ul></div></li>
+<li class="e"><span class="d">2026-11-16</span> <div class="tx"><p>A new plan, Instant, sold from 16 Nov 2026: no evaluation, funded from the purchase; 3% daily loss; 5% max loss trailing the highest balance or equity and locking at the starting balance; open losses capped at 1% of the starting size; no positions over the weekend (closed at Friday's market close); payouts once five requirements hold together, a 15% consistency rule among them; a split of 90% (100% with a paid add-on). troid does not show it.</p></div></li>
 </ul>
 <p class="s" id="subscribe">Rules change without notice. <a href="/newsletter">troid emails</a> when a firm it covers changes a rule or a price, plus one worked example a week. Free.</p>
 </section>
