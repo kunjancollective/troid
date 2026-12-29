@@ -381,6 +381,8 @@
  "index.js.st_target": "target",
  "index.js.f_target_long": "entry + {r} × stop distance",
  "index.js.f_target_short": "entry − {r} × stop distance",
+ "index.js.v_target_none": "none above zero",
+ "index.js.n_target_none": "this target can’t be reached: {r}R below the entry is at or under zero, and no price is — with this stop a short can gain less than {most}R, before fees",
  "index.js.n_fees_high": "fees are {pct}% of risk — stop tight enough that costs dominate",
  "index.js.n_cut": "cut from {from} to {to} — {bind} budget caps it",
  "index.js.n_cut_margin": "cut from {from} to {to} — {bind} budget caps it; the margin then cut it to {loss}",

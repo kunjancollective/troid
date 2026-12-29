@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
-"""The desk skill's script, .claude/skills/prop-trading-desk/scripts/risk.py, on the balances in its config (2026-12-29).
+"""The desk skill's script, .claude/skills/prop-trading-desk/scripts/risk.py: the balances in its config, and a cheap coin's prices (2026-12-29).
 
 One that can't be right stops it, in `budget` and in `size`, with a message that names the field and no figure printed. Until then
 a day start of 0 gave a $100,000 2-Step at $96,000 a daily floor of -$5,000 and a trade that read OK. One that can be right prints
 what it printed before, and the rule is ask troid's own, value by value (balances() in web/api/troid.js).
+
+A trade's entry, stop and target are printed in as many decimals as the coin needs, never all to cents, and its target is ask troid's.
 
   python web/test_risk.py          # needs node, and `npm ci` in web/, for ask troid's side of it
 Its configs are config.example.json with other balances, in a temporary folder: never a real account's.
@@ -15,6 +17,7 @@ import copy
 import io
 import itertools
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -194,6 +197,66 @@ BINDING: max drawdown — $3,000.00 of room
     write(account, rules)
     got = run(command, profile)
     ok(f"{name}, prints what it did", got == (code, want, ""), got)
+
+# --- a cheap coin's prices. Until 2026-12-29 all three were printed to cents: a long from 0.0821 with a stop at 0.0815 read "Entry 0.08, Stop 0.08,
+# Target 0.08 (2.00R)", and a short from 0.5 with one at 0.9 had a target of -0.30. The figures by hand: entry ± R × the stop distance
+write(START)
+
+
+def sized(side, entry, stop, *aim):
+    """The size command's text and its --json, on one trade."""
+    c = ["size", "--symbol", "X", "--side", side, "--entry", entry, "--stop", stop, *aim]
+    return run(c)[1], json.loads(run([*c, "--json"])[1])
+
+
+def lines(out):
+    return dict(re.findall(r"^(Entry|Stop|Target) +(.+)$", out, re.M))
+
+
+for side, entry, stop, away, target in (("long", "0.0821", "0.0815", "0.73%", "0.0833"), ("short", "0.0821", "0.0827", "0.73%", "0.0809"),
+                                        ("long", "0.00001234", "0.000012", "2.76%", "0.00001302"), ("long", "1.2345", "1.23", "0.36%", "1.2435"), ("long", "1.2345", "1.1", "10.90%", "1.5035"),
+                                        ("long", "0.0000000123", "0.000000012", "2.44%", "0.0000000129"), ("long", "77872", "77303.5", "0.73%", "79,009.00"),
+                                        ("short", "0.5", "0.7499", "49.98%", "0.0002")):
+    out, js = sized(side, entry, stop, "--target-r", "2")
+    shown = {"77872": "77,872.00", "77303.5": "77,303.50", "1.1": "1.10", "0.5": "0.50"}         # cents at least
+    want = {"Entry": shown.get(entry, entry), "Stop": f"{shown.get(stop, stop)}  ({away} away)", "Target": f"{target}  (2.00R)"}
+    ok(f"a {side} from {entry} with a stop at {stop}: the 2R target is {target}, printed with the entry and the stop, and in --json",
+       lines(out) == want and js["target"] == float(target.replace(",", "")) and abs(js["rr"] - 2) < 1e-9 and js["target_unreachable"] is False
+       and not any("target" in x for x in js["notes"]), (out, js.get("target"), js.get("rr")))
+SHORT = " With this stop a short can gain less than 1.25R, before fees."
+for aim, what, stop in ((("--target-r", "2"), "2R below the entry", "0.9"), (("--target-r", "1.25"), "1.25R below the entry", "0.9"), (("--target-pct", "120"), "120% below the entry", "0.9"),
+                        (("--target", "-0.3"), "-0.3", "0.9"), (("--target", "0"), "0", "0.9"), (("--target-r", "1.235"), "1.235R below the entry", "0.905"), (("--target-r", "2"), "2R below the entry", "0.749999995")):
+    out, js = sized("short", "0.5", stop, *aim)
+    most = {"0.9": SHORT, "0.905": SHORT.replace("1.25R", "1.235R"), "0.749999995": SHORT.replace("1.25R", "2R")}[stop]
+    note = f"This target can't be reached: {what} is at or under zero, and no price is.{most}"
+    ok(f"a short from 0.5 with a stop at {stop} and {' '.join(aim)}: no target and no reward-to-risk; it says why, and how far a short can go",
+       lines(out)["Target"] == "none above zero" and f"\n  note: {note}\n" in out and js["target"] is None and js["rr"] is None
+       and js["target_unreachable"] is True and [x for x in js["notes"] if "target" in x] == [note], (out, js["notes"]))
+out, js = sized("long", "0.0821", "0.0815")
+ok("with no target given it still stops the trade for want of one, and says of none that it can't be reached", js["verdict"] == "BLOCK" and js["reasons"] == ["No take profit set, and the firm requires one on every order."]
+   and js["target"] is None and js["target_unreachable"] is False and not any("target" in x for x in js["notes"]), (out, js))
+got = [sized("long", "0.0821", "0.0827")[0], sized("short", "0.00001234", "0.000012")[0]]
+# a stop worked out from a percent or an ATR isn't typed: to cents where those are close enough, as before, and on a cheap coin to more
+worked = [lines(run(["size", "--symbol", "X", "--side", "long", "--entry", entry, *stop, "--target-r", "2"])[1])["Stop"].split()[0] for entry, *stop in
+       (("79812.53", "--stop-pct", "1.1"), ("77872.25", "--stop-atr", "1.5", "--atr", "1234.567"), ("0.0821", "--stop-pct", "0.73"), ("0.00001234", "--stop-atr", "1.5", "--atr", "0.0000004"))]
+ok("a stop worked out from a percent or an ATR is to cents where those are close enough, and to more on a cheap coin; one that was typed is as typed",
+   worked == ["78,934.59", "76,020.40", "0.08150067", "0.00001174"] and lines(sized("long", "79812.53", "78934.59217", "--target-r", "2")[0])["Stop"] == "78,934.59217  (1.10% away)", worked)
+ok("a stop on the wrong side is refused with both prices as they are", "  BLOCK: Stop 0.0827 is at or above entry 0.0821 on a long.\n" in got[0]
+   and "  BLOCK: Stop 0.000012 is at or below entry 0.00001234 on a short.\n" in got[1], got)
+
+# the target is ask troid's size_trade's, with its words where there is none (web/test_fee_parity.js holds the MCP server's to it, web/test_desk.py the desk's)
+GRID = [[side, e, f"{float(e) * (1 + (pct if side == 'short' else -pct) / 100):.{len(e.partition('.')[2]) + 3}f}", r]
+        for e in ("79812.5", "2455.31", "117.47", "31", "13.205", "1.2345", "0.5", "0.38215", "0.0821", "0.012345", "0.0000987", "0.00001234", "0.0000000123")
+        for pct in (0.1, 0.9, 2.5, 45) for side in ("long", "short") for r in ("0.5", "1.25", "2", "3.3")]
+AIM = """
+const run = require("./api/troid.js")._runTool, at = { firm: "bitfunded", product: "1step", quota: 100000, equity: 100000, day_start: 100000, risk_pct: 0.5, leverage: 5 };
+console.log(JSON.stringify(JSON.parse(process.argv[1]).map(([side, e, s, r]) => { const x = run("size_trade", { ...at, side, entry: +e, stop: +s, target_r: +r }, "live"); return [x.target, x.notes.filter((n) => /target/.test(n))]; })));
+"""
+r = subprocess.run(["node", "-e", AIM, json.dumps(GRID)], cwd=ROOT / "web", capture_output=True, text=True, encoding="utf-8")
+asked = json.loads(r.stdout) if r.returncode == 0 else []
+wrong = [(t, a, b) for t, a in zip(GRID, asked) if a != (b := (lambda js: [js["target"], [x for x in js["notes"] if "target" in x]])(sized(*t[:3], "--target-r", t[3])[1]))]
+ok(f"over {len(GRID)} trades from $79,812.50 to a millionth of a cent its target is ask troid's, and so are its words where a short can't reach one ({sum(a[0] is None for a in asked)})",
+   len(asked) == len(GRID) and sum(a[0] is None for a in asked) == 13 and not wrong, wrong[:3] or r.stderr)
 
 # --- the rule is ask troid's: the same values taken, for the same numbers, and the same refused
 # The other balances are next to nothing there, so that none of them raises a high-water mark given below it (kunjancollective/troid#105)

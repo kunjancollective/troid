@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import random
 import sys
+from decimal import Decimal
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -236,6 +237,29 @@ def regressions():
       stop=59990)
     r("R8", "cut by the cap alone: n_cut", "bitfunded", "1step", {"v": "REDUCE", "cut": False, "cut_note": "n_cut"},
       riskPct=2)
+    # R10 (2026-12-29): a target in the decimals its coin needs. The figures are worked by hand: 0.0821 + 2 × 0.0006 = 0.0833.
+    # The first five are what the desk got wrong on Bitfunded's 1-Step at $100,000: 0.08, 0.08, 0.00, 1.24 and −0.30
+    def t(name, target, **k):
+        r("R10", name, "bitfunded", "1step", {"target": target}, **k)
+    t("long from 0.0821, cents would put it under the entry", 0.0833, entry=0.0821, stop=0.0815)
+    t("short from 0.0821", 0.0809, side=-1, entry=0.0821, stop=0.0827)
+    t("long from 0.00001234: the target, the stop distance and the fee per unit all read 0", 0.00001302, entry=0.00001234, stop=0.000012)
+    t("long from 1.2345: cents miss it by most of the stop distance", 1.2435, entry=1.2345, stop=1.23)
+    t("short from 0.5, stop at 0.9: 2R below is under zero, which no price reaches", -0.3, side=-1, entry=0.5, stop=0.9)
+    # a target at exactly zero; a cent above it; its own price the least of the three; its own distance from the entry the least
+    t("short from 0.5, stop at 0.75: 2R below is zero", 0.0, side=-1, entry=0.5, stop=0.75)
+    t("short from 0.5, stop at 0.745: a cent above zero", 0.01, side=-1, entry=0.5, stop=0.745)
+    t("short from 0.5, stop at 0.7499: a fiftieth of a cent above zero", 0.0002, side=-1, entry=0.5, stop=0.7499)
+    t("long from 100 with a target of 0.003R: cents would put it at the entry", 100.003, entry=100, stop=99, targetR=0.003)
+    # cheaper still, more decimals than the entry has, and where cents are enough
+    t("long from 0.0000000123", 0.0000000129, entry=0.0000000123, stop=0.000000012)
+    t("short from 0.61, stop at 0.6103: two decimals more than the stop has", 0.609625, side=-1, entry=0.61, stop=0.6103, targetR=1.25)
+    t("long from 61,000.5, a stop 0.6 away", 61001.7, entry=61000.5, stop=60999.9)
+    t("long from 2,431.17: 2,455.4876, written to the cent", 2455.4876, entry=2431.17, stop=2422.13, targetR=2.69)
+    # the review of the same day: cents that move it by exactly a hundredth of the stop distance; and an R of three decimals just past
+    # what a short can gain, where the note said "less than 1.24R" of a target 1.235R below that can't be reached
+    t("long from 31, stop at 30.75, 1.25R: 31.3125, written to the cent", 31.3125, entry=31, stop=30.75, targetR=1.25)
+    t("short from 0.5, stop at 0.905, 1.235R: a hair under zero", -0.000175, side=-1, entry=0.5, stop=0.905, targetR=1.235)
     return R
 
 
@@ -320,8 +344,8 @@ def pin_check(cases, FJ=None):
             if isinstance(want, (bool, str, list)) or want is None:
                 ok = g == want
             else:
-                places = len(repr(float(want)).split(".")[1]) if "e" not in repr(float(want)) else 0
-                tol = max(1e-6, 0.5 * 10 ** -places + 1e-9)
+                places = max(0, -Decimal(repr(float(want))).as_tuple().exponent)      # 1.302e-05 has 8
+                tol = max(min(1e-6, abs(want) / 1000), 0.5 * 10 ** -places + 1e-9)
                 if k in MONEY:
                     tol = min(tol, 0.0051)                  # a dollar figure to the cent, however it is written
                 ok = isinstance(g, (int, float)) and abs(g - want) <= tol

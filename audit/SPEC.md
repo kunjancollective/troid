@@ -232,6 +232,27 @@ before), isolated margin gets exactly one of these, by what stands second in tha
 - no liquidation and no limit above zero (F5 and R6): index.js.n_isolated_none, as before.
 Cross margin's note is unchanged.
 
+## The target on a cheap coin, 2026-12-29 (for the owner's review)
+
+**R10. A price is written to the decimals its coin needs.** No derivation changes, and model.py is untouched: target =
+E + s · tR · dist, as before. Only how a figure is written. Until now a target was written to cents, and a stop distance and
+a fee per unit to six decimals, whatever the coin cost: a long from 0.0821 with a stop at 0.0815 had a 2R target of 0.08,
+under its own entry, for 0.0833; one from 0.00001234 had a target of 0.00, a stop distance of 0 and a fee per unit of 0; and
+a short from 0.5 with a stop at 0.9 had a target of −0.30.
+- The target: to cents where those move it by no more than a hundredth of the least of dist, |target − E| (dist where that
+  is 0) and the target itself, exactly a hundredth included; otherwise to as many decimals as E or S has (read to 12 digits), and to more while it is
+  still moved further. Two decimals at least. The same figure in the working table (index.js.st_target), under the
+  readout's stop (index.js.s_tgt) and in the stop's glossary live line.
+- target ≤ E · 1e-7: no price is zero or less. index.js.v_target_none = "none above zero" in place of the figure in those
+  three places and, on a short, the note index.js.n_target_none = "this target can’t be reached: {r}R below the entry is at
+  or under zero, and no price is — with this stop a short can gain less than {most}R, before fees" ({r} = tR, {most} = E ÷
+  dist, rounded up to two decimals, or to as many as tR has where that is more, so it is never above tR). A long comes
+  there only on a target R below zero, and gets no note.
+- dist and fu, wherever they are shown: to six decimals, as before; to more, found the same way, where six move the figure
+  by more than a thousandth of itself.
+- E and S, where the desk repeats them: to six decimals, as before; to as many as were typed where that is more (12 digits).
+ask troid's size_trade and the MCP server's round a target by the same rule, so the three give one target for one trade.
+
 ## The audit's output (audit/run.py)
 
 web/public/audit.json:
