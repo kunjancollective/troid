@@ -368,7 +368,7 @@
     "\\bInstant\\b",
     "\\b55\\s?%",
     "Restricted Trading Practices|Excessive Risk Concentration",
-    "2026-(10-04|10-18|12-24)|\\b(4|18) Oct(ober)? 2026|\\bOct(ober)? (4|18),? 2026|\\b24 Dec(ember)? 2026|\\bDec(ember)? 24,? 2026"
+    "2026-(10-04|10-18|12-24|12-28)|\\b(4|18) Oct(ober)? 2026|\\bOct(ober)? (4|18),? 2026|\\b2[48] Dec(ember)? 2026|\\bDec(ember)? 2[48],? 2026"
    ],
    "none": [
     "\\b(payout|profit|split)\\b[^.\\n]{0,20}\\bcut\\b|\\bcut\\b[^.\\n]{0,30}\\b(payout|profit|split)\\b",

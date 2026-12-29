@@ -86,24 +86,31 @@ const CLAUSE_SUBJECT = {
   "5.4": /\b(?:KYC|identity|proof of (?:address|age|funds)|source of funds)\b/i,
   "6.2": /\b(?:(?:time|date) of purchase|already (?:bought|purchased)|(?:bought|purchased) (?:before|earlier|under))\b/i,
   "6.3": /\bTrader Stage accounts?\b|\bfunded accounts?\b|\b(?:per|each|every|same) (?:account )?size\b|\balready (?:bought|purchased)\b/i,
-  "7.3": /\b(?:disqualif\w*|reinstat\w*|forfeit\w*)\b/i,
-  "9.1": /\b(?:prohibited conduct|signals?|bots?|automat\w+|cop(?:y|ied|ies|ying)|mirror\w*|coordinat\w+|opposite|hedg\w+)\b/i,
+  "7.3": /\b(?:disqualif\w*|reinstat\w*|forfeit\w*|(?:end|close)[sd]? (?:an?|the|your) account)\b/i,
+  "9.1": /\b(?:prohibit\w*|restricted practices?|signals?|bots?|automat\w+|cop(?:y|ied|ies|ying)|mirror\w*|coordinat\w+|opposite|hedg\w+|scalp\w*|arbitrage|high-frequency|exploit\w*|front-running|manipulat\w*|account management|abusive)\b/i,
   "10.1": /\breview(?:s|ed)?\b/i,
-  "10.2": /\b(?:payout penalt\w*|warnings?|in proportion|any other breach|refus\w*|permanent(?:ly)?|ban(?:s|ned)?)\b/i,
+  "10.2": /\b(?:payout penalt\w*|warnings?|cancel\w*|withh[eo]ld\w*|in proportion|any other breach|refus\w*|permanent(?:ly)?|ban(?:s|ned)?)\b/i,
   "10.3": /\b(?:repa(?:y|ys|id|yment)|written demand)\b/i,
+  "10.4": /\b(?:expla(?:in|nation)\w*|rationale|documents?|respond\w*|asks? (?:about|for))\b/i,
   "10.5": /\bappeal(?:s|ed)?\b/i,
   "11.3": /\b(?:already (?:bought|purchased)|(?:bought|purchased) (?:before|earlier|under)|price (?:and|or) parameters?)\b/i,
   "12.2": /\b(?:refund\w*|reimburs\w*|fees? (?:back|comes?)|third (?:successful )?payout)\b/i,
   "12.3": /\b(?:refund\w*|reimburs\w*|prevails?)\b/i,
+  "14.1": /\b(?:KYC|identity (?:checks?|verification)|verif\w*)\b/i,
   "14.2": /\b(?:splits?|profit(?: is)? share[sd]?|shares? of (?:the )?profits?|performance rewards?)\b|\b(?:80|60)\s?%/i,
-  "25.2": /\b(?:amend\w*|continued use|accept(?:s|ed|ing|ance))\b/i,
+  "14.4": /\bwallets?\b/i,
+  "14.5": /\badjust(?:s|ed|ments?)?\b/i,
+  "14.6": /\b(?:payouts?|rewards?)\b[^.\n]{0,80}\b(?:caps?|capped|maximum)\b|\b(?:caps?|capped|maximum)\b[^.\n]{0,80}\b(?:payouts?|rewards?)\b/i,
+  "23.2": /\b(?:terminat\w*|suspend\w*|on notice|without (?:an?y? )?breach|(?:end|close)[sd]? (?:an?|the|your|any) account|validly earned)\b/i,
+  "25.1": /\bamend\w*/i,
+  "25.2": /\b(?:amend\w*|continued use|accept(?:s|ed|ing|ance)|takes? effect)\b/i,
   "28.1": /\b(?:Rules|prevails?|conflict\w*|disagree\w*|contradict\w*|documents?)\b/i };
 const TERMS_CLAUSES = Object.keys(CLAUSE_SUBJECT), ONE = `(?:${TERMS_CLAUSES.map((k) => k.replace(".", "\\.")).join("|")})(?![\\d(]|[.,:]\\d|\\s?[–-]\\s?\\d)`;
 const LISTED = new RegExp(`(?<![\\d.,$])\\b${ONE}(?:(?:,| and| or|, and|, or| &|;| to| on top of) ${ONE})*`, "g");
 // what stands right before a figure ("same size" and "copied trades" name a rule, not one)
 const FIGURE_BEFORE = new RegExp(`(?:[=≈~×÷+−]|\\b(?:ratios?|odds|payoffs?|multiples?|factors?|expectancy|averages?|wins?|loss(?:es)?|(?<!\\b(?:per|each|every|same|account) )sizes?|leverage|units?|lots?|contracts?|quantity|distance|width|stops?|risks?|` +
   `rewards?|reward-to-risk|margin|buffer|room|move|gains?|cushion|target|error|deviation|score|returns?|(?<!\\b(?:opposite|cop(?:y|ied|ying)|mirror(?:ed|ing)|coordinated|automated|hedged) )(?:positions?|trades?)|entry|exit|price|notional|budget|balance|equity|` +
-  `results?|figures?|numbers?|values?|answers?|total|count|streak|ATR|volatility|correlation|days?|hours?|R)(?: (?:is|of|at|to|under|over|below|above|around|near))?)[:\\s]*\\(?$`, "i");
+  `results?|figures?|numbers?|values?|answers?|total|count|streak|ATR|volatility|correlation|(?<!\\d )(?:days?|hours?)|R)(?: (?:is|of|at|to|under|over|below|above|around|near))?)[:\\s]*\\(?$`, "i");
 // how a bare citation is written: what comes before it with what may follow, or what it says
 const CITE_BEFORE = /(?:(?<![A-Za-z√])\((?:[^()\n]{0,60}[,;] ?)?|\[|\b(?:break(?:s|ing)?|broken?|(?:wording|text|words) of|(?:set out|found|listed|written) at|read|check|breach(?:es|ed|ing)?(?: of)?|violat(?:es?|ed|ing|ions? of)|lifts?|overrides?|against|under|per|see|by|from|(?:way|gets?|getting|work) (?:a?round)|in|look at|as) )$/i;
 const CITE_NEXT = /^(?:\s*(?:$|[,.;:)\]!?—–\n]|\((?!\d))|\s+(?:and|or|an?|any|no|you|if you want|the|for the|too|as well|because|since|which|read|bars?|prohibits?)\b)/i;
@@ -118,7 +125,7 @@ function clauseColumn(all, start, line) {
 }
 // A sentence about the trade itself (a coin, its stop, risk, loss, margin) states figures: there only "Terms 6.3", written out,
 // is a clause. "The largest position in ETH (6.3)" is a size, "under the Terms, 5.5 is the most ETH you can hold" too
-const TRADE = /\b(?:entry|stops?|stopped|quantity|margin|leverage|notional|los(?:es?|ing|s|ses)|risk(?:s|ed|ing)?|reward|R-multiple|budget|room|units?|coins?|exposure|(?:your|(?:is|be) the) size)\b/i,
+const TRADE = /\b(?:entry|stops?|stopped|quantity|margin(?! (?:limits?|penalt))|leverage|notional|(?<!\b(?:maximum|max|daily) )los(?:es?|ing|s|ses)(?! limits?)|risk(?:s|ed|ing)?(?! management)|reward|R-multiple|budget|room|units?|coins?|exposure|(?:your|(?:is|be) the) size)\b/i,
   COIN = /\b(?!VPN|KYC|FAQ|RTP|UTC|USA|UAE)[A-Z]{3,5}\b|\dR\b/;
 function inTrade(all, i, n) {
   const line = all.slice(all.lastIndexOf("\n", i - 1) + 1, i), from = Math.max(0, ...[...line.matchAll(/[.!?] /g)].map((m) => m.index + 1));
@@ -180,4 +187,4 @@ function unsupportedNumbers(text, allowedTexts, allowedNums) {
   return out;
 }
 
-module.exports = { arithTokens, arithParse, arithSides, arithHolds, MATHY, PUBLISHED_NUMBERS, TERMS_CLAUSES, numbersIn, toolNumbers, unsupportedNumbers };
+module.exports = { CLAUSES, arithTokens, arithParse, arithSides, arithHolds, MATHY, PUBLISHED_NUMBERS, TERMS_CLAUSES, numbersIn, toolNumbers, unsupportedNumbers };

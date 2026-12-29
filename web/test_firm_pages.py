@@ -144,7 +144,7 @@ for page, k in site_build.FIRM_PAGES.items():
 
     # the funded stage, the rules no compare row holds, the countries, the conflicts, the changes
     more = section(s, "more")
-    for x, lab in (("trader_stage_rule", "trader_stage"), ("concentration_limit", "margin"), ("payouts_note", "payouts"), ("payout_review", "review"), ("kyc", "kyc"), ("earlier_challenges", "earlier")):
+    for x, lab in (("trader_stage_rule", "trader_stage"), ("concentration_limit", "margin"), ("hold_counted", "hold"), ("payouts_note", "payouts"), ("payout_review", "review"), ("kyc", "kyc"), ("earlier_challenges", "earlier"), ("prohibited_strategies", "prohibited")):
         c, row = gen_compare.cite(f, x), f'<span class="l">{T("firm.more." + lab)}</span>'
         if not (c and f.get(x)):
             ok(f"{page}: no {lab} row: none recorded with a source", row not in more)
@@ -155,20 +155,26 @@ for page, k in site_build.FIRM_PAGES.items():
            bool(got) and html.unescape(got[1]) == f[x] and html.unescape(got[2]).startswith(f"Computed from {f['name']} " + ("" if firmwide else T.data(f["compare_product"]["label"]) + " ") + "rules as published on ")
            and html.unescape(c["c"]) in html.unescape(got[2]) and all(d in got[2] for d in c["o"]), got and got.groups())
     # every row, by its label and in this order: a row lost, moved or mislabelled shows here. Written out, not read from en.json
-    want = {"bitfunded": ["Funded stage", "Margin limit", "Payouts", "Payout review", "Identity checks", "Challenges bought earlier", "Countries"],
+    want = {"bitfunded": ["Funded stage", "Margin limit", "How the hold limit is counted", "Payouts", "Payout review", "Identity checks", "Challenges bought earlier", "Banned strategies", "Countries"],
             "brightfunded": ["Funded stage", "Banned strategies", "Countries"]}.get(k, [])
     labels = re.findall(r'<span class="l">(.*?)</span>', more)
     ok(f"{page}: the rules no compare row holds, in order: {', '.join(want) or 'none'}", labels == want, labels)
     if k == "bitfunded":
+        ok("firms/bitfunded: the hold limit is counted in exact hours, as its FAQ says", '<span class="l">How the hold limit is counted</span><span class="v">in exact hours</span>' in more)
         ok("firms/bitfunded: none of them is credited to one product", "Computed from Bitfunded rules as published on" in more and not re.search(r"Computed from Bitfunded (?!rules)", more))
         ok("firms/bitfunded: Instant's one-pair rule is in the consistency row, not pending, read 2026-12-28",
            re.search(r'<span class="l">' + re.escape(K_.J["row_consistency_rule"]) + r'</span><span class="v">None on the 1-Step\. On Instant, no single pair can make up 60% or more of net profit in a payout period[^<]*</span></div><div class="pv">[^<]*2026-12-28', s) is not None)
+    ok(f"{page}: a rule in sentences takes the whole width and reads from the start of the line", "#more .r .v{flex:1 0 100%;margin:2px 0 0;text-align:start" in s)
     ok(f"{page}: the opening line doesn't claim to be everything troid holds", "Every rule" not in s and "The rules troid has recorded for " + html.escape(f["name"]) in s)
     cf = f.get("_conflicts_found") or []
     if cf:
         con = section(s, "conflicts")
         ok(f"{page}: its {len(cf)} conflicts under their own heading, each with what troid shows",
            f"<h2>{T('compare.conflicts.h', firm=html.escape(f['name']), n=len(cf))}</h2>" in con and con.count("<li>") == len(cf))
+        if k == "bitfunded":      # the one logged on 2026-12-28, whole: a side lost, or troid showing the looser figure, reads wrong here
+            pay = [html.unescape(re.sub(r"<[^>]+>", "", li)) for li in re.findall(r"<li>(.*?)</li>", con, re.S) if "How often Instant Funding pays out" in li]
+            ok("firms/bitfunded: how often Instant pays out: the FAQ's one a month, the help centre's two in 30 days, and troid's one a month, the stricter",
+               len(pay) == 1 and all(w in pay[0] for w in ("'one payout a month from the start'", "'a maximum of two (2) payouts every 30 days using same Challenge', with no exception for Instant", "one a month: the stricter", "ask Bitfunded")), pay)
     else:
         ok(f"{page}: no conflicts logged, no conflicts section", 'id="conflicts"' not in s)
     ch = section(s, "changes")
@@ -176,6 +182,9 @@ for page, k in site_build.FIRM_PAGES.items():
     ok(f"{page}: every rule change troid logged ({len(rc)}), each with its date",
        ch.count("<li>") == len(rc) and all(f'<span class="d">{c["date"]}</span>' in ch for c in rc)
        if rc else T("firm.changes.none") in ch)
+    if k == "bitfunded":
+        ok("firms/bitfunded: the log says which breach disqualifies by itself, and that any other one may",
+           "only a breach of the daily or maximum loss disqualifies an account automatically, and for any other breach Bitfunded may (7.3)" in html.unescape(ch) and "the margin limit counts every open position together, not one trade or correlated trades" in html.unescape(ch), ch[:300])
 
     # the claim check, and troid's compare linking the page
     found = claim_check.e1_page(page, claim_check.allow_list())

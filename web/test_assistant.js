@@ -467,26 +467,53 @@ for (const v of ["live", "candidate", "patch"]) {
   const four = plan({ margin_pct_of_capital: 20, open_trades: 4 }), w = four.of[0] || {};
   ok(`${v}: 20% margin with 4 open positions is not clear (it read clear until 2026-12-28): together they use 80%, a "60% payout penalty"; the total is asked for, from RTP s.2 and s.3, read 2026-12-28`,
      !four.clear && !four.ok && four.of.length === 1 && w.severity === "warning" && /4 are open, and only 20% is given.*together they use 80%, in a range the firm gives as "60% payout penalty"/.test(w.detail)
-     && /^total_margin_pct_of_capital/.test(w.needs) && /Restricted Trading Practices s\.2, s\.3$/.test(w.sources[0].document) && /restricted-trading-practices/.test(w.sources[0].url) && w.sources[0].read_on === "2026-12-28"
+     && /^total_margin_pct_of_capital.*\. If 20% is already all of them together, give it there alone, without margin_pct_of_capital$/.test(w.needs) && /Restricted Trading Practices s\.2, s\.3$/.test(w.sources[0].document) && /restricted-trading-practices/.test(w.sources[0].url) && w.sources[0].read_on === "2026-12-28"
+     && w.sources[0].rule === "concentration: the margin limit on all open positions together, under 65%"
      && /isn't clear until the margin of all of them together is known\.$/.test(w.detail), four);
   const given = plan({ margin_pct_of_capital: 20, open_trades: 4, total_margin_pct_of_capital: 80 }), fits = plan({ margin_pct_of_capital: 20, open_trades: 4, total_margin_pct_of_capital: 50 }), same = plan({ margin_pct_of_capital: 20, open_trades: 4, total_margin_pct_of_capital: 20 });
-  ok(`${v}: with the total given, the ladder is read on it: 80% is the penalty, 50% is clear; a total no larger than the one trade's margin isn't taken as one`,
+  const under65 = (x, m) => x.clear && x.ok && x.of.length === 1 && x.of[0].severity === "info" && x.of[0].detail === `Margin at ${m}% of the account, all open positions together, is under the 65% where this product's ladder starts.` && /s\.2, s\.3$/.test(x.of[0].sources[0].document);
+  ok(`${v}: with the total given, the ladder is read on it: 80% is the penalty, from both sections; 50% is clear, and says under what; a total no larger than the one trade's margin isn't taken as one`,
      !given.clear && given.of.length === 1 && given.of[0].severity === "penalty" && /^Margin at 80% of the account, all open positions together, .*"60% payout penalty"/.test(given.of[0].detail)
-     && fits.clear && fits.ok && !fits.of.length && !same.clear && same.of[0].severity === "warning" && /^The total given, 20%, is no more than this one trade's margin/.test(same.of[0].detail)
+     && given.of[0].sources.length === 2 && /^concentration ladder: payout penalties from 65%/.test(given.of[0].sources[0].rule) && /s\.2, s\.3$/.test(given.of[0].sources[1].document) && under65(fits, 50) && !same.clear && same.of[0].severity === "warning" && /^The total given, 20%, is no more than this one trade's margin/.test(same.of[0].detail)
      && /If 20% is already all of them together, give it there alone, without margin_pct_of_capital$/.test(same.of[0].needs), [given, fits, same]);
   const uncounted = plan({ margin_pct_of_capital: 20, total_margin_pct_of_capital: 80 }), fine = plan({ margin_pct_of_capital: 20, total_margin_pct_of_capital: 50 }), under = plan({ margin_pct_of_capital: 70, open_trades: 1, total_margin_pct_of_capital: 10 });
   ok(`${v}: a total given without a count is read as all of them together; one under the trade's own margin never hides it`,
-     !uncounted.clear && /^Margin at 80% of the account, all open positions together,/.test(uncounted.of[0].detail) && fine.clear && !fine.of.length && !under.clear && under.of[0].severity === "penalty" && /^Margin at 70% /.test(under.of[0].detail), [uncounted, fine, under]);
+     !uncounted.clear && /^Margin at 80% of the account, all open positions together,/.test(uncounted.of[0].detail) && under65(fine, 50) && !under.clear && under.of[0].severity === "penalty" && /^Margin at 70% of the account, this trade alone, is/.test(under.of[0].detail), [uncounted, fine, under]);
+  // a total smaller than the one trade's own can't be all of them, whatever the count: 60% and "20% in all" read clear until 2026-12-29
+  const small = [undefined, 1, 3].map((open_trades) => plan({ margin_pct_of_capital: 60, open_trades, total_margin_pct_of_capital: 20 }));
+  ok(`${v}: a total under this trade's own margin isn't taken as all of them, whether 1 or 3 are open or nobody said: not clear, with what they use if it is the others'`,
+     small.every((x) => !x.clear && !x.ok && x.of.length === 1 && x.of[0].severity === "warning" && /^The total given, 20%, is less than this one trade's own 60%.*all of them together use 80%, in a range the firm gives as "60% payout penalty"; this product's ladder starts at 65%\. The plan isn't clear/.test(x.of[0].detail)
+       && x.of[0].needs === "total_margin_pct_of_capital: the margin of every open position together, this trade included, as a percent of the account"), small);
   const half = [[50, "1step"], [60, "1step"], [52, "instant"]].map(([m, product]) => plan({ product, margin_pct_of_capital: m, open_trades: 1 }));
   ok(`${v}: one trade above half the margin, under its ladder's start, is clear and says the firm's own example; at half it says nothing`,
      half.every((x) => x.clear && x.ok) && !half[0].of.length && half.slice(1).every((x) => x.of.length === 1 && x.of[0].severity === "info" && /"the majority of account margin" in a single trade, fees included/.test(x.of[0].detail)), half);
   ok(`${v}: a product by another name ("1-Step", "Instant") is an error that lists the names, never a clear plan`, ["1-Step", "Instant", "2step"].every((product) => { const x = run("check_compliance", { firm: "bitfunded", product, margin_pct_of_capital: 60 });
      return /^unknown product for Bitfunded\. options: 1step, 2step_s1/.test(x.error || "") && !("clear" in x); }));
   const inst = plan({ product: "instant", margin_pct_of_capital: 30, open_trades: 2 }), low = plan({ margin_pct_of_capital: 10, open_trades: 3 }), most = plan({ product: "2step_s1", margin_pct_of_capital: 30, open_trades: 5 }), alone = plan({ margin_pct_of_capital: 70, open_trades: 3 });
-  ok(`${v}: the Instant's own ladder (2 at 30%: a "50% payout penalty" from 55%); 3 at 10% is under the start and still not clear; 5 at 30% is more than the account has; one trade at 70% is a penalty before the others count`,
+  ok(`${v}: the Instant's own ladder (2 at 30%: a "50% payout penalty" from 55%); 3 at 10% is under the start and still not clear; 5 at 30% is more than the account has; 70% with 3 open is a "50% payout penalty" only if it is all 3 together, and the total is asked for`,
      /together they use 60%, in a range the firm gives as "50% payout penalty"; this product's ladder starts at 55%/.test(inst.of[0].detail) && !inst.clear
      && /together they use 30%, under the 65% where this product's ladder starts/.test(low.of[0].detail) && !low.clear && /150%, more than the account has/.test(most.of[0].detail) && !most.clear
-     && alone.of[0].severity === "penalty" && /^Margin at 70% of the account in this trade alone, before the other open positions, .*"50% payout penalty"/.test(alone.of[0].detail) && !alone.clear, [inst, low, most, alone]);
+     && alone.of[0].severity === "penalty" && /^Margin at 70% of the account, if that is all 3 together, is in a range the firm gives as "50% payout penalty"\..* If it is this trade alone, the others add to it and the penalty can be higher: it isn't settled until the margin of all of them together is known\.$/.test(alone.of[0].detail)
+     && /^total_margin_pct_of_capital.*\. If 70% is already all of them together, give it there alone, without margin_pct_of_capital$/.test(alone.of[0].needs) && !alone.clear, [inst, low, most, alone]);
+  const last = plan({ margin_pct_of_capital: 97, open_trades: 3 });
+  ok(`${v}: at the ladder's last step nothing is left to settle: 97% with 3 open is its "70% payout penalty" either way, and no total is asked for`,
+     /^Margin at 97% of the account, whether that is this trade alone or all 3 together, is in a range the firm gives as "70% payout penalty"\. This product's ladder starts at 65%\.$/.test(last.of[0].detail) && !last.of[0].needs && !last.clear, last);
+  // "3 trades open, 60% of my margin in all": the count and one figure. It isn't one trade above half; the total is asked for, and given alone it is clear
+  const inAll = plan({ margin_pct_of_capital: 60, open_trades: 3 }), inAll2 = plan({ open_trades: 3, total_margin_pct_of_capital: 60 });
+  ok(`${v}: one figure with several open is never called one trade's majority; given again as the total alone, it is clear`, !inAll.clear && inAll.of.length === 1 && inAll.of[0].severity === "warning" && !/majority/.test(JSON.stringify(inAll))
+     && /If 60% is already all of them together, give it there alone, without margin_pct_of_capital$/.test(inAll.of[0].needs) && under65(inAll2, 60), [inAll, inAll2]);
+  // "70%" for 70 read as nothing given, and clear
+  ok(`${v}: a percent sign in the figure is read: "70%" is 70, on a product with a ladder and on one without, and in the total; a word is still no figure`,
+     JSON.stringify(plan({ margin_pct_of_capital: "70%", open_trades: 1 })) === JSON.stringify(plan({ margin_pct_of_capital: 70, open_trades: 1 })) && !plan({ margin_pct_of_capital: "70 %", open_trades: 1 }).clear && !plan({ product: "express", margin_pct_of_capital: "70%" }).clear
+     && !plan({ open_trades: 4, total_margin_pct_of_capital: "80%" }).clear);
+  const vague = [plan({ margin_pct_of_capital: "a lot", open_trades: 1 }), plan({ product: "express", margin_pct_of_capital: "about 70%", open_trades: 1 }), plan({ margin_pct_of_capital: 20, open_trades: "a few" })];
+  ok(`${v}: a figure that isn't a number ("a lot", "about 70%", "a few" open) is said and asked for again, never read as none given and clear`,
+     vague.every((x, i) => !x.clear && !x.ok && x.of[0].severity === "warning" && x.of[0].detail.startsWith(`Not a number as given: ${i < 2 ? "this trade's margin" : "how many are open"}.`) && x.of[0].needs === (i < 2 ? "margin_pct_of_capital" : "open_trades") + ", as a number" && x.of.every((f) => !/^No margin given/.test(f.detail))), vague);
+  const none = plan({ margin_pct_of_capital: 20, open_trades: 4, total_margin_pct_of_capital: 0 });
+  ok(`${v}: a total or a count of 0 is none given, not a total of nothing`, JSON.stringify(none) === JSON.stringify(four) && JSON.stringify(plan({ margin_pct_of_capital: 20, open_trades: 0 })) === JSON.stringify(plan({ margin_pct_of_capital: 20 })), none);
+  const breach = run("check_compliance", { firm: "bitfunded", margin_pct_of_capital: 60, open_trades: 6, symbol: "BTCUSDT", hold_days: 10.004 }), days = breach.findings.filter((f) => /^RTP s\.[13]$/.test(f.rule));
+  ok(`${v}: with no product given the 1-Step's own ladder is read; more than 5 open is a breach; a hold just past the limit is never "10.0 days exceeds"`,
+     breach.product === "1step" && breach.findings.some((f) => /this product's ladder starts at 65%/.test(f.detail)) && days.length === 2 && days.every((f) => f.severity === "breach") && days.some((f) => /^6 simultaneous trades exceeds the 5 cap/.test(f.detail)) && days.some((f) => /^Position held 10\.004 days exceeds the 10-day maximum/.test(f.detail)), breach);
   const single = plan({ margin_pct_of_capital: 20, open_trades: 1 }), unsaid = plan({ margin_pct_of_capital: 20 }), blank = plan({ open_trades: 4 });
   ok(`${v}: one open position is checked as before; how many is assumed when it isn't given, and a missing margin with several open is said, both as information`,
      single.clear && single.ok && !single.of.length && unsaid.clear && unsaid.ok && unsaid.of.length === 1 && unsaid.of[0].severity === "info" && /^Checked as the only open position/.test(unsaid.of[0].detail) && /s\.2, s\.3$/.test(unsaid.of[0].sources[0].document)
@@ -494,39 +521,63 @@ for (const v of ["live", "candidate", "patch"]) {
   // The help centre heads its ladders "2-Step & 1-Step" and "Instant Funding", and the FAQ's 65% names every account type: how
   // those apply to the Express and to an account funded after a challenge is the owner's to say, so until then these answer
   // as they did, a total given or not
-  ok(`${v}: the Express and the accounts funded after a challenge answer as before 2026-12-28: no ladder recorded, never "clear" from 65%`,
+  ok(`${v}: the Express and the accounts funded after a challenge answer as before 2026-12-28: no ladder recorded, never "clear" from 65%, and why is said`,
      ["express", "trader_1step", "trader_express", "trader_2step"].every((pk) => { const a = plan({ product: pk, margin_pct_of_capital: 70, open_trades: 1 }), b = plan({ product: pk, margin_pct_of_capital: 20, open_trades: 4 });
        const c = plan({ product: pk, margin_pct_of_capital: 20, open_trades: 4, total_margin_pct_of_capital: 80 }), d = plan({ product: pk, open_trades: 4, total_margin_pct_of_capital: 80 });
-       return !a.clear && b.clear && c.clear && d.clear && [a, b, c, d].every((x) => x.of.length === 1 && x.of[0].severity === "info" && /^No concentration ladder recorded for this product/.test(x.of[0].detail)); }));
-  const T5 = { concentration: ["concentration_limit"], payouts: ["payouts_note", "payout_review"], kyc: ["kyc"], earlier_challenges: ["earlier_challenges"], funded_stage: ["trader_stage_rule", "payout_review"] };
+       return !a.clear && b.clear && c.clear && d.clear && [a, b, c, d].every((x) => x.of.length === 1 && x.of[0].severity === "info" && /^No concentration ladder recorded for this product/.test(x.of[0].detail))
+         && / doesn't call a plan clear from 65%, where the 2-Step and 1-Step ladder starts\.$/.test(a.of[0].detail) && !/doesn't call a plan clear/.test(b.of[0].detail); }));
+  const T5 = { concentration: ["concentration_limit"], payouts: ["payouts_note", "payout_review"], kyc: ["kyc"], earlier_challenges: ["earlier_challenges"], funded_stage: ["trader_stage_rule", "payout_review"], restricted_practices: ["prohibited_strategies"] };
   const ex = Object.fromEntries(Object.keys(T5).map((t) => [t, run("explain_rule", { topic: t })]));
-  ok(`${v}: explain_rule states the margin limit, payouts and their review, identity checks, challenges bought earlier and what disqualifies in firms.json's own words, each with its document read 2026-12-28`,
+  ok(`${v}: explain_rule states the margin limit, payouts and their review, identity checks, challenges bought earlier, what disqualifies and what is prohibited in firms.json's own words, each with its document read 2026-12-28`,
      Object.entries(T5).every(([t, ks]) => /^SOURCED/.test(ex[t].tier) && ks.every((k, i) => F[k].length > 80 && ex[t].explanation.includes(F[k]) && ex[t].sources[i].read_on.includes("2026-12-28") && F.provenance.fields[k].src.some((j) => F.provenance.sources[j].read_on === "2026-12-28")))
-     && ex.funded_stage.see_also.join() === "payouts,kyc,earlier_challenges" && !/Any Trader Stage breach/.test(JSON.stringify(ex)), ex);
-  const DOC = { concentration_limit: ["s.2, s.3", "restricted-trading-practices"], payouts_note: ["FAQ; help centre — How to withdraw?, Restricted Trading Practices s.4", "frequently-asked-questions", "how-to-withdraw", "restricted-trading-practices"],
-    payout_review: ["s.8; Terms of Use 10.1, 10.2, 10.3, 10.5", "restricted-trading-practices", "terms-of-use"], kyc: ["How to withdraw?; Terms of Use 5.4", "how-to-withdraw", "terms-of-use"], earlier_challenges: ["Terms of Use 6.2, 6.3, 11.3, 12.3, 25.2", "terms-of-use"],
-    trader_stage_rule: ["Challenge & Trader Stage; Terms of Use 7.3, 10.2", "challenge-and-trader-stage", "terms-of-use"] };
+     && ex.payouts.see_also.join() === "kyc" && ex.earlier_challenges.see_also.join() === "min_days,strategy_switching" && ex.funded_stage.see_also.join() === "payouts,kyc,earlier_challenges,restricted_practices" && ex.restricted_practices.see_also.join() === "funded_stage,payouts,concentration,hold_limit" && run("explain_rule", { topic: "accounts" }).see_also.join() === "funded_stage"
+     && ["funded_stage", "restricted_practices", "accounts"].every((t) => run("explain_rule", { topic: t }).see_also.every((x) => !run("explain_rule", { topic: x }).error)) && !/Any Trader Stage breach/.test(JSON.stringify(ex)), ex);
+  const DOC = { concentration_limit: ["s.2, s.3", "restricted-trading-practices"], payouts_note: ["FAQ; help centre — How to withdraw?, Restricted Trading Practices s.4; Terms of Use 14.1, 14.4, 14.5", "frequently-asked-questions", "how-to-withdraw", "restricted-trading-practices", "terms-of-use"],
+    payout_review: ["s.5, s.8, How to withdraw?; Terms of Use 10.1, 10.2, 10.3, 10.4, 10.5", "restricted-trading-practices", "how-to-withdraw", "terms-of-use"], prohibited_strategies: ["Terms of Use 9.1", "terms-of-use"], kyc: ["How to withdraw?; Terms of Use 5.4", "how-to-withdraw", "terms-of-use"], earlier_challenges: ["Terms of Use 6.2, 6.3, 11.3, 12.3, 25.1, 25.2; its Terms before 8 December 2026", "terms-of-use", "terms-of-use", "terms-of-use"],
+    trader_stage_rule: ["Challenge & Trader Stage; Terms of Use 7.3, 10.2, 23.2, sections 5 and 13", "challenge-and-trader-stage", "terms-of-use"] };
   ok(`${v}: and each of those sources is the page the rule is on, and no other; the margin limit's topic also cites s.2, and what disqualifies says floating losses count, from their own source`,
      Object.entries(T5).every(([t, ks]) => ks.every((k, i) => { const c = ex[t].sources[i], [sec, ...pages] = DOC[k]; return c.document_section.endsWith(sec) && c.urls.length === pages.length && pages.every((p) => c.urls.some((u) => u.includes(p))); }))
      && ex.concentration.sources.some((c) => c.rule === "RTP s.2" && c.read_on === "2026-12-28") && ex.funded_stage.sources.some((c) => /^floating losses count/.test(c.rule)), Object.fromEntries(Object.keys(T5).map((t) => [t, ex[t].sources])));
-  ok(`${v}: a topic that states firms.json's sentences says so, and one that doesn't says its text is troid's own`, Object.keys(T5).every((t) => /Its rule sentences are firms\.json's own/.test(ex[t].tier)) && /The explanation text is troid's own/.test(run("explain_rule", { topic: "reset" }).tier));
+  // the line shown under an answer for each rule: what a check on the answer looks for there, and what the reader sees of the rule
+  const LINE = { kyc: ["kyc", "identity checks, and the payout or fee refund that waits for one"], payouts: ["payout_review", "payout review: when it comes, what Bitfunded may ask for, trading without a stop loss or take profit, the 50% penalty on profit for a restricted practice, repaying a payout or fee refund, and the appeal"],
+    earlier_challenges: ["earlier_challenges", "a challenge already bought: price (entry fee), target, daily and maximum loss (drawdown), leverage and split; the refund (the current Terms prevail); payout limits, restricted practices and identity checks left open; the older minimum of 5 trading days"],
+    restricted_practices: ["prohibited_strategies", "what trading is prohibited: a second or shared profile, hedging and opposite positions, copied or coordinated trading, bots, exploiting prices or the simulation, signals and account management, going past the limits on margin concentration, holding time and open positions, and too few closed trades in a payout period"] };
+  ok(`${v}: the source line under each of those says what the rule is, in its own words`, Object.entries(LINE).every(([t, [k, w]]) => ex[t].sources[T5[t].indexOf(k)].rule === w)
+     && /; what disqualifies an account or closes them all, the payout and fee refund it then loses, and an account ended without a breach$/.test(ex.funded_stage.sources[0].rule)
+     && JSON.stringify(run("explain_rule", { topic: "hold_limit" }).sources.map((c) => c.rule).slice(0, 2)) === JSON.stringify(["hold limit: majors 10 days, other crypto 7, TradFi 5", "the hold limit is counted in exact hours"])
+     && ex.concentration.sources[0].rule === "concentration: the margin limit on all open positions together, where payout penalties start (65% on the 2-Step and 1-Step, 55% on Instant) and what they are (50% to 70%)"
+     && ex.payouts.sources[0].rule === "payouts: how many, how often, the Profit-Sharing Day (open positions are closed that day), the closed trades each needs, and what Instant asks for (5% profit from the second payout; a pair at 60% of net profit brings a 50% penalty); the identity check and the wallet a payout needs, and the balance adjusted after it", Object.keys(LINE).map((t) => ex[t].sources.map((c) => c.rule)));
+  // the older Terms were read on two days before the current ones: three read dates in one line read "a, b and c"
+  ok(`${v}: the source line on earlier challenges gives each day a version of the Terms was read, in order`, ex.earlier_challenges.sources[0].read_on.join() === "2026-09-23,2026-10-18,2026-12-28"
+     && handler._withSources("No. (Terms 11.3, read 2026-12-28)", "en", [{ name: "explain_rule", input: {}, result: ex.earlier_challenges }], v).includes("its Terms before 8 December 2026, read 2026-09-23, 2026-10-18 and 2026-12-28\n"), ex.earlier_challenges.sources);
+  ok(`${v}: a topic that states firms.json's sentences says so, and one that doesn't says its text is troid's own`, Object.keys(T5).every((t) => /Its rule sentences are firms\.json's own; the rest of the text is troid's, its formulas are DERIVED, and the firm's own documents govern\.$/.test(ex[t].tier)) && /The explanation text is troid's own/.test(run("explain_rule", { topic: "reset" }).tier));
   ok(`${v}: no explanation is left with an unfilled {field}`, run("explain_rule", { topic: "?" }).error.replace(/^.*options: /, "").split(", ").every((t) => !/[{}]/.test(run("explain_rule", { topic: t }).explanation)));
   ok(`${v}: payouts, the other conditions: the Profit-Sharing Day, closed trades (2, 3 on Instant) and Instant's one-pair rule, as firms.json has them, each said once`,
      new RegExp(`needs closed trades in its period, ${F.min_closed_trades_per_stage}, or ${F.min_closed_trades_instant} on Instant`).test(ex.payouts.explanation) && ex.payouts.explanation.split("closed trades in its period").length === 2
-     && /waits for the Profit-Sharing Day: by default 30 days after the first trade, then 30 days after each withdrawal; the trader can set it from 2 to 60\. All open trades are closed that day/.test(ex.payouts.explanation) && /no single pair may make up 60% or more.*50% penalty on the withdrawable profit/.test(ex.payouts.explanation)
-     && /no single pair can make up 60% or more.*50% penalty on the withdrawable profit/.test(F.consistency_rule), ex.payouts);
+     && /waits for the Profit-Sharing Day: by default 30 days after the first trade, then 30 days after each withdrawal; the trader can set it from 2 to 60 days, and move it up to three times in any 30 days\. All open trades are closed that day/.test(ex.payouts.explanation) && /no single pair may make up 60% or more.*50% penalty on the withdrawable profit/.test(ex.payouts.explanation)
+     && /On Instant no single pair may/.test(ex.payouts.explanation) && /^Instant only: no single pair can make up 60% or more.*50% penalty on the withdrawable profit/.test(F.consistency_rule), ex.payouts);
+  // each label says its rule's own figures (the checks on an answer look for them there): held here to the record
+  const label = (t, k) => ex[t].sources[T5[t].indexOf(k)].rule, S5 = Object.fromEntries(["1step", "express", "2step", "instant"].map((k) => [k, F.products[k === "instant" ? "instant" : "trader_" + k]]));
+  ok(`${v}: the figures in those labels are the record's: the Trader Stage's limits and splits, the margin limit and its steps, Instant's two conditions, the review's penalty`,
+     label("funded_stage", "trader_stage_rule").includes(`(${S5["1step"].daily_pct}% and ${S5["1step"].max_pct}% after the 1-Step, ${S5.express.daily_pct}% and ${S5.express.max_pct}% after the Express, ${S5["2step"].daily_pct}% and ${S5["2step"].max_pct}% after the 2-Step, ${S5.instant.daily_pct}% and ${S5.instant.max_pct}% on Instant), split (${S5["1step"].split}, ${S5.instant.split} on Instant)`)
+     && S5.express.split === S5["1step"].split && S5["2step"].split === S5["1step"].split && /^\d\d%$/.test(S5.instant.split)
+     && label("concentration", "concentration_limit").includes(`(${F.concentration_penalty_ladder["1step"][0][0]}% on the 2-Step and 1-Step, ${F.concentration_penalty_ladder.instant[0][0]}% on Instant) and what they are (${F.concentration_penalty_ladder.instant[0][1]}% to ${F.concentration_penalty_ladder.instant.at(-1)[1]}%)`)
+     && /5% profit from the second payout; a pair at 60% of net profit brings a 50% penalty/.test(label("payouts", "payouts_note")) && /5% profit required from the second payout/.test(F.payouts_note) && /60% or more.*50% penalty/.test(F.consistency_rule)
+     && /50% penalty on profit for a restricted practice/.test(label("payouts", "payout_review")) && /brings a 50% penalty on the profit/.test(F.payout_review), [ex.funded_stage.sources, ex.concentration.sources, ex.payouts.sources]);
   const other = run("firm_rules", { firm: "bitfunded", product: "instant" }).other_rules.topics;
   ok(`${v}: firm_rules names the rules explain_rule holds, and each is one of its topics; no other firm's does`, Object.keys(other).sort().join() === Object.keys(T5).sort().join()
+     && run("firm_rules", { firm: "bitfunded", product: "instant" }).other_rules.note === "explain_rule states each of these with its source" && other.payouts === "how often, and what a payout needs" && other.kyc === "identity checks" && other.concentration === "the margin of all open positions together"
+     && other.earlier_challenges === "a challenge bought before the Terms changed" && other.funded_stage === "what disqualifies an account" && other.restricted_practices === "what trading the firm prohibits"
      && Object.keys(other).every((t) => !run("explain_rule", { topic: t }).error) && !("other_rules" in run("firm_rules", { firm: "crypto_fund_trader", product: "1phase" })), other);
   ok(`${v}: firm_rules reads the ladder on every open position together, never on one trade alone`, ["1step", "2step_s1", "2step_s2", "instant"].every((pk) => { const r0 = run("firm_rules", { firm: "bitfunded", product: pk }).concentration_ladder.reading;
-     return /used by every open position together, not one trade alone/.test(r0) && !/correlated|Exposure Level/.test(r0); }));
+     return /used by every open position together, not one trade alone/.test(r0) && / what the firm says it carries\. Give each step in the firm's own words \(firm_wording, e\.g\. "50% payout penalty"\), with its range; never call it a cut/.test(r0) && !/correlated|Exposure Level/.test(r0); }));
 }
 { const raw = (...p) => fs0.readFileSync(path0.join(__dirname, "..", ...p));
   ok("the copies ask troid and the site read are the originals, byte for byte: firms.json and METHODOLOGY.md; and the day's reading is in the rule log",
      raw("firms.json").equals(raw("web", "context", "firms.json")) && raw("METHODOLOGY.md").equals(raw("web", "public", "METHODOLOGY.md")) && JSON.parse(raw("firms.json")).bitfunded.rule_changes.some((c) => c.date === "2026-12-28"));
   const P = handler._promptFirms().bitfunded, F = JSON.parse(fs0.readFileSync(path0.join(__dirname, "..", "firms.json"), "utf8")).bitfunded;
-  ok("the prompt's firms data: Bitfunded's whole payout rule in place of the bare 2 per 30 days (Instant gets one a month), the margin limit, identity checks and challenges bought earlier",
-     ["payouts_note", "concentration_limit", "kyc", "earlier_challenges", "trader_stage_rule"].every((k) => P[k] === F[k] && typeof F[k] === "string") && !("payouts_per_30d" in P));
+  ok("the prompt's firms data: Bitfunded's whole payout rule in place of the bare 2 per 30 days (Instant gets one a month), its review, the margin limit, identity checks and challenges bought earlier",
+     ["payouts_note", "payout_review", "concentration_limit", "kyc", "earlier_challenges", "trader_stage_rule"].every((k) => P[k] === F[k] && typeof F[k] === "string") && !("payouts_per_30d" in P));
   // a right answer on each rule passes every check the service makes, with the tool's source under it; a wrong date, or a
   // clause's number used as a figure, still comes back
   const log = (t) => [{ name: "explain_rule", input: { topic: t }, result: handler._runTool("explain_rule", { topic: t }, "live") }], notes = (x, t) => handler._lintNotesFor(x, "live", log(t), "q", "q");
@@ -545,10 +596,95 @@ for (const v of ["live", "candidate", "patch"]) {
     ["funded_stage", "A restricted practice found at a payout review brings a 50% penalty on the profit you could withdraw (Restricted Trading Practices s.8, read 2026-12-28)."],
     ["funded_stage", "The daily and the maximum loss disqualify an account automatically; for any other breach Bitfunded may (Terms of Use 7.3, read 2026-12-28). A payout not yet paid is forfeited."],
     ["earlier_challenges", "A change to a product's price or parameters doesn't affect a challenge already bought (Terms 11.3, read 2026-12-28), except for legal, regulatory, security or integrity reasons (6.3). The Terms don't say which payout limits apply: ask Bitfunded in writing."],
-    ["earlier_challenges", "The loss limits of a challenge already bought are those at the time of purchase (Terms 6.2, read 2026-12-28). Continued use counts as accepting an amendment (25.2)."]];
+    ["earlier_challenges", "The loss limits of a challenge already bought are those at the time of purchase (Terms 6.2, read 2026-12-28). Continued use counts as accepting an amendment (25.2)."],
+    // what a reviewer's right answers met on these topics (2026-12-28): each was sent back, by a word inside another ("withhold", "threshold"), or by a
+    // figure or a rule its source's label didn't name
+    ["kyc", "Yes, it can withhold it until the check is completed to its satisfaction (Terms 5.4, read 2026-12-28)."],
+    ["kyc", "The $10,000 threshold is in the help centre (How to withdraw?, read 2026-12-28); the Terms let it ask at any time (Terms 5.4)."],
+    ["earlier_challenges", "No. The maximum drawdown you bought with still applies (Terms 6.2, read 2026-12-28)."],
+    ["earlier_challenges", "A change to the Terms takes effect when it is published, or on the date it states (Terms 25.2, read 2026-12-28)."],
+    ["earlier_challenges", "Bitfunded's Terms before 8 December 2026 set a minimum of 5 trading days on the 1-Step, and the current ones set none: follow the stricter until it answers in writing (read 2026-12-28)."],
+    ["concentration", "Bitfunded lists payout penalties from 50% to 70% past that limit (Restricted Trading Practices s.2, read 2026-12-28)."],
+    ["funded_stage", "Bitfunded's daily loss limit is 4% and its maximum loss is 6% on an account funded after the 1-Step (help centre, Challenge & Trader Stage, read 2026-12-28)."],
+    ["funded_stage", "Bitfunded's split is 80%, and 60% on Instant (help centre, Challenge & Trader Stage, read 2026-12-28)."],
+    ["payouts", "No. All open positions are closed on the Profit-Sharing Day (help centre, How to withdraw?, read 2026-12-28)."],
+    ["payouts", "Bitfunded limits one pair to under 60% of the period's net profit on Instant (FAQ, read 2026-12-28)."],
+    ["payouts", "During a review Bitfunded may ask you to explain your trading, and not answering in time can count as a breach (Terms 10.4, read 2026-12-28)."],
+    ["hold_limit", "Bitfunded counts the hold limit in exact hours (FAQ, read 2026-12-28)."],
+    ["hold_limit", "Holding past the limit brings a 50% penalty on the profit you could withdraw, when a payout review finds it (Restricted Trading Practices s.8, read 2026-12-28)."],
+    ["accounts", "No. Your account is yours alone: Bitfunded's Terms don't let you share, sell or transfer it (section 5, read 2026-12-28)."],
+    ["accounts", "Bitfunded's help centre says the account, the device and the wallet may not be shared with anyone (Restricted Trading Practices s.7, read 2026-12-28)."],
+    ["accounts", "Bitfunded's FAQ allows a VPN but discourages it: it can start an account integrity review (read 2026-12-28). Its Terms prohibit using one to hide your location (Terms 4.4)."],
+    ["payouts", "Only to a wallet in your own name (Terms 14.4, read 2026-12-28)."],
+    ["payouts", "Bitfunded adjusts the account's balance after each payout (Terms 14.5, read 2026-12-28)."],
+    ["payouts", "Repeated trading without a stop loss can be classed as excessive risk-taking when Bitfunded reviews a payout (Restricted Trading Practices s.5, read 2026-12-28)."],
+    ["funded_stage", "Yes, on notice: Bitfunded then pays what is already validly earned and refunds a challenge you haven't used (Terms 23.2, read 2026-12-28)."],
+    ["hold_limit", "Bitfunded may also cancel the payout or disqualify the account (Terms 7.3, 10.2, read 2026-12-28)."],
+    ["hold_limit", "Holding past the limit is a restricted practice (Terms 9.1(f), read 2026-12-28)."],
+    // a clause named bare, in a sentence with a word a trade's figures stand by (a margin, a loss limit, risk, days)
+    ["restricted_practices", "Bitfunded's Terms count going past the margin limit as a restricted practice (9.1)."], ["restricted_practices", "Bitfunded's Terms prohibit going past the margin limit (9.1)."],
+    ["funded_stage", "A loss limit breach disqualifies the account on its own, and Bitfunded's Terms say so (7.3)."], ["funded_stage", "Under Bitfunded's Terms, going past a loss limit ends the account (7.3)."],
+    ["payouts", "Bitfunded's Terms: a breach of a loss limit can cancel the payout (10.2)."], ["payouts", "Bitfunded's Terms give you one written appeal, within 7 days (10.5)."],
+    ["payouts", "A review looks at your risk management, and Bitfunded's Terms let it ask for documents (10.4)."], ["payouts", "Bitfunded's Terms let it ask about your risk management in a review (10.4)."],
+    ["restricted_practices", "No. Bitfunded prohibits hedging, opposite positions on the same asset included, in one account or across accounts (Terms 9.1(b), read 2026-12-28)."],
+    ["restricted_practices", "A bot is out unless Bitfunded permits it in writing, and so are arbitrage and tick-scalping (Terms 9.1, read 2026-12-28)."]];
   ok("a right answer on each of these rules passes the service's checks", RIGHT.every(([t, x]) => !notes(x, t).length), RIGHT.map(([t, x]) => [t, notes(x, t)]).filter(([, n0]) => n0.length));
-  const WRONG = [["kyc", "Yes, at any time (Terms of Use 5.4, read 2026-12-24)."], ["payouts", "One payout a month on Instant (FAQ, read 2026-10-18)."], ["concentration", "Payout penalties start at 55% on Instant (read 2026-12-20)."], ["funded_stage", "Bitfunded's Terms allow it. The stop is 7.3 away."], ["earlier_challenges", "Bitfunded's Terms allow it. You can hold 11.3 units."]];
-  ok("a read date no tool gave, or a clause's number used as a figure, is still sent back on them", WRONG.every(([t, x]) => notes(x, t).length > 0), WRONG.filter(([t, x]) => !notes(x, t).length)); }
+  const WRONG = [["kyc", "Yes, at any time (Terms of Use 5.4, read 2026-12-24)."], ["payouts", "One payout a month on Instant (FAQ, read 2026-10-18)."], ["concentration", "Payout penalties start at 55% on Instant (read 2026-12-20)."], ["funded_stage", "Bitfunded's Terms allow it. The stop is 7.3 away."], ["earlier_challenges", "Bitfunded's Terms allow it. You can hold 11.3 units."],
+    ["payouts", "Bitfunded's Terms allow a payout. The stop is 10.4 away."], ["earlier_challenges", "Bitfunded's Terms allow it. Your win rate comes to 25.1."],
+    ["payouts", "Bitfunded's Terms allow a payout. Your month ends up by 10.4."], ["earlier_challenges", "Bitfunded's Terms allow it. Your year ends up by 25.1."], ["hold_limit", "Bitfunded counts the hold limit in exact hours (FAQ, read 2026-12-20)."],
+    // a date a tool gave for another rule, beside a clause whose own date the tool also gave: the hold limit was read on 24 December, Terms 9.1 for this topic wasn't
+    ["hold_limit", "Holding past the limit is a restricted practice (Terms 9.1(f), read 2026-12-24)."], ["hold_limit", "Holding past the limit is a restricted practice (Terms 9.1(f), read 2026-10-18)."]];
+  ok("a read date no tool gave, or a clause's number used as a figure, is still sent back on them", WRONG.every(([t, x]) => notes(x, t).length > 0), WRONG.filter(([t, x]) => !notes(x, t).length));
+  // every clause troid has a subject for: its number, used as a figure in a sentence about something else, is a figure
+  const { TERMS_CLAUSES: LISTED } = require("./api/_numbers.js"), asFigure = LISTED.filter((k) => !notes(`Bitfunded's Terms allow it. Your month ends up by ${k}.`, "funded_stage").some((x) => /^Every number in the answer/.test(x)));
+  ok(`each of the ${LISTED.length} clauses troid has on record, its number used as a figure in a sentence about something else, is sent back`, LISTED.length >= 26 && ["5.4", "6.2", "10.1", "10.2", "10.3", "10.5", "12.3", "14.1", "14.4", "14.5", "14.6", "23.2", "25.2"].every((k) => LISTED.includes(k)) && !asFigure.length, asFigure);
+  // a clause that no tool gave: a real one troid doesn't hold (5.5), one that isn't there (31.7). One the tool gave, the question
+  // names or the number check holds passes; so does another firm's
+  const stray = (x, t, q = "q") => handler._lintNotesFor(x, "live", t ? log(t) : [], q, q).filter((n) => /^No tool gave Terms /.test(n));
+  ok("a clause that troid doesn't have on record and no tool gave this turn is sent back, naming it, however it is written; the tool's own, one the question names and another firm's aren't",
+     /^No tool gave Terms 31\.7 this turn: cite the clause a tool gave for the rule, or none\.$/.test(stray("One written appeal within 7 days (Terms 31.7, read 2026-12-28).", "payouts").join()) && /Terms 5\.5 /.test(stray("Accounts that share a device count as linked (Terms of Use 5.5).", "accounts").join())
+     && /Terms 13\.3 /.test(stray("Bitfunded may close every account over a chargeback (Terms 10.2 and 13.3).", "funded_stage").join())
+     && ["One written appeal within 7 days (clause 31.7).", "Clause 31.7 of Bitfunded's Terms gives one written appeal.", "One written appeal: see section 31.7 of the Terms."].every((x) => /Terms 31\.7 /.test(stray(x, "payouts").join())) && !stray("One written appeal within 7 days (Terms 10.5, read 2026-12-28).", "payouts").length && !stray("Holding longer is a restricted practice (Terms 9.1(f)).", "hold_limit").length
+     && !stray("It says linked accounts count as one person's (Terms 5.5).", "accounts", "What does Bitfunded's Terms 5.5 say?").length && !stray("Crypto Fund Trader's Terms 5.9 say so, not Bitfunded's.", "payouts").length && !stray("The Terms 31.7 say so.", null).length
+     && !stray("One profile a person, so a second one is out (Terms 5.1).", "payouts").length,     // troid's own material cites it, though this turn's tool didn't
+     [stray("One written appeal within 7 days (Terms 31.7, read 2026-12-28).", "payouts"), stray("Accounts that share a device count as linked (Terms of Use 5.5).", "accounts"), stray("Bitfunded may close every account over a chargeback (Terms 10.2 and 13.3).", "funded_stage")]);
+  // a bare clause ("(7.3)") in an answer that names neither the firm nor the Terms: the note says how to write it, from the tool's own words
+  const bare = (x, l) => handler._lintNotesFor(x, "live", l, "q", "q").find((n) => /^Every number in the answer/.test(n)) || "", RATIO = [{ name: "trade_math", input: { win_rate: 0.5 }, result: { result: { expectancy_r: 0.5 } } }];
+  ok("a bare clause of the tool's rule is sent back with how to write it (Terms 7.3), and a figure in an answer about something else with no such line",
+     / If 7\.3 is a clause of the firm's Terms, write it as one: Terms 7\.3\.$/.test(bare("Breaching the daily or the maximum loss limit disqualifies the account automatically (7.3).", log("funded_stage"))) && /leave it out\.$/.test(bare("The payoff is thin (7.3).", RATIO)), [bare("Breaching the daily or the maximum loss limit disqualifies the account automatically (7.3).", log("funded_stage")), bare("The payoff is thin (7.3).", RATIO)]);
+  // "How do payouts work?" was sent back twice, for a formula and for a worked example, with only a firm's rules in words behind it
+  const how = (q, l, x) => handler._lintNotesFor(x, "live", l, q, q).filter((n) => /write the formula out|^Work one example/.test(n)).length, PAID = "Bitfunded pays out on the Profit-Sharing Day, 30 days after your first trade by default (help centre, How to withdraw?, read 2026-12-28).";
+  const FLOOR = "The daily limit is a fixed amount below the day's start.", XO = [{ name: "explain_rule", input: { topic: "crossover" }, result: handler._runTool("explain_rule", { topic: "crossover" }, "live") }], FR = [{ name: "firm_rules", input: { firm: "bitfunded", product: "1step" }, result: handler._runTool("firm_rules", { firm: "bitfunded", product: "1step" }, "live") }];
+  const CHK = [{ name: "check_compliance", input: {}, result: handler._runTool("check_compliance", { firm: "bitfunded", product: "1step", open_trades: 4, total_margin_pct_of_capital: 80 }, "live") }];
+  ok("a how question answered by a firm's rules in words needs no formula and no example, a first call that failed or not; so do opposite positions",
+     [["How do I set my Profit-Sharing Day?", "payouts"], ["Why is my payout still in review?", "payouts"], ["How is the hold limit set for stocks?", "hold_limit"], ["What does hedging mean here?", "restricted_practices"], ["How do opposite positions work?", "opposite_positions"], ["How does Bitfunded determine whether two accounts are linked?", "accounts"], ["How do account sizes work, can I hold two of the same size?", "accounts"]]
+       .every(([q, t]) => !how(q, log(t), "It follows the rule the firm wrote.")) && !how("How do payouts work?", [{ name: "explain_rule", input: { topic: "payout_rules" }, result: handler._runTool("explain_rule", { topic: "payout_rules" }, "live") }, ...log("payouts")], PAID));
+  ok("  one that asks for the calculation still needs both, in any of its words",
+     ["How is the payout penalty measured?", "How is the payout penalty computed?", "How do you work the payout penalty out?", "How does Bitfunded determine the payout penalty?", "How do I figure my share of the profit out?"].every((q) => how(q, log("payouts"), PAID) === 2),
+     ["How is the payout penalty measured?", "How is the payout penalty computed?", "How do you work the payout penalty out?", "How does Bitfunded determine the payout penalty?", "How do I figure my share of the profit out?"].map((q) => [q, how(q, log("payouts"), PAID)]));
+  ok("a how question answered by a firm's rules in words needs no formula and no example; one about a calculation, or answered through anything that computes, still does",
+     !how("How do payouts work?", log("payouts"), PAID) && !how("How does the hold limit work?", log("hold_limit"), "It follows the asset.") && !how("How do payouts work?", [...log("payouts"), ...FR], PAID) && !how("How does the margin limit work?", CHK, "Every open position counts.")
+     && how("How is the payout penalty calculated?", log("payouts"), PAID) === 2 && how("How does the daily limit work?", XO, FLOOR) === 2 && how("How do payouts work?", [...log("payouts"), ...RATIO], PAID) === 2 && how("How does the split work?", FR, "You keep most of it.") === 2 && how("How do payouts work?", [], PAID) === 2,
+     [how("How do payouts work?", log("payouts"), PAID), how("How is the payout penalty calculated?", log("payouts"), PAID), how("How does the daily limit work?", XO, FLOOR), how("How do payouts work?", [...log("payouts"), ...RATIO], PAID), how("How does the split work?", FR, "You keep most of it.")]);
+  ok("  so does one about the margin on a trade, a floor or leverage, with a rule topic behind it",
+     [["How is the margin set on each trade?", "concentration"], ["How does Bitfunded determine the margin I can use?", "concentration"], ["How does the floor work?", "funded_stage"], ["How does leverage work on the funded account?", "funded_stage"]].every(([q, t]) => how(q, log(t), "It follows the rule the firm wrote.") === 2));
+  // the same for "give the method before the example": a rule told as a list opens on no example
+  { const LIST = "- One payout a month on Instant, from the start (FAQ, read 2026-12-28).\\n- 5% profit from the second payout onward (FAQ, read 2026-12-28).", first = (q) => handler._lintNotesFor(LIST, "live", log("payouts"), q, q).filter((n) => /^The question asks how something is worked out: open with the one-line answer/.test(n)).length;
+    ok("  nor is one told as a list sent back for opening on an example; one that asks for the calculation still is", first("How do payouts work on Instant?") === 0 && first("How is the payout penalty calculated?") === 1, [first("How do payouts work on Instant?"), first("How is the payout penalty calculated?")]); }
+  ok("a paragraph that opens on \"Source of funds\" restates no sources; one that opens on \"Rules used\" does", !handler._sourcesRestated("Source of funds is one of the checks Bitfunded may ask for (Terms 5.4, read 2026-12-28).", true)
+     && !!handler._sourcesRestated("Rules used: Bitfunded's Terms, read 2026-12-28.", true));
+  ok("an earlier version of the Terms stays in an answer; a sentence about the draft goes, even one that names the Terms", handler._withoutRewriteTalk("The draft's first version of the Terms was wrong. Instant pays out once a month.") === "Instant pays out once a month."
+     && handler._withoutRewriteTalk("An earlier version of the Terms set 5 trading days. The current one sets none.") === "An earlier version of the Terms set 5 trading days. The current one sets none.");
+  // what the reader is shown: "Source of funds" is one of the firm's checks, not a sources list; an earlier version of its policy is the rule itself
+  const shown = (x, t) => handler._withSources(x, "en", log(t), "live"), FUNDS = "Bitfunded may ask for proof of any of these (Terms 5.4):\n\n**Source of funds**: where the money comes from.\n- a wallet\n- a payment method\n\nSource of the funds too, for each deposit.";
+  ok("an answer's \"Source of funds\" line stays, with the list under it; a sources list the model wrote still goes",
+     shown(FUNDS, "kyc").startsWith(FUNDS) && shown(FUNDS.replace("Source of funds", "Source-of-funds check"), "kyc").includes("**Source-of-funds check**: where the money comes from.\n- a wallet") && !/my own list/.test(shown("At any time.\n\nSources:\n- my own list\n\n**Source**: my own list", "kyc")) && !/my own list/.test(shown("At any time.\n\nSource of this rule: my own list", "kyc")), shown(FUNDS, "kyc"));
+  const kept = ["These Terms prevail over any earlier version of the Refund and Cancellation Policy (Terms 12.3, read 2026-12-28).", "The old page is still online. An earlier version of the Terms, from before 8 December, paid it with the first split. That is gone.", "Under the previous version of its Rules it was 14 days, not 30.",
+    "An earlier version of Bitfunded's own published Terms set 5 trading days. The current ones set none.", "The first version of the refund policy is still online. The Terms prevail over it (Terms 12.3)."];
+  const gone = [["Retracting the earlier version of this answer, which misread the Terms. The limit is 65%.", "The limit is 65%."], ["Retracting the earlier version, which misread the Terms. The limit is 65%.", "The limit is 65%."], ["The 12.5% in the earlier version of this answer was wrong. The limit is 65%.", "The limit is 65%."], ["This replaces the previous version, which said 12.5% of the margin. The limit is 65%.", "The limit is 65%."], ["Here is the answer again, without the earlier version's mistake about the Terms:\n\nThe limit is 65%.", "The limit is 65%."], ["The earlier draft misread the Rules. The limit is 65%.", "The limit is 65%."],
+    ["The limit is 65%. The earlier version of this answer was wrong. It counts every position.", "The limit is 65%. It counts every position."], ["The limit is 65%.\nRetracting the first answer:\nIt counts every position.", "The limit is 65%.\nIt counts every position."], ["Here is a rewrite of this answer: the limit is 65%", "the limit is 65%"]];
+  ok("an earlier version of the firm's Terms, Rules or policy stays in the answer; troid's own earlier version of the answer goes, whole, a decimal in it or not",
+     kept.every((x) => handler._withoutRewriteTalk(x) === x) && gone.every(([x, y]) => handler._withoutRewriteTalk(x) === y), [kept.map(handler._withoutRewriteTalk), gone.map(([x]) => handler._withoutRewriteTalk(x))]); }
 // the staged character (the owner's review of run 16): its examples carry no read date, only "(read date from the
 // tool)", and every number in them comes from the question, a tool or a step shown on the page
 { const N = require("./api/_numbers.js"), ex = (t) => t.split("## Examples")[1].split("## Where this plugs in")[0];
@@ -589,7 +725,11 @@ ok("the note closes an answer with a figure, moved last when the model wrote som
 const RT = handler._runTool;
 const hl = RT("explain_rule", { topic: "hold_limit" }, "live");
 ok("explain_rule: the rule it states carries its document and read date, SOURCED",
-   hl.sources.length === 1 && /Restricted Trading Practices s\.1/.test(hl.sources[0].document_section) && hl.sources[0].read_on.join() === "2026-10-18,2026-12-24" && /^SOURCED/.test(hl.tier), hl);
+   hl.sources.length === 4 && /Restricted Trading Practices s\.1$/.test(hl.sources[0].document_section) && hl.sources[0].read_on.join() === "2026-10-18,2026-12-24,2026-12-28" && /^SOURCED/.test(hl.tier), hl);
+ok("explain_rule hold_limit: counted in exact hours (FAQ), and what holding longer brings (Terms 7.3, 9.1(f), 10.2; Restricted Trading Practices s.8), each from its own page read 2026-12-28; not the old \"can be removed from payout eligibility\", which no page says",
+   /counted in exact hours \(FAQ\)/.test(hl.explanation) && /restricted practice \(Terms 9\.1\(f\)\).*50% penalty on the profit the trader could withdraw \(Restricted Trading Practices s\.8\).*may also leave the trade out of the calculation, cancel the payout or disqualify the account \(Terms 7\.3, 10\.2\)/.test(hl.explanation) && !/payout eligibility/.test(hl.explanation)
+   && hl.sources.slice(1).map((s) => s.document_section.replace(/^Bitfunded /, "")).join("|") === "FAQ, What limits do I have to respect?|Terms of Use 9.1|help centre — Restricted Trading Practices s.5, s.8, How to withdraw?; Terms of Use 10.1, 10.2, 10.3, 10.4, 10.5" && hl.sources.slice(1).every((s) => s.read_on.join() === "2026-12-28")
+   && hl.sources[1].urls.join() === "https://www.bitfunded.com/frequently-asked-questions/", hl.sources);
 const rs = RT("explain_rule", { topic: "reset" }, "live");
 ok("explain_rule reset: 16:00 UTC all year, a local hour only for the date it was converted for, its example in UTC, no fixed New York hour, no 'separate daily budgets' rule; the three firms' resets sourced",
    /16:00 UTC all year/.test(rs.explanation) && /only for the date it was converted for/.test(rs.explanation)
@@ -612,7 +752,10 @@ ok("guardrails: a rule that differs by product is stated with its product; the d
    /stated with its product, never as the whole firm's/.test(liveSys[0].text) && /the floor it sets is measured from the day's start/.test(liveSys[0].text));
 const ld = RT("explain_rule", { topic: "ladder" }, "live"), ac = RT("explain_rule", { topic: "accounts" }, "live");
 ok("explain_rule: a topic that states no firm rule lists no sources; a clause no rule field carries cites its document",
-   !ld.sources && /^Explanation text/.test(ld.tier) && ac.sources.length === 1 && ac.sources[0].rule === "ToU 5.1, 6.3" && /Terms of Use/.test(ac.sources[0].document), [ld, ac]);
+   !ld.sources && /^Explanation text/.test(ld.tier) && ac.sources.map((s) => [s.rule, s.document, s.read_on].join(" | ")).join("\n") === ["ToU 4.4, 5.1, 6.3, section 5 | Bitfunded Terms of Use | 2026-12-28",
+     "RTP s.7 | Bitfunded help centre: Restricted Trading Practices | 2026-12-28", "FAQ | Bitfunded FAQ | 2026-12-28"].join("\n"), [ld, ac]);
+ok("explain_rule accounts: an account is personal, and profiles that share a device, network, payment method, wallet or pattern may be read as one person's (section 5); the help centre's stricter line, and what the FAQ and the Terms say of a VPN",
+   /can't be shared, sold or transferred, traded by or for someone else, or bought for or by someone else/.test(ac.explanation) && /may not be shared with anyone \(Restricted Trading Practices s\.7\)\. A VPN is allowed but discouraged.*\(FAQ\)\. .*is prohibited \(Terms 4\.4\)\.$/.test(ac.explanation) && /no device, IP address, payment method or wallet may be shared with another trader/.test(ac.explanation) && /as one person's, unless the trader proves otherwise \(section 5 of its Terms\)/.test(ac.explanation), ac.explanation);
 ok("TROID.md: troid's own strategy, out of sample first; the in-sample figure a best cell that never stands alone",
    /Out of sample first: on data from\s+1 January 2021/.test(liveSys[0].text) && /never\s+stands alone/.test(liveSys[0].text)
    && liveSys[0].text.indexOf("+0.008R per trade on BTC") < liveSys[0].text.indexOf("+0.033R per trade"));
@@ -1944,7 +2087,7 @@ fake.listen(18765, async () => {
       : msg("end_turn", [{ type: "text", text: "ETH is a major: 10 days.\n\nTier: SOURCED, Restricted Trading Practices s.1, read 2026-09-21.\n\nNot financial advice. Verify with the firm before acting." }]));
     r = await call(hc, [U("How long can I hold ETH on Bitfunded?")], { disclosed: true }, { headers: { "x-troid-candidate": CK } });
     ok("candidate: an explain_rule answer gets its rule's source and read date and the SOURCED tier from the service, and the model's own tier line goes",
-       r.status === 200 && r.j.reply.includes(handler.EN["ask.sources"]) && /hold limit: majors 10 days, other crypto 7, TradFi 5 — Bitfunded help centre — Restricted Trading Practices s\.1, read 2026-10-18 and 2026-12-24/.test(r.j.reply)
+       r.status === 200 && r.j.reply.includes(handler.EN["ask.sources"]) && /hold limit: majors 10 days, other crypto 7, TradFi 5 — Bitfunded help centre — Restricted Trading Practices s\.1, read 2026-10-18, 2026-12-24 and 2026-12-28/.test(r.j.reply)
        && r.j.reply.includes(handler.EN["ask.tier.sourced"]) && !/^Tier: SOURCED, Restricted/m.test(r.j.reply) && r.j.reply.endsWith(NOTE), r.j.reply);
     step = 0;
     script = () => (step++ < 2 ? msg("tool_use", [{ type: "text", text: "R is the amount risked on one trade: the loss if the stop is hit." },
@@ -1988,12 +2131,12 @@ fake.listen(18765, async () => {
     const nudgedLog = JSON.parse(LOGS[LOGS.length - 1]);
     ok("candidate: a firm's rule stated with no tool and no read date is asked for once through a tool, and the undated answer is never shown (run 7, p-hold)",
        r.status === 200 && calls.length === before + 4 && /A note from the service, not the user/.test(lastOf(calls[before + 2])) && calls[before + 2].messages[1].role === "assistant"
-       && !r.j.reply.includes(MEMORY) && /Restricted Trading Practices s\.1, read 2026-10-18 and 2026-12-24/.test(r.j.reply) && r.j.tools_used.join() === "explain_rule"
+       && !r.j.reply.includes(MEMORY) && /Restricted Trading Practices s\.1, read 2026-10-18, 2026-12-24 and 2026-12-28/.test(r.j.reply) && r.j.tools_used.join() === "explain_rule"
        && nudgedLog.nudged === 1 && nudgedLog.rerouted === 1, [r.j.reply, calls.slice(before).map((c) => c.model), nudgedLog]);
     before = calls.length;
     r = await call(hc, [U("How long can I hold ETH on Bitfunded?")], { disclosed: true });
     ok("live, beside it: the same since the promotion (asked for through a tool)", r.status === 200 && calls.length === before + 4 && !r.j.reply.includes(MEMORY)
-       && /Restricted Trading Practices s\.1, read 2026-10-18 and 2026-12-24/.test(r.j.reply), r.j.reply);
+       && /Restricted Trading Practices s\.1, read 2026-10-18, 2026-12-24 and 2026-12-28/.test(r.j.reply), r.j.reply);
     const DATED = "Bitfunded's Express is $39 at $5,000 (Bitfunded blog, read 2026\u201109\u201121).";
     script = (b) => {
       if (b.model === "claude-haiku-4-5") return msg("end_turn", [{ type: "text", text: DATED }]);

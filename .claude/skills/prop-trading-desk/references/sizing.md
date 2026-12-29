@@ -24,8 +24,9 @@ change their loss on the trade. What it changes is how much margin is tied up, a
 whether price can wick through liquidation before reaching the stop — which is the
 failure mode that actually matters.
 
-**Bitfunded is cross margin at 5x, and that changes what "liquidation" means.** Under
-isolated margin a position is liquidated when its own margin is exhausted, ~20% adverse
+**troid models Bitfunded in cross margin at 5x, and that changes what "liquidation" means.**
+Bitfunded lets the trader choose isolated or cross (help centre, Margin Mode, read
+2026-12-28): ask which is on. Under isolated margin a position is liquidated when its own margin is exhausted, ~20% adverse
 at 5x. Under cross the whole account backs every position, so exchange liquidation is
 unreachable at any size the firm permits — at the 65% margin cap it's ~31% away while
 the 6% floor binds at 1.85%. The firm's floors are the liquidation model. Two

@@ -21,7 +21,7 @@
     "_reset_note": "00:00 UTC+8 = 16:00 UTC, all year (a fixed offset; a local hour holds only for the date it was converted for). Lands mid-session in New York, not overnight. May take until 00:10 UTC+8 (16:10 UTC) to apply.",
     "max_total_drawdown_pct": 6,
     "drawdown_type": "static",
-    "_dd_note": "Confirmed static: measured against account quota, not a high-water mark. Profit permanently widens the buffer.",
+    "_dd_note": "Confirmed static: measured against account quota, not a high-water mark. Profit widens the buffer until it is withdrawn.",
     "trailing_stops_at_initial": false,
     "profit_target_pct": 10,
     "profit_target_realized_only": true,
