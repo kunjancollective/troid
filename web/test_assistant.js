@@ -78,7 +78,8 @@ r = T.check_budget({ firm: "crypto_fund_trader", product: "1phase", quota: 10000
 ok("CFT day-start budget 3840, dd 2000", r.daily_budget === 3840 && r.dd_budget === 2000 && r.binding === "max drawdown", r);
 ok("CFT day-start crossover 97916.67", r.crossover_equity === 97916.67, r.crossover_equity);
 r = T.size_trade({ firm: "crypto_fund_trader", product: "instant", quota: 10000, equity: 10000, side: "long", entry: 77872, stop: 74814, leverage: 150 });
-ok("CFT instant drawdown pending, sized on daily", r.pending.includes("drawdown_type") && r.binding === "daily loss limit" && r.dd_floor === null, r);
+ok("CFT Instant: drawdown type pending, the 6% max loss at its loosest reading ($9,400); at $10,000 the daily limit is the nearer", r.pending.includes("drawdown_type") && r.drawdown_type === null
+   && r.binding === "daily loss limit" && r.effective_budget === 400 && r.dd_floor === 9400 && r.dd_budget === 600, r);
 ok("CFT Instant capped at 5 (Student band, $2.5k-$10k)", r.leverage_used === 5 && r.notes.some((x) => x.includes("capped at 5×")), r);
 r = T.size_trade({ firm: "crypto_fund_trader", product: "1phase", quota: 100000, equity: 100000, side: "long", entry: 77872, stop: 74814, leverage: 150 });
 ok("CFT 1-Phase capped at 100 (Advanced)", r.leverage_used === 100 && r.notes.some((x) => x.includes("capped at 100×")), r);
@@ -138,6 +139,61 @@ ok("explain_rule unknown", /unknown topic/.test(T.explain_rule({ topic: "moon" }
     .filter(([a, left, given]) => !CALLS.every((call) => { const r = call({ ...a, ...left }); return !r.error && figures(r) === figures(call({ ...a, ...given })); })).map(([, left]) => Object.keys(left)));
   ok("a day start left out, or null, is today's equity, as before; a high-water mark and a high at rollover fill in as before too", !off.length
      && run("check_budget", { ...BF, day_start: undefined }, "live").daily_floor === 92000, off); }
+
+// --- a max loss whose drawdown type isn't recorded, and highs given too low: read as troid's desk has read them since 2026-09-29 (the
+// calculator audit's F3 and F4, audit/SPEC.md), by both tools in every variant. Until 2026-12-29 ask troid left the first out and
+// took the second as given, so it could give more room than the desk, and OK a trade the desk blocks. The figures below are
+// audit/model.py's, the words the desk's own
+{ const run = handler._runTool, J = JSON.stringify, V = ["live", "candidate", "patch"], LONG = { side: "long", entry: 60000, stop: 58800, risk_pct: 0.5, leverage: 5, margin_mode: "cross" };
+  const EN = require("./i18n/en.json"), say = (k, v) => Object.entries(v).reduce((t, [a, b]) => t.replace(`{${a}}`, b), EN["index.js." + k]), raised = (r) => r.notes.filter((t) => / raised from /.test(t));
+  const both = (name, a, holds) => { const off = V.filter((v) => !holds(run("check_budget", a, v), run("size_trade", { ...a, ...LONG }, v)));
+    ok(name + ": live, candidate and patch", !off.length, off.map((v) => [v, run("check_budget", a, v), run("size_trade", { ...a, ...LONG }, v).verdict])); };
+
+  // F3: Crypto Fund Trader's Instant. Which reading it is stands in the working and in a note; the type stays pending, so it is no
+  // rule the answer used, and no crossover is given
+  const instant = (x) => ({ firm: "crypto_fund_trader", product: "instant", quota: 100000, equity: x, day_start: x });
+  const reads = (r) => r.dd_floor === 94000 && J(r.working.find((w) => w.step === "max-loss floor")) === J({ step: "max-loss floor", formula: say("f_dd_loosest", { m: 6 }), value: 94000 })
+    && r.notes.includes(say("n_dd_loosest", { m: 6 })) && r.pending.includes("drawdown_type") && r.drawdown_type === null && r.trailing_locked === null && r.crossover_equity === null && r.crossover_working === null
+    && r.sources.some((s) => s.rule === "max 6%" && s.read_on.length) && !r.sources.some((s) => /^drawdown type/.test(s.rule)) && r.formula.startsWith("room = min(equity − (day start × (1 − 4%)), equity − quota × (1 − 6%))");
+  both("CFT Instant at $93,000 on $100,000: $1,000 under its 6% floor, BLOCK (until then $3,720 left and OK)", instant(93000), (b, t) => reads(b) && reads(t) && b.daily_budget === 3720 && b.dd_budget === -1000
+    && b.effective_budget === -1000 && b.binding === "max drawdown" && t.verdict === "BLOCK" && J(t.reasons) === '["no budget left — max drawdown already breached"]' && !("quantity" in t));
+  both("CFT Instant at $94,500: $500 left, REDUCE to $175 at risk (until then $3,780 left and OK, $472.50 at risk)", instant(94500), (b, t) => reads(b) && reads(t) && b.effective_budget === 500 && b.binding === "max drawdown"
+    && b.working.at(-1).formula === "min(daily budget, drawdown budget)" && t.verdict === "REDUCE" && t.risk === 175 && t.quantity === 0.141287 && t.losses_remaining === 2
+    && t.circuit_breakers.map((c) => c.event).join(">") === "your stop>max-loss floor>daily limit>exchange liquidation (cross)");
+  both("CFT Instant at $100,000: the daily limit, $4,000 away, is still the nearer; the reading is said all the same", instant(100000), (b, t) => reads(b) && reads(t) && b.effective_budget === 4000 && b.dd_budget === 6000
+    && b.binding === "daily loss limit" && t.verdict === "OK" && t.risk === 500);
+
+  // F4: a high below its bound answers as the bound itself does, whole, but for one note that says it was raised
+  const BF = { firm: "brightfunded", product: "1step", quota: 100000 }, CFT = { firm: "crypto_fund_trader", product: "1phase", quota: 100000 };
+  const asBound = (name, a, bound, note, holds) => { const bare = (r) => J({ ...r, notes: r.notes.filter((t) => !/ raised from /.test(t)) });
+    const off = V.flatMap((v) => [["check_budget", {}], ["size_trade", LONG]].filter(([tool, trade]) => { const r = run(tool, { ...a, ...trade }, v);
+      return bare(r) !== J(run(tool, { ...a, ...bound, ...trade }, v)) || J(raised(r)) !== J([note]) || !holds(r); }).map(([tool, trade]) => [v, tool, run(tool, { ...a, ...trade }, v)]));
+    ok(name + ": both tools, live, candidate and patch", !off.length, off); };
+  asBound("BrightFunded's 1-Step at $99,900, a day that began at $103,000: a high at rollover of $100,000 is raised to it, $100 past the limit (until then $2,900 left and OK)",
+    { ...BF, equity: 99900, day_start: 103000, high_water_mark: 103000, high_at_rollover: 100000 }, { high_at_rollover: 103000 }, say("n_hi_raised", { typed: "$100,000", hi: "$103,000" }),
+    (r) => r.daily_floor === 100000 && r.effective_budget === -100 && r.binding === "daily loss limit" && (!("verdict" in r) || (r.verdict === "BLOCK" && J(r.reasons) === '["no budget left — daily loss limit already breached"]')));
+  for (const product of ["2step_bright_s1", "2step_bright_s2", "2step_classic_s1", "2step_classic_s2"]) asBound(`BrightFunded's ${product}: a high at rollover under the day start is raised to it too`,
+    { ...BF, product, equity: 100500, day_start: 101000, high_at_rollover: "99,000.50" }, { high_at_rollover: 101000 }, say("n_hi_raised", { typed: "$99,000.50", hi: "$101,000" }), (r) => r.daily_budget === (/bright/.test(product) ? 3500 : 4500));
+  asBound("BrightFunded's 1-Step: a high-water mark under the account size is raised to it, and the floor with it, from $89,000 to $94,000", { ...BF, equity: 98000, day_start: 98000, high_at_rollover: 98000, high_water_mark: 95000 },
+    { high_water_mark: 100000 }, say("n_hwm_raised", { typed: "$95,000", hwm: "$100,000" }), (r) => r.dd_floor === 94000 && r.dd_budget === 4000);
+  asBound("BrightFunded's 1-Step trails on equity: a mark under today's equity is raised to it, the floor from $94,000 to $97,000", { ...BF, equity: 103000, day_start: 103000, high_at_rollover: 103000, high_water_mark: 100000 },
+    { high_water_mark: 103000 }, say("n_hwm_raised_equity", { typed: "$100,000", hwm: "$103,000" }), (r) => r.dd_floor === 97000 && r.dd_budget === 6000);
+  asBound("BrightFunded's 1-Step: a mark raised past +6% locks the floor at the account size, not $98,000", { ...BF, equity: 107000, day_start: 107000, high_at_rollover: 107000, high_water_mark: 104000 },
+    { high_water_mark: 107000 }, say("n_hwm_raised_equity", { typed: "$104,000", hwm: "$107,000" }), (r) => r.trailing_locked === true && r.dd_floor === 100000);
+  asBound("CFT's 1-Phase: a mark under the account size is raised to it", { ...CFT, equity: 98000, day_start: 98000, high_water_mark: 95000 }, { high_water_mark: 100000 },
+    say("n_hwm_raised", { typed: "$95,000", hwm: "$100,000" }), (r) => r.dd_floor === 94000);
+  both("CFT's 1-Phase trails on the balance: a mark of $100,000 stands at $103,000 of equity, which can be an open profit", { ...CFT, equity: 103000, day_start: 103000, high_water_mark: 100000 },
+    (b, t) => [b, t].every((r) => r.dd_floor === 94000 && !raised(r).length));
+
+  // what stands as it was given: a high at its bound or above it; one the product doesn't use; and a high at rollover with no day start
+  // beside it. Today's equity stands in for that day start, and it can be a gain made since the rollover: $6,000 is left, not $3,000
+  both("a high at its bound stands, and so does a higher one, with no note", { ...BF, equity: 101000, day_start: 100500, high_water_mark: 101000, high_at_rollover: 100500 }, (b, t) => [b, t].every((r) => !raised(r).length && r.dd_floor === 95000 && r.daily_floor === 97500));
+  both("  higher", { ...BF, equity: 101000, day_start: 100500, high_water_mark: 102000, high_at_rollover: 101500 }, (b, t) => [b, t].every((r) => !raised(r).length && r.dd_floor === 96000 && r.daily_floor === 98500));
+  both("a high at rollover of $97,000 with no day start given stands at $100,000 of equity: $6,000 left", { ...BF, equity: 100000, high_at_rollover: 97000 }, (b, t) => [b, t].every((r) => !raised(r).length && r.daily_floor === 94000 && r.effective_budget === 6000));
+  const unused = [["bitfunded", "1step", ["high_water_mark", "high_at_rollover"]], ["brightfunded", "2step_bright_s1", ["high_water_mark"]], ["crypto_fund_trader", "2phase", ["high_water_mark", "high_at_rollover"]],
+    ["crypto_fund_trader", "1phase", ["high_at_rollover"]], ["crypto_fund_trader", "instant", ["high_water_mark", "high_at_rollover"]]].flatMap(([firm, product, highs]) => highs.flatMap((k) => V.flatMap((v) => [["check_budget", {}], ["size_trade", LONG]]
+      .filter(([tool, trade]) => { const a = { firm, product, quota: 100000, equity: 97000, day_start: 98000, ...trade }; return J(run(tool, { ...a, [k]: 1 }, v)) !== J(run(tool, a, v)); }).map(([tool]) => [firm, product, k, tool, v]))));
+  ok("a high the product doesn't use changes nothing and gets no note, however low: both tools, live, candidate and patch", !unused.length, unused); }
 
 
 // --- section 4: provenance in tool output, leverage bands, reset text
