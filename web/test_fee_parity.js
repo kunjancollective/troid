@@ -391,10 +391,10 @@ const SPENT = [{ stop: 0 }, { side: "up", stop: 61000 }, { stop: 61000 }, {}], A
 const ISOLATED = ["Isolated", " ISOLATED ", "isolated-margin", "Isolated Margin"];
 // a target to as many decimals as the coin asks for (2026-12-29): until then both servers rounded one to cents, so a long from 0.0821 had 0.08, under its entry.
 // [side, entry, stop, R, the target, or null where a short's comes out at or under zero]
-const TARGETS = [["long", 0.0821, 0.0815, 2, 0.0833], ["short", 0.0821, 0.0827, 2, 0.0809], ["long", 0.00001234, 0.000012, 2, 0.00001302], ["long", 1.2345, 1.23, 2, 1.2435], ["short", 0.5, 0.9, 2, null], ["short", 0.5, 0.75, 2, null], ["short", 0.5, 0.7, 2.5, null],
+const TARGETS = [["long", 0.0821, 0.0815, 2, 0.0833], ["short", 0.0821, 0.0827, 2, 0.0809], ["long", 0.00001234, 0.000012, 2, 0.00001302], ["long", 1.2345, 1.23, 2, 1.2435], ["short", 0.5, 0.9, 2, null], ["short", 0.5, 0.75, 2, null], ["short", 0.5, 0.7, 2.5, null], ["short", 0.5, 0.749999995, 2, null],
   ["short", 0.5, 0.905, 1.235, null], ["short", 0.5, 0.81, 1.618, null], ["short", 0.2036, 0.204, 617.1, null],
-  // finer than either price where its R asks for it, on its own side of the entry however small that is; finer than the entry, as the stop is; a target of next to nothing isn't 0
-  ["long", 0.0821, 0.0815, 1.25, 0.08285], ["long", 0.0821, 0.0815, 0.05, 0.08213], ["long", 2, 1.9234, 2, 2.1532], ["short", 0.5, 0.7499, 2, 0.0002], ["long", 0.00000000123, 0.0000000012, 2, 0.00000000129],
+  // finer than either price where its R asks for it, on its own side of the entry however small that is; finer than the entry, as the stop is, or than the stop, as the entry is; a target of next to nothing isn't 0
+  ["long", 0.0821, 0.0815, 1.25, 0.08285], ["long", 0.0821, 0.0815, 0.05, 0.08213], ["long", 2, 1.9234, 2, 2.1532], ["long", 1.2345, 1.1, 2, 1.5035], ["short", 0.5, 0.7499, 2, 0.0002], ["long", 0.00000000123, 0.0000000012, 2, 0.00000000129],
   // a trader's own target of 0.0835, given as 2.33R, comes back as 0.0835; and a stop worked out in floating point has the decimals it was meant to
   ["long", 0.0821, 0.0815, 2.33, 0.0835], ["long", 0.0821, 0.08149999999999999, 2, 0.0833], ["long", 60000, 59999.99999999999, 2, 60000 + 2 * (60000 - 59999.99999999999)],
   // cents, as before, where they move it by no more than a hundredth of the stop distance: half a cent goes up, which the MCP server's round() didn't always do
