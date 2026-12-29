@@ -1,0 +1,26 @@
+name: feed probe
+
+# Task 2 of the overhaul handoff (2026-12-28): a source of 4-hour bars must answer from GitHub's machines, and a month of its bars must
+# have no gap and no repeat. This asks, and prints the counts. It keeps no bar, commits nothing and needs no key.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/epic-albattani-okppzy-feeds]
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: The check finds what it should
+        run: python backtest/studies/test_bars_check.py
+      - name: Ask each source for its last month
+        run: python backtest/studies/feed_probe.py
