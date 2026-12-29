@@ -83,6 +83,24 @@ ok("CFT Instant capped at 5 (Student band, $2.5k-$10k)", r.leverage_used === 5 &
 r = T.size_trade({ firm: "crypto_fund_trader", product: "1phase", quota: 100000, equity: 100000, side: "long", entry: 77872, stop: 74814, leverage: 150 });
 ok("CFT 1-Phase capped at 100 (Advanced)", r.leverage_used === 100 && r.notes.some((x) => x.includes("capped at 100×")), r);
 
+// Crypto Fund Trader's 1-Phase Classic, Pro and Turbo (Terms 8(viii), read 2026-12-29): 3% of the day-start balance, and 6%, 5% or 3% of
+// the initial balance, static. On $100,000 at the start: floors at $94,000, $95,000 and $97,000; on the Turbo the two limits are one figure
+for (const [pk, label, floor, cross] of [["1phase_classic", "1-Phase Classic", 94000, 96907.22], ["1phase_pro", "1-Phase Pro", 95000, 97938.14], ["1phase_turbo", "1-Phase Turbo", 97000, 100000]]) {
+  r = T.check_budget({ firm: "crypto_fund_trader", product: pk, quota: 100000, equity: 100000, day_start: 100000 });
+  ok(`CFT ${label}: 3% of the day start and a static ${floor}, with no high-water mark in it`, r.product === label && r.daily_budget === 3000 && r.dd_floor === floor && r.dd_budget === 100000 - floor && r.crossover_equity === cross
+     && r.drawdown_type === "static" && r.hwm_basis == null && !("assumptions" in r) && !r.pending.length, r);
+  const down = T.check_budget({ firm: "crypto_fund_trader", product: pk, quota: 100000, equity: 97500, day_start: 97500, high_water_mark: 104000 });
+  ok(`CFT ${label} at $97,500 after a $104,000 high: the floor hasn't moved, and the smaller limit binds`, down.dd_floor === floor && down.daily_budget === 2925 && down.effective_budget === Math.min(2925, 97500 - floor)
+     && down.binding === (2925 <= 97500 - floor ? "daily loss limit" : "max drawdown"), down);
+}
+// a plan the firm no longer sells says so and names the ones on sale, for a visitor who meant one of those; a plan on sale says nothing of the kind
+{ const said = (pk, q) => ["check_budget", "size_trade"].map((t) => T[t]({ firm: "crypto_fund_trader", product: pk, quota: q, equity: q, side: "long", entry: 60000, stop: 59000 }))
+    .map((x) => [x.product, x.notes.filter((n) => /no longer sold/.test(n))]);
+  ok("the former 1-Phase and Instant: labelled (OLD), with a note that names the plans on sale; the Classic, Pro, Turbo and 2-Phase carry none",
+     [["1phase", 100000, "1-Phase (OLD): no longer sold"], ["instant", 10000, "Instant (OLD): no longer sold"]].every(([pk, q, l]) => said(pk, q).every(([p, n]) => p === l && n.length === 1
+       && n[0] === "this product is no longer sold; accounts bought before the change keep their current conditions. Crypto Fund Trader's products on sale that troid sizes: 1-Phase Classic, 1-Phase Pro, 1-Phase Turbo and 2-Phase"))
+     && ["1phase_classic", "1phase_pro", "1phase_turbo", "2phase"].every((pk) => said(pk, 100000).every(([p, n]) => !/OLD/.test(p) && !n.length)), said("1phase", 100000)); }
+
 // --- unknown firm / product, blocks, compliance, rules
 ok("unknown firm", /unknown firm/.test(T.size_trade({ firm: "ftmo", product: "x", quota: 1, equity: 1, side: "long", entry: 2, stop: 1 }).error));
 ok("block: stop above entry on a long", T.size_trade({ firm: "bitfunded", product: "1step", quota: 100000, equity: 100000, side: "long", entry: 100, stop: 101 }).verdict === "BLOCK");
@@ -206,6 +224,17 @@ for (const [q, lev, pend] of [[10000, 5, false], [25000, 5, false], [30000, 5, t
   ok(`CFT 1-Phase at $${q}: desk parity, ${lev}×${pend ? " held, cap pending" : ""}`, r.leverage_used === lev && r.pending.includes("max_leverage") === pend, [r.leverage_used, r.pending]);
 }
 
+// Crypto Fund Trader's 5x at $25,000 and under is for Match-Trader and MT5 (Terms s.6); Bybit and the CFT Terminal allow up to 100x at any size.
+// The cap names its platforms wherever ask troid gives it; a cap that is every platform's (100x, or another firm's) names none
+{ const Z = (o) => T.size_trade({ firm: "crypto_fund_trader", side: "long", entry: 77872, stop: 74814, leverage: 20, ...o }), cap = (x) => x.notes.find((n) => /^leverage capped/.test(n)), lsrc = (x) => x.sources.find((y) => /^leverage cap/.test(y.rule));
+  const st = Z({ product: "1phase_classic", quota: 25000, equity: 25000 }), old = Z({ product: "1phase", quota: 25000, equity: 25000 }), ins = Z({ product: "instant", quota: 10000, equity: 10000 }), adv = Z({ product: "1phase_classic", quota: 100000, equity: 100000, leverage: 150 });
+  ok("CFT at $25,000: the 5x cap names Match-Trader and MT5, and says what Bybit and the CFT Terminal allow; the old plans, which the CFT Terminal isn't for, name Bybit alone",
+     cap(st) === "leverage capped at 5× by the firm on Match-Trader and MT5; on Bybit and CFT Terminal it allows up to 100×, depending on the instrument" && st.leverage_used === 5
+     && [old, ins].every((x) => cap(x) === "leverage capped at 5× by the firm on Match-Trader and MT5; on Bybit it allows up to 100×, depending on the instrument" && x.leverage_used === 5)
+     && /^leverage cap 5× for a \$25,000 account on Match-Trader and MT5$/.test(lsrc(st).rule) && /^leverage cap 5× on Match-Trader and MT5$/.test(lsrc(ins).rule) && /Terms and Conditions s\.6/.test(lsrc(st).document_section), [cap(st), cap(old), cap(ins), lsrc(st), lsrc(ins)]);
+  ok("a cap that holds on every platform names none: 100x at $100,000, and Bitfunded's 5x", cap(adv) === "leverage capped at 100× by the firm" && lsrc(adv).rule === "leverage cap 100× for a $100,000 account"
+     && cap(T.size_trade({ firm: "bitfunded", product: "1step", quota: 100000, equity: 100000, side: "long", entry: 77872, stop: 74814, leverage: 20 })) === "leverage capped at 5× by the firm", [cap(adv), lsrc(adv)]); }
+
 // --- availability by country (firms.json availability): what the recorded terms exclude, never "available"
 r = T.check_availability({ firm: "brightfunded", country: "ir" });
 ok("availability: BrightFunded excludes IR, cited to its T&C", r.status === "excluded" && /Terms and Conditions/.test(r.sources[0].document_section || ""), r);
@@ -214,7 +243,8 @@ ok("availability: BrightFunded excludes US from MT5 only, both sources", r.statu
 r = T.check_availability({ firm: "brightfunded", country: "PK" });
 ok("availability: a directory-only exclusion never excludes, and says so", r.status === "not_excluded_in_record" && /third party/.test(r.not_in_terms) && /not a statement/.test(r.detail), r);
 r = T.check_availability({ firm: "crypto_fund_trader", country: "US" });
-ok("availability: CFT excludes US from MT5 only", r.status === "platform_excluded", r);
+ok("availability: CFT excludes US from MT5 and Bybit, not from Match-Trader or the CFT Terminal (Terms 7.3)", r.status === "platform_excluded" && r.detail === "Crypto Fund Trader's terms exclude US from MT5 and Bybit only."
+   && r.sources.some((x) => /MT5 and Bybit barred to US residents/.test(x.document_section) && x.read_on.join() === "2026-12-29"), r);
 r = T.check_availability({ firm: "bitfunded", country: "FR" });
 ok("availability: Bitfunded's Terms bar restricted places, no list found (4.2), never called available", r.status === "not_excluded_in_record"
    && /no published list/.test(r.detail) && /not a statement/.test(r.detail) && /4\.2\(a\)/.test(r.sources[0].document_section || ""), r);
@@ -833,11 +863,32 @@ ok("explain_rule reset: 16:00 UTC all year, a local hour only for the date it wa
      Object.keys(handler._patchRules).length === 0 && rp.explanation === rs.explanation && rc.explanation === rs.explanation
      && JSON.stringify(rp.sources) === JSON.stringify(rs.sources) && JSON.stringify(rc.sources) === JSON.stringify(rs.sources), Object.keys(handler._patchRules)); }
 const dd = RT("explain_rule", { topic: "drawdown" }, "live");
-ok("explain_rule drawdown: Crypto Fund Trader's by product, the 1-Phase trailing and the 2-Phase static (run 7, b-limits)",
-   /CFT's 2-Phase is static/.test(dd.explanation) && /belongs to a product/.test(dd.explanation)
-   && dd.sources.some((x) => /^Crypto Fund Trader drawdown, by product \(1-Phase: trails on balance.*2-Phase: static\)$/.test(x.rule)
-     && /Terms and Conditions 8\(i\) \(2 Phases.*8\(ii\) \(1 Phase\)/.test(x.document_section) && x.read_on.includes("2026-09-26"))
+ok("explain_rule drawdown: Crypto Fund Trader's by product: the 1-Phase Classic, Pro and Turbo and the 2-Phase static, the former 1-Phase trailing (run 7, b-limits; the plans of December 2026)",
+   /CFT's 1-Phase Classic, Pro and Turbo and its 2-Phase are static/.test(dd.explanation) && /CFT's former 1-Phase, no longer sold, trails on balance/.test(dd.explanation) && !/CFT's 1-Phase trails|CFT 1-Phase\)/.test(dd.explanation) && /belongs to a product/.test(dd.explanation)
+   && dd.sources.some((x) => /^Crypto Fund Trader drawdown, by product \(1-Phase Classic, Pro and Turbo, and 2-Phase: static; the former 1-Phase: trails on balance, static at the opening balance after \+6%\)$/.test(x.rule)
+     && /Terms and Conditions 8\(i\) \(2 Phases.*8\(ii\) \(the former 1 Phase\).*8\(viii\) \(1-Phase Classic, Pro and Turbo\)/.test(x.document_section) && x.read_on.includes("2026-09-26") && x.read_on.includes("2026-12-29"))
    && !dd.sources.some((x) => /Crypto Fund Trader drawdown \(trailing/.test(x.rule)), dd.sources);
+// ...and the check on a reply that says otherwise, in the service and in the evaluation: since December 2026 "its 1-Phase trails" names no
+// product (the three on sale are static), so it is sent back; the former 1-Phase and the Break do trail, and a right sentence is let through
+{ const { check } = require("./eval_character.js"), BL = JSON.parse(fs0.readFileSync(path0.join(__dirname, "eval", "character.json"), "utf8")).cases.find((c) => c.id === "b-limits");
+  const lint = (t) => handler._lintNotesFor(t, "live", [], "q").some((n) => /^Crypto Fund Trader's drawdown differs by product: its 1-Phase Classic, Pro and Turbo and its 2-Phase are static; only its former 1-Phase/.test(n));
+  const graded = (t) => check(BL, { status: 200, j: { reply: t, variant: "live", tools_used: [], tool_numbers: [] } }, "live").some((x) => !x.pass && /^a rule that differs by product names its product/.test(x.name));
+  const WRONG = ["Crypto Fund Trader trails on balance rather than equity.", "BrightFunded's and Crypto Fund Trader's trail the high-water mark instead.", "A trailing floor (BrightFunded, Crypto Fund Trader) follows the high-water mark up.", "= high_water_mark − quota × max% [trailing, BrightFunded/CFT]",
+    "Crypto Fund Trader's 1-Phase trails on balance.", "Crypto Fund Trader's 1-Phase Classic trails the high-water mark.", "CFT's Turbo trails.", "Crypto Fund Trader's 2-Phase is static and its 1-Phase trails.", "BrightFunded and Crypto Fund Trader's 1‑Phase trail a high-water mark.",
+    "If it was a trailing-drawdown product (BrightFunded or Crypto Fund Trader's 1-Phase), the high-water mark matters too.", "Trailing drawdown at Crypto Fund Trader, which locks at +6%.", "Note that for Crypto Fund Trader the drawdown type differs by product: its 1-Phase trails the balance and then locks, while its 2-Phase is static."];
+  const RIGHT = ["Crypto Fund Trader's former 1-Phase trails on balance until +6%.", "Crypto Fund Trader's 1-Phase (OLD) trails on balance.", "Crypto Fund Trader's 1-Phase, no longer sold, trails on balance.", "If you hold a Crypto Fund Trader 1-Phase bought before the change, its floor trails.", "Crypto Fund Trader's Break trails from the highest balance.",
+    "- Crypto Fund Trader Break: a 4% daily limit, trailing from the maximum balance.", "The CFT Break trails, then locks at the opening balance.",
+    "Its former 1-Phase trails, then locks: Crypto Fund Trader no longer sells it.", "Crypto Fund Trader's 1-Phase Classic, Pro and Turbo are static; they don't trail.", "Crypto Fund Trader's 2-Phase is static, not trailing.", "Crypto Fund Trader's 1-Phase Classic: static at $94,000. It never trails.",
+    "BrightFunded's 1-Step trails on equity; Crypto Fund Trader's 1-Phase Classic is static.", "BrightFunded's 1-Step trails on equity, while Crypto Fund Trader's 1-Phase Classic, Pro and Turbo are static.", "BrightFunded's trails on equity; Crypto Fund Trader's 1-Phase Pro has a static floor at $95,000.",
+    "Crypto Fund Trader's 1-Phase Classic is static while BrightFunded's 1-Step trails.", "Unlike a trailing floor, Crypto Fund Trader's 1-Phase Turbo has a static one.", "Trailing drawdown (BrightFunded 1-Step, Crypto Fund Trader's former 1-Phase) works the opposite way.", "On Crypto Fund Trader a trailing stop is your own order, not a rule.",
+    "| Drawdown | static (Bitfunded 1-Step) | trailing (BrightFunded 1-Step) | static (Crypto Fund Trader 1-Phase Classic) |"];
+  ok("a reply that says Crypto Fund Trader's drawdown trails, or its 1-Phase's without saying the former, is sent back, by the service and the evaluation alike; twelve wrong sentences caught, nineteen right ones let through",
+     WRONG.length === 12 && RIGHT.length === 19 && WRONG.every((t) => lint(t) && graded(t)) && RIGHT.every((t) => !lint(t) && !graded(t)), [WRONG.filter((t) => !lint(t) || !graded(t)), RIGHT.filter((t) => lint(t) || graded(t))]);
+  // three 1-Phase plans are three products: a sentence that lists them sets none apart, and one that names a single plan does
+  const BP = handler._budgetPicks;
+  ok("a budget sentence naming the 1-Phase Classic, Pro and Turbo lists three products; one naming the Turbo alone sets it apart",
+     !BP("$1,000 covers Crypto Fund Trader's 1-Phase Turbo at $449, 1-Phase Pro at $689 and 1-Phase Classic at $949.") && !BP("$700 covers the 1-Phase Turbo or Pro.") && !BP("$1,000 buys the 1-Phase Classic, Pro and Turbo.")
+     && BP("$500 buys Crypto Fund Trader's 1-Phase Turbo.") && BP("$500 covers the 1-Phase."), null); }
 ok("guardrails: a rule that differs by product is stated with its product; the daily limit's size apart from its reference point (run 7, b-limits)",
    /stated with its product, never as the whole firm's/.test(liveSys[0].text) && /the floor it sets is measured from the day's start/.test(liveSys[0].text));
 const ld = RT("explain_rule", { topic: "ladder" }, "live"), ac = RT("explain_rule", { topic: "accounts" }, "live");
@@ -920,9 +971,9 @@ ok("support.md: section 4 keeps the refusal word for word, then teaches", /> tro
     ok("check_budget and size_trade: BrightFunded's floating-loss rule under the answer with its read date", bb.every((x) => x && /\(BrightFunded\) — BrightFunded Terms and Conditions 6\.6\(b\) and 6\.6\(c\).*read 2026-12-29$/.test(x.cite)), bb); }
   // Crypto Fund Trader's, read 2026-12-29: each product on its own clause of the Terms or its own part of the FAQ. Neither says it for
   // Instant (Terms 8(v)), so Instant's stays "not yet recorded" and no other product's source stands in for it (provenance product_only)
-  { const CF = { "1phase": /8\(ii\), the former 1 Phase/, "2phase": /8\(i\), 2 Phases/, "3phase": /FAQ, 3 Phases Evaluation/, "break": /8\(iii\), Break/, "ascend": /8\(i\) and 8\(vi\), Ascend/ };
+  { const CF = { "1phase_classic": /8\(viii\), 1-Phase Classic/, "1phase_pro": /8\(viii\), 1-Phase Pro/, "1phase_turbo": /8\(viii\), 1-Phase Turbo/, "1phase": /8\(ii\), the former 1 Phase/, "2phase": /8\(i\), 2 Phases/, "3phase": /FAQ, 3 Phases Evaluation/, "break": /8\(iii\), Break/, "ascend": /8\(i\) and 8\(vi\), Ascend/ };
     const got = Object.fromEntries(Object.keys(CF).map((product) => [product, fl(RT("firm_rules", { firm: "crypto_fund_trader", product }, "live"))]));
-    ok("firm_rules: Crypto Fund Trader's floating-loss rule on 1-Phase, 2-Phase, 3-Phase, Break and Ascend, each from its own clause, read 2026-12-29",
+    ok("firm_rules: Crypto Fund Trader's floating-loss rule on 1-Phase Classic, Pro and Turbo, 2-Phase, 3-Phase, Break, Ascend and the former 1-Phase, each from its own clause, read 2026-12-29",
        Object.entries(CF).every(([k, rx]) => got[k] && got[k].read_on && got[k].read_on.join() === "2026-12-29" && rx.test(got[k].document_section)
          && Object.values(CF).every((o) => o === rx || !o.test(got[k].document_section)) && got[k].urls.every((u) => u.startsWith("https://cryptofundtrader.com/"))), got);
     const inst = ["firm_rules", "check_budget", "size_trade"].map((t) => fl(RT(t, { firm: "crypto_fund_trader", product: "instant", quota: 10000, equity: 10000, side: "long", entry: 100000, stop: 98000 }, "live")));
@@ -1247,21 +1298,42 @@ ok("support.md: section 4 keeps the refusal word for word, then teaches", /> tro
   // it, troid picking none (s-firm: runs 25 and 26 critical, run 27 no fee under $500); firm_rules gives Crypto Fund
   // Trader's fees; the crossover guardrail quotes nothing, and the prompt's quoted words aren't written back
   const PB = handler._runTool("products_in_budget", { budget: 500 }, "candidate");
-  ok("candidate products_in_budget ($500): every product troid has a price for at or under it, cheapest first, with its account size and its source and read date (all five recorded 2026-10-10 and re-read 2026-10-18, 'not yet recorded' before); BrightFunded's euros apart, not converted; troid's closing line; live the same (promoted 2026-10-08)",
-     PB.products.map((p) => p.firm + " " + p.product + " " + p.price + " " + p.account_size).join("; ") === "Bitfunded Express 39 5000; Crypto Fund Trader Break 200 100000; Bitfunded Instant 249 5000; Crypto Fund Trader 3-Phase 399 100000; Crypto Fund Trader Instant 475 10000"
-     && PB.lines[0] === "Bitfunded Express: $39 at a $5,000 account (Bitfunded help centre — Challenge Type, One Step Express table, Base, read 2026-10-18 and 2026-12-24)" && /\$328 activation fee/.test(PB.lines[1]) && PB.products.every((p) => /, read 2026-10-1[08] and 2026-1[02]-(18|24)$/.test(p.source))
+  ok("candidate products_in_budget ($500): every product troid has a price for at or under it, cheapest first, with its account size and its source and read date (Crypto Fund Trader's from its Terms, re-read 2026-12-29: the 1-Phase Turbo is in, the Instant it no longer sells is out); BrightFunded's euros apart, not converted; troid's closing line; live the same (promoted 2026-10-08)",
+     PB.products.map((p) => p.firm + " " + p.product + " " + p.price + " " + p.account_size).join("; ") === "Bitfunded Express 39 5000; Crypto Fund Trader Break 200 100000; Bitfunded Instant 249 5000; Crypto Fund Trader 3-Phase 399 100000; Crypto Fund Trader 1-Phase Turbo 449 100000"
+     && PB.lines[0] === "Bitfunded Express: $39 at a $5,000 account (Bitfunded help centre — Challenge Type, One Step Express table, Base, read 2026-10-18 and 2026-12-24)" && /\$328 activation fee/.test(PB.lines[1]) && PB.products.every((p) => (p.product === "1-Phase Turbo" ? /5\.6\.2, 1-Phase Turbo, 100,000 USD, and home page, order form, read 2026-12-29$/ : p.firm === "Crypto Fund Trader" ? /, read 2026-10-10, 2026-10-18 and 2026-12-29$/ : /, read 2026-10-1[08] and 2026-1[02]-(18|24)$/).test(p.source))
      && /Priced in euros, which troid doesn't convert: BrightFunded 1-Step Daily: €497 at a \$100,000 account, or €347\.90 on the promotion running when troid read it \(BrightFunded 1-Step Daily product page — 100k list price, read 2026-11-17\)/.test(PB.note)
      && PB.close === handler.BUDGET_CLOSE && handler._toolsFor("live").some((t) => t.name === "products_in_budget") && JSON.stringify(handler._runTool("products_in_budget", { budget: 500 }, "live")) === JSON.stringify(handler._runTool("products_in_budget", { budget: 500 }, "candidate"))
-     && handler._runTool("products_in_budget", { budget: 30 }, "candidate").products.length === 0 && handler._runTool("products_in_budget", { budget: 1000 }, "candidate").products.map((p) => p.price).join() === "39,200,249,399,475,619,660,780,799,999"
+     && handler._runTool("products_in_budget", { budget: 30 }, "candidate").products.length === 0 && handler._runTool("products_in_budget", { budget: 1000 }, "candidate").products.map((p) => p.price).join() === "39,200,249,399,449,660,689,780,799,949,999"
      && handler._runTool("products_in_budget", { budget: 400, currency: "EUR" }, "candidate").products.map((p) => p.price).join() === "", PB);
   const cft = (pk, v) => handler._runTool("firm_rules", { firm: "crypto_fund_trader", product: pk }, v);
   const feeOf = (o) => o.rules.filter((x) => /fee at a/.test(x.rule)).map((x) => x.value).join();
-  ok("candidate firm_rules: Crypto Fund Trader's six fees (and the Break's activation fee), the 1-Phase's with its source, the others from Terms 5.6 (read 2026-10-10 and 2026-10-18: 5.6.1 to 5.6.6); live the same (promoted 2026-10-08)",
-     ["1phase", "2phase", "3phase", "instant", "ascend", "break"].map((pk) => feeOf(cft(pk, "candidate"))).join(";") === "619;660;399;475;780;200,328"
-     && cft("1phase", "candidate").sources.some((x) => /challenge fee at a \$100,000 account, USD 619/.test(x.rule) && x.read_on.join() === "2026-09-21,2026-10-18")
-     && cft("3phase", "candidate").sources.some((x) => /challenge fee at a \$100,000 account, USD 399/.test(x.rule) && /^Crypto Fund Trader Terms and Conditions 5\.6\.3/.test(x.document_section) && x.read_on.join() === "2026-10-10,2026-10-18")
-     && [["2phase", "5.6.1"], ["ascend", "5.6.5"]].every(([pk, cl]) => cft(pk, "candidate").sources.some((x) => /^challenge fee at/.test(x.rule) && x.document_section.startsWith("Crypto Fund Trader Terms and Conditions " + cl) && x.read_on.join() === "2026-10-10,2026-10-18"))
-     && ["1phase", "2phase", "3phase", "instant", "ascend", "break"].every((pk) => feeOf(cft(pk, "live")) === feeOf(cft(pk, "candidate"))));
+  const PLANS = ["1phase_classic", "1phase_pro", "1phase_turbo", "2phase", "3phase", "ascend", "break"], RE = "2026-10-10,2026-10-18,2026-12-29";
+  ok("candidate firm_rules: the fee of each Crypto Fund Trader plan (and the Break's activation fee) with its source in Terms 5.6, the three 1-Phase plans' from 5.6.2 (read 2026-12-29); live the same (promoted 2026-10-08)",
+     PLANS.map((pk) => feeOf(cft(pk, "candidate"))).join(";") === "949;689;449;660;399;780;200,328"
+     && [["1phase_classic", "Classic", 949], ["1phase_pro", "Pro", 689], ["1phase_turbo", "Turbo", 449]].every(([pk, n, usd]) => cft(pk, "candidate").sources.some((x) => x.rule === "challenge fee at a $100,000 account, USD " + usd && x.document_section === "Crypto Fund Trader Terms and Conditions 5.6.2, 1-Phase " + n + ", 100,000 USD, and home page, order form" && x.read_on.join() === "2026-12-29"))
+     && cft("3phase", "candidate").sources.some((x) => /challenge fee at a \$100,000 account, USD 399/.test(x.rule) && /^Crypto Fund Trader Terms and Conditions 5\.6\.3/.test(x.document_section) && x.read_on.join() === RE)
+     && [["2phase", "5.6.1"], ["ascend", "5.6.5"]].every(([pk, cl]) => cft(pk, "candidate").sources.some((x) => /^challenge fee at/.test(x.rule) && x.document_section.startsWith("Crypto Fund Trader Terms and Conditions " + cl) && x.read_on.join() === RE))
+     && PLANS.concat("1phase", "instant").every((pk) => JSON.stringify(cft(pk, "live")) === JSON.stringify(cft(pk, "candidate"))));
+  // the owner, 2026-12-29: the plans the firm no longer sells stay for who holds one, saying so first and with no price; $619 and $475 are nowhere in ask troid's data
+  { const old = ["1phase", "instant"].map((pk) => cft(pk, "live")), SOLD = "no longer sold; accounts bought before the change keep their current conditions";
+    ok("firm_rules: the former 1-Phase and Instant say first that they're no longer sold, from Terms 5.6.2 and 5.6.4 and the FAQ (read 2026-12-29), and give no price; the plans on sale carry no sale line; the prompt's data prices neither",
+       old.every((o, i) => o.rules[0].rule === "sale status:" && o.rules[0].value === SOLD && !feeOf(o) && !/\b(619|475)\b/.test(JSON.stringify(o)) && o.sources[0].rule === "sale status: " + SOLD
+         && new RegExp("^Crypto Fund Trader Terms and Conditions 5\\.6\\." + [2, 4][i] + ", and FAQ").test(o.sources[0].document_section) && o.sources[0].read_on.join() === "2026-12-29")
+       && ["1phase_classic", "1phase_pro", "1phase_turbo", "2phase"].every((pk) => !cft(pk, "live").rules.some((x) => /sale status/.test(x.rule))) && !/"fee_usd[^"]*":\s*(619|475)\b/.test(handler._systemBlocks("en", "live").map((b) => b.text).join("")), old.map((o) => o.rules[0])); }
+  // the three plans as the firm states them (Terms 8(iv) and 8(viii) and the FAQ, read 2026-12-29): daily, maximum, target, days, split, type
+  { const V = (pk) => { const o = cft(pk, "live"), g = (n) => (o.rules.find((x) => x.rule === n) || {}).value; return ["daily loss limit %", "maximum loss %", "profit target %", "minimum trading days", "profit split", "drawdown type"].map(g).join(" | "); };
+    const REST = " | 0 | 80%; up to 90% with the 90% Bonus Performance add-on | static, fixed on the initial balance", o = cft("1phase_pro", "live");
+    ok("firm_rules: the 1-Phase Classic 3/6/10, Pro 3/5/12 and Turbo 3/3/9, static, no minimum days, an 80% split, each with its source read 2026-12-29",
+       V("1phase_classic") === "3 | 6 | 10" + REST && V("1phase_pro") === "3 | 5 | 12" + REST && V("1phase_turbo") === "3 | 3 | 9" + REST
+       && ["daily loss limit % 3", "maximum loss % 5", "profit target % 12", "minimum trading days 0"].every((k) => o.sources.some((x) => x.rule === k && x.read_on.join() === "2026-12-29" && x.urls.every((u) => u.startsWith("https://cryptofundtrader.com/")))), [V("1phase_classic"), V("1phase_pro"), V("1phase_turbo")]);
+    // a rule of the whole firm: its text is the value, its source line names it without saying it all again; the leverage text names the platforms
+    const F = JSON.parse(fs0.readFileSync(path0.join(__dirname, "..", "firms.json"), "utf8")).crypto_fund_trader, wide = (o2, rx) => [o2.rules.find((x) => rx.test(x.rule)), o2.sources.find((x) => rx.test(x.rule))];
+    const L = wide(o, /^leverage cap/), S = wide(o, /^funded accounts:/), O = wide(o, /^opposite positions on the same asset/);
+    ok("firm_rules: Crypto Fund Trader's leverage by platform, its rules for funded accounts ($300,000 together, a consistent style) and opposite positions, on every plan, each in full once with a short source line read 2026-12-29; Bitfunded's and BrightFunded's answers gain none of them",
+       L[0].value === F.max_leverage && /^Match-Trader and MT5: crypto up to 5×/.test(L[0].value) && L[1].rule === "leverage cap, by platform and account size" && S[0].value === F.trader_stage_rule && /\$300,000/.test(S[0].value) && O[0].value === F.opposite_positions && /60 seconds/.test(O[0].value)
+       && [L, S, O].every(([r, s]) => s.rule.length < 110 && s.read_on.includes("2026-12-29") && /^Crypto Fund Trader /.test(s.document_section) && !s.rule.includes(r.value))
+       && PLANS.concat("1phase", "instant").every((pk) => cft(pk, "live").rules.filter((x) => /^(funded accounts:|opposite positions on)/.test(x.rule)).length === 2)
+       && [["bitfunded", "1step"], ["brightfunded", "1step"]].every(([firm, product]) => !handler._runTool("firm_rules", { firm, product }, "live").rules.some((x) => /^(funded accounts: their limit|opposite positions on the same asset|sale status)/.test(x.rule))), [L[1], S[1], O[1]]); }
   // the owner, 2026-10-10: the Break's activation-fee timing in Crypto Fund Trader's FAQ's exact words, with its read date;
   // the fee beside the Terms, the timing beside the FAQ, never one under the other's source
   { const WHEN = "The Break Activation Fee is paid after successfully completing the Break Evaluation in order to proceed to the Break Final Stage.";
@@ -1272,9 +1344,10 @@ ok("support.md: section 4 keeps the refusal word for word, then teaches", /> tro
        && br.rules.some((x) => x.rule === "when the activation fee is paid, in the firm's words" && x.value === WHEN)
        && br.rules.some((x) => x.rule === "the window to pay the activation fee, in the firm's words" && /the trader will have 30 days to pay the Activation Fee\./.test(x.value))
        && /^Crypto Fund Trader FAQ — What is the Break Activation Fee\?$/.test(src(/^when the activation fee is paid/).document_section) && src(/^when the activation fee is paid/).read_on.join() === "2026-10-10,2026-10-18"
+       && src(/^activation fee at a/).read_on.join() === RE
        && src(/^when the activation fee is paid/).rule === "when the activation fee is paid, in the firm's words: \"" + WHEN + "\""
        && /^Crypto Fund Trader Terms and Conditions 5\.6\.6/.test(src(/^activation fee at a/).document_section)
-       && line === "Crypto Fund Trader Break: $200 at a $100,000 account, and a $328 activation fee (Crypto Fund Trader Terms and Conditions 5.6.6, 'Break' Evaluation, and 5.6.7, its Activation Fee, 100,000 USD, read 2026-10-10 and 2026-10-18); the activation fee, in the firm's words: \"" + WHEN + "\" (Crypto Fund Trader FAQ — What is the Break Activation Fee?, read 2026-10-10 and 2026-10-18)"
+       && line === "Crypto Fund Trader Break: $200 at a $100,000 account, and a $328 activation fee (Crypto Fund Trader Terms and Conditions 5.6.6, 'Break' Evaluation, and 5.6.7, its Activation Fee, 100,000 USD, read 2026-10-10, 2026-10-18 and 2026-12-29); the activation fee, in the firm's words: \"" + WHEN + "\" (Crypto Fund Trader FAQ — What is the Break Activation Fee?, read 2026-10-10 and 2026-10-18)"
        && srcs.length === 2 && !srcs[0].rule.includes(WHEN) && /Terms and Conditions/.test(srcs[0].document_section) && srcs[1].rule.includes(WHEN) && /FAQ/.test(srcs[1].document_section)
        && !JSON.stringify([br, pbB]).includes("hasn't recorded when it is charged") && !JSON.stringify([br, pbB]).includes("whose timing troid hasn't recorded")
        && JSON.stringify(br) === JSON.stringify(cft("break", "candidate")) && JSON.stringify(pbB) === JSON.stringify(handler._runTool("products_in_budget", { budget: 500 }, "candidate")), [act, line, srcs]); }

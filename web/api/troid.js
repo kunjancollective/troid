@@ -443,10 +443,11 @@ function profiles() {
       if (d == null || m == null) continue;
       const pick = (key) => (key in pc ? pc[key] : (key in c ? c[key] : null));
       const inh = (key) => !(key in pc);
-      products[pk] = { label: pc.label || pk, d, m, basis: pick("daily_basis"), dd: pick("drawdown"),
+      products[pk] = { label: pc.label || pk, former: src.sale_status || null, d, m, basis: pick("daily_basis"), dd: pick("drawdown"),
                        locks: pick("locks_at_initial_after_pct"), hwm: pick("hwm_basis"),
                        fee: pick("fee_per_side_pct"), lev: pick("max_leverage"),
                        levb: "max_leverage" in pc ? null : (c.lev_bands || []).map((b) => ({ ...b, pv: cite(f, b.cite, null, true) })),
+                       levp: pick("lev_platforms"),
                        ladder: ladderFor(f, pk),
                        pv: { d: cite(f, "daily_pct", pk, false), m: cite(f, "max_pct", pk, false),
                              basis: cite(f, "daily_basis", pk, inh("daily_basis")), dd: cite(f, "drawdown", pk, inh("drawdown")),
@@ -460,6 +461,12 @@ function profiles() {
     if (Object.keys(products).length) out[k] = { name: f.name, products };
   }
   return out;
+}
+// A leverage cap that is only for some of the firm's platforms names them, and says what the others allow, as troid's desk does
+// (firms.json lev_platforms: Crypto Fund Trader's 5× at $25,000 and under is for Match-Trader and MT5); "" where it is for all
+function capPlatforms(p, cap) {
+  const x = p.levp && cap != null && cap < p.levp.others_lev ? p.levp : null;
+  return x ? { on: " on " + readDates(x.capped), others: "on " + readDates(x.others) + " it allows up to " + x.others_lev + "×, depending on the instrument" } : { on: "", others: "" };
 }
 function profile(firm, product) {
   const P = profiles();
@@ -546,6 +553,8 @@ function budgets(given) {
   if (p.dd === "trailing") notes.push(locked ? `trailing floor locked at the initial balance after +${p.locks}%`
     : `trailing floor = high-water mark − quota × ${p.m}%` + (p.hwm === "equity" ? " — trails on equity intraday: an unrealised high raises the floor" : ""));
   if (p.basis === "max_balance_equity") notes.push(`daily floor = high at rollover − ${p.d}% of the original size`);
+  // a plan the firm no longer sells says so, and names the ones it sells, for a visitor who meant one of those
+  if (p.former) notes.push(`this product is ${p.former}. ${f.name}'s products on sale that troid sizes: ` + readDates(Object.values(f.products).filter((x) => !x.former).map((x) => x.label)));
   let crossover = null, crossoverWork = null;
   if (ddFloor != null && p.basis != null) {
     crossover = p.basis === "day_start" ? ddFloor / (1 - dpct) : ddFloor + quota * dpct;
@@ -644,8 +653,9 @@ function size_trade(a, next) {
     levCap = band ? band.lev : null; p._band_pv = band ? band.pv : null; levKey = "lev_band";
   }
   if (levCap != null) {
-    used.push([levKey, `leverage cap ${levCap}×` + (p.levb ? ` for a $${_quota.toLocaleString()} account` : "")]);
-    if (lev > levCap) { levUsed = levCap; notes.push(`leverage capped at ${levCap}× by the firm`); }
+    const at = capPlatforms(p, levCap);
+    used.push([levKey, `leverage cap ${levCap}×` + (p.levb ? ` for a $${_quota.toLocaleString()} account` : "") + at.on]);
+    if (lev > levCap) { levUsed = levCap; notes.push(`leverage capped at ${levCap}× by the firm` + at.on + (at.others ? "; " + at.others : "")); }
   } else {
     base.pending.push("max_leverage");
     if (p.levb) {
@@ -844,8 +854,9 @@ const RULES = {
     "punished hardest: at a 3.9% stop the fees are about 2% of risk; at a 0.3% scalp stop about 21%, either side. Other firms' fees are in firms.json; a null is pending.",
   leverage: "Leverage does not determine your loss — the stop does. risk = |entry − stop| × quantity, and leverage appears nowhere in it. What leverage changes is margin posted and liquidation distance. Under ISOLATED margin a long is liquidated near entry × (1 − 1/leverage) and a short near entry × (1 + 1/leverage): a distance of about entry ÷ leverage, ~20% at 5x, a little less after the exchange's maintenance margin. Under CROSS margin the whole account backs the position, so at any size a 5× cap allows the firm's own floors are breached long before exchange liquidation. troid models cross margin by default; it has no recorded source for which margin modes Bitfunded offers.",
   cross: "Under cross margin, troid's default model (troid has no recorded source for Bitfunded's margin modes; the 5× leverage cap is from the help centre, Challenge & Trader Stage), every position is backed by the entire account balance. Exchange liquidation never binds — even at the 65% margin cap it sits at ~31% adverse move while the 6% floor binds at 1.85%. The firm's floors ARE your liquidation model. Nothing cuts a runaway position before the firm fails you; your stop is the only circuit breaker in front of the floor. At the 65% margin cap the daily limit binds at a 1.23% adverse move — tighter than a normal 1.66% stop.",
-  // a drawdown type belongs to a product (run 7, b-limits: "Crypto Fund Trader's trail the high-water mark"; its 2-Phase is static)
-  drawdown: "Bitfunded's max loss is STATIC — measured from the account quota, not a high-water mark — so profit widens the buffer until it is withdrawn. Trailing drawdown (BrightFunded 1-Step, CFT 1-Phase) works the opposite way: the floor follows the high-water mark up until it locks at the initial balance after +6%. BrightFunded's trails on equity intraday — an unrealised high raises the floor (help centre scenario 3); CFT's 1-Phase trails on balance. CFT's 2-Phase is static from the initial balance. A drawdown type belongs to a product, not a firm: name the product with it.",
+  // a drawdown type belongs to a product (run 7, b-limits: "Crypto Fund Trader's trail the high-water mark"; its 2-Phase is static,
+  // and so are the 1-Phase plans it has sold since December 2026; the former 1-Phase and the Break trail, and the former Instant's type isn't stated)
+  drawdown: "Bitfunded's max loss is STATIC — measured from the account quota, not a high-water mark — so profit widens the buffer until it is withdrawn. Trailing drawdown (BrightFunded 1-Step, CFT's former 1-Phase) works the opposite way: the floor follows the high-water mark up until it locks at the initial balance after +6%. BrightFunded's trails on equity intraday — an unrealised high raises the floor (help centre scenario 3); CFT's former 1-Phase, no longer sold, trails on balance. CFT's 1-Phase Classic, Pro and Turbo and its 2-Phase are static from the initial balance. A drawdown type belongs to a product, not a firm: name the product with it.",
   ladder: "Scaling in does not increase position size at fixed risk — it decreases it. With the stop anchored to the first entry's structure, later tranches sit further from the stop and earn less quantity. Five strength tranches hold about 34% LESS than a single entry at the same risk. The benefit is conditionality: you fill more on trades that work than on trades that don't.",
   ruin: "Under a proportional cap (risk at most c of the REMAINING budget), budget after n losses is B(1−c)^n — it approaches zero without reaching it, so ruin by realized losses is unreachable and the real failure mode is a stalled account. Uncapped, a fixed fraction f of quota reaches the floor in floor(maxloss/f) losses: 12 at 0.5%, 6 at 1%, 3 at 2%. At a professional +0.35R edge, 1% uncapped blows up 68% of the time within a year (MODELLED); under a cap, zero.",
   min_days: "Bitfunded: no minimum number of trading days (FAQ; the help centre shows none). Its Terms before 8 December 2026 said five; the current Terms state no number. Separate from this, a payout needs at least 2 closed trades in the period, 3 on Instant, each open at least 10 minutes (Restricted Trading Practices s.4).",
@@ -925,7 +936,7 @@ const TOPIC_CITES = {
   leverage: [["bitfunded", "max_leverage", "1step", "leverage cap 5×"]],
   cross: [["bitfunded", "max_leverage", "1step", "leverage cap 5×"], ["bitfunded", "daily_pct", "1step", "daily 4% (1-Step)"], ["bitfunded", "max_pct", "1step", "max 6% (1-Step)"]],
   drawdown: [["bitfunded", "drawdown_type", null, "drawdown type (static)"], ["brightfunded", "drawdown_type", null, "BrightFunded drawdown (trailing on equity)"],
-             ["crypto_fund_trader", "drawdown_type", null, "Crypto Fund Trader drawdown, by product (1-Phase: trails on balance, static at the opening balance after +6%; 2-Phase: static)"]],
+             ["crypto_fund_trader", "drawdown_type", null, "Crypto Fund Trader drawdown, by product (1-Phase Classic, Pro and Turbo, and 2-Phase: static; the former 1-Phase: trails on balance, static at the opening balance after +6%)"]],
   min_days: [["bitfunded", "min_days", null, "no minimum trading days"]],
   hold_limit: [["bitfunded", "hold_cap", null, "hold limit: majors 10 days, other crypto 7, TradFi 5"], ["bitfunded", "hold_counted", null, "the hold limit is counted in exact hours"], BANNED_CITE, REVIEW_CITE],
   funded_stage: [["bitfunded", "trader_stage_rule", null, "Trader Stage: daily and maximum loss (4% and 6% after the 1-Step, 3% and 3% after the Express, 5% and 8% after the 2-Step, 3% and 6% on Instant), split (80%, 60% on Instant) and leverage by path; what disqualifies an account or closes them all, the payout and fee refund it then loses, and an account ended without a breach"],
@@ -963,7 +974,7 @@ const RULE_FIELDS = [["daily_pct", "daily_pct", "daily loss limit %"], ["max_pct
   ["min_days", "min_days", "minimum trading days"], ["fee_usd", "price", "challenge fee, USD"],
   ["fee_usd_5k", "price", "challenge fee at a $5,000 account, USD"], ["split", "split", "profit split"],
   ["drawdown_type", "drawdown_type", "drawdown type"], ["daily_basis", "daily_basis", "daily limit basis"],
-  ["fee_per_side_pct", "fee_per_side_pct", "trading fee per side %"], ["max_leverage", "max_leverage", "leverage cap"]];
+  ["fee_per_side_pct", "fee_per_side_pct", "trading fee per side %"], ["max_leverage", "max_leverage", "leverage cap", "by platform and account size"]];
 function firm_rules(a, fields) {
   const F = JSON.parse(context().firms), fk = String(a.firm || ""), pk = String(a.product || "");
   if (!Object.hasOwn(F, fk) || fk.startsWith("_") || !F[fk].products) return { error: "unknown firm. troid covers: " + Object.keys(profiles()).join(", ") };
@@ -974,7 +985,7 @@ function firm_rules(a, fields) {
   // stage: every stage gets it, labelled so (run 4, s-product: "$799 (Stage 1 fee)" and "whatever Stage 2 costs").
   const stage = /^(.+)_s\d+$/.exec(pk), lab = (k) => (f.calc && f.calc.products && f.calc.products[k] && f.calc.products[k].label) || k;
   const feeAt = stage ? live.find((k) => k.startsWith(stage[1] + "_s") && prods[k].fee_usd != null) : null;
-  for (const [vk, ck, rule0] of fields || RULE_FIELDS) {
+  for (const [vk, ck, rule0, how] of fields || RULE_FIELDS) {
     let v = vk in pr ? pr[vk] : f[vk], rule = rule0, at = pk;
     if (typeof v === "boolean") v = v ? "yes" : "no";
     if (vk === "fee_usd" && feeAt) {
@@ -985,7 +996,10 @@ function firm_rules(a, fields) {
     if (/^activation_fee_usd/.test(vk) && typeof pr.activation_fee_when !== "string") rule = rule0 + " (troid hasn't recorded when it is charged)";
     if (v === undefined || (v !== null && typeof v === "object")) continue;
     rules.push({ rule, value: v === null ? "pending" : v });
-    const c = cite(f, ck, at, true), said = / in the firm's words$/.test(rule) && typeof v === "string" ? rule + ": \"" + v + "\"" : rule + " " + (v === null ? "pending" : v);
+    // one text for every product of the firm (Crypto Fund Trader's leverage): its own source, and a source line that says what it goes by, not all of it again
+    const wide = how && !(vk in pr) && typeof v === "string" && (((f.provenance || {}).fields || {})[ck] || {}).scope === "firm";
+    const c = cite(f, ck, wide ? null : at, true), said = wide ? rule + ", " + how
+      : / in the firm's words$/.test(rule) && typeof v === "string" ? rule + ": \"" + v + "\"" : rule + " " + (v === null ? "pending" : v);
     sources.push(c ? { rule: said, document_section: c.section, read_on: c.read_on.length ? c.read_on : "not recorded", urls: c.urls }
                    : { rule: said, source: "not yet recorded" });
   }
@@ -1007,7 +1021,7 @@ function check_availability(a) {
   const platforms = Object.entries(av.platform || {}).filter(([, list]) => list.includes(cc)).map(([p]) => p);
   const third = (av.not_from_terms || {})[cc];
   const res = { ...out, status: platforms.length ? "platform_excluded" : "not_excluded_in_record",
-    detail: platforms.length ? f.name + "'s terms exclude " + cc + " from " + platforms.join(", ") + " only."
+    detail: platforms.length ? f.name + "'s terms exclude " + cc + " from " + readDates(platforms) + " only."
                              : (av.note ? av.note + " " : "") + "troid's record of " + f.name + "'s terms does not exclude " + cc + ". That is not a statement that the firm serves " + cc + ".",
     sources: [src("availability"), ...(platforms.length ? [src("availability_platform")] : [])],
     advice: "Check the firm's own terms before buying." };
@@ -1427,7 +1441,8 @@ const RUN = { size_trade, check_budget, check_compliance, check_availability, ex
 // read date written by the model; firm_rules gives it with its source now
 // run 12, s-firm: "none of Bitfunded's two standard products cost that little" from the $100,000 level's $999 and $799;
 // the fee's label says whose account size it is
-const RULE_FIELDS_NEXT = RULE_FIELDS.map((f) => (f[0] === "fee_usd" ? ["fee_usd", "price", "challenge fee at the $100,000 account level, USD (troid has recorded no fee for other account sizes of this product)"] : f))
+// a product the firm no longer sells says so first (the owner, 2026-12-29: Crypto Fund Trader's former 1-Phase and Instant, kept for who holds one)
+const RULE_FIELDS_NEXT = [["sale_status", "sale_status", "sale status:"]].concat(RULE_FIELDS).map((f) => (f[0] === "fee_usd" ? ["fee_usd", "price", "challenge fee at the $100,000 account level, USD (troid has recorded no fee for other account sizes of this product)"] : f))
   .concat([["floating_counts", "floating_counts", "floating losses count toward the daily and maximum loss"],
   ["fee_eur_100k", "price", "challenge fee at a $100,000 account, EUR"], ["fee_eur_100k_promo", "price", "challenge fee at a $100,000 account on promotion, EUR"],
   // the owner, 2026-10-06 (run 27, s-firm: "troid has not recorded this product's challenge fee" for Crypto Fund
@@ -1524,6 +1539,15 @@ function firmLevelRules(out, a) {
             ") — " + c.document_section + ", " + c.when });
   }
   if (String(a.firm) === "bitfunded") out.other_rules = { note: "explain_rule states each of these with its source", topics: IN_EXPLAIN };
+  // a rule of the whole firm in sentences, with no explain_rule topic to state it (the topics are Bitfunded's): the text is the
+  // rule's value, and its source line names the rule without repeating it
+  else for (const [k, rule] of [["trader_stage_rule", "funded accounts: their limit together, the style expected on them and when a payout can be requested"],
+    ["opposite_positions", "opposite positions on the same asset"]]) {
+    if (typeof f[k] !== "string" || ((P.fields || {})[k] || {}).scope !== "firm") continue;
+    const c = cite(f, k, null, true);
+    out.rules.push({ rule, value: f[k] });
+    out.sources.push({ rule, document_section: c.section, read_on: c.read_on.length ? c.read_on : "not recorded", urls: c.urls });
+  }
   return out;
 }
 // What a firm lets a trader pick, as troid has recorded it (firms.json _asset_universe: a symbol goes in only when a
@@ -1585,14 +1609,16 @@ function tradeMathNext(a) {
         if (band) { cap = band.lev; g.p._band_pv = band.pv; key = "lev_band"; size = " for a $" + bal.toLocaleString("en-US") + " account"; }
         else {
           cap = Math.min(...g.p.levb.map((x) => x.lev));
-          if (lev > cap) return { error: g.f.name + " " + g.p.label + "'s leverage cap depends on the account size (" +
+          const at = capPlatforms(g.p, cap);
+          if (lev > cap) return { error: g.f.name + " " + g.p.label + "'s leverage cap" + at.on + " depends on the account size (" +
             g.p.levb.map((x) => "1:" + x.lev + (x.max_quota != null ? " up to $" + x.max_quota.toLocaleString("en-US") : " from $" + x.min_quota.toLocaleString("en-US"))).join(", ") +
-            "): give balance, or work the example at 1:" + cap + " or below, or without a firm and product" };
+            ")" + (at.others ? "; " + at.others : "") + ": give balance, or work the example at 1:" + cap + " or below, or without a firm and product" };
         }
       }
       if (cap != null && lev > cap) {
-        const src = sourcesFor(g.p, [[key, "leverage cap " + cap + "× (" + g.f.name + " " + g.p.label + size + ")"]]);
-        return { error: g.f.name + " " + g.p.label + " caps leverage at 1:" + cap + size + ", so " + lev + "× is not available on it. Work the example at " +
+        const at = capPlatforms(g.p, cap), src = sourcesFor(g.p, [[key, "leverage cap " + cap + "× (" + g.f.name + " " + g.p.label + size + at.on + ")"]]);
+        return { error: g.f.name + " " + g.p.label + " caps leverage at 1:" + cap + size + at.on + ", so " + lev + "× is not available on it" +
+          (at.others ? " there; " + at.others : "") + ". Work the example at " +
           cap + "× or below on this product, or without a firm and product (with fee_per_side_pct).", sources: src };
       }
     }
@@ -1726,7 +1752,7 @@ const priceTerms = (r) => moneyOf(r.price, r.currency) + " at a " + moneyOf(r.ac
   (r.promo_price != null ? ", or " + moneyOf(r.promo_price, r.currency) + " on the promotion running when troid read it" : "") +
   (r.activation_fee != null ? ", and a " + moneyOf(r.activation_fee, r.currency) + " activation fee" + (r.activation_when ? "" : " whose timing troid hasn't recorded") : "");
 const priceSource = (r) => (r.source === "not yet recorded" ? "source not yet recorded"
-  : r.source.document_section + ", " + (r.source.read_on.length ? "read " + r.source.read_on.join(" and ") : "read date not recorded"));
+  : r.source.document_section + ", " + (r.source.read_on.length ? "read " + readDates(r.source.read_on) : "read date not recorded"));
 const whenSource = (r) => priceSource({ source: r.activation_when_source });
 const budgetLine = (r) => r.firm + " " + r.label + ": " + priceTerms(r) + " (" + priceSource(r) + ")" +
   (r.activation_when ? "; the activation fee, in the firm's words: \"" + r.activation_when + "\" (" + whenSource(r) + ")" : "");
@@ -2026,7 +2052,7 @@ function toolSourceLines(tools) {
   for (const t of tools || []) {
     const r = t.result || {};
     for (const x of [...(r.sources || []), ...(r.findings || []).flatMap((f) => f.sources || [])])
-      out.push(String(x.rule || "") + " — " + (x.source === "not yet recorded" ? "source not yet recorded" : "read " + [].concat(x.read_on || []).join(" and ")));
+      out.push(String(x.rule || "") + " — " + (x.source === "not yet recorded" ? "source not yet recorded" : "read " + readDates([].concat(x.read_on || []))));
   }
   return out;
 }
@@ -2047,17 +2073,22 @@ function misreportedSources(text, srcLines) {
   return out;
 }
 const FORM_RX = /\b(answer|result),? (first,? )?(in )?one line\b|\b(result|answer)s? first\b|\bone[- ]line answer\b|\b(getting|fetching|pulling|computing|running) (those|that|them|it|the numbers) now\b/i;   // runs 8, 11, 13; run 15: "Getting those now:"
-const PH1_RX = "(1-Phase|1 Phase|one-phase|1phase)";
-const CFT_TRAIL_RX = new RegExp(`(?<!${PH1_RX}\\b[^.\\n]{0,40})(Crypto Fund Trader|\\bCFT)\\b(?![^.\\n]{0,80}\\b${PH1_RX}\\b)[^.\\n]{0,60}\\btrail` +
-  `|(?<!${PH1_RX}\\b[^.\\n]{0,40})\\btrail[^.\\n]{0,40}\\b(Crypto Fund Trader|CFT)\\b(?![^.\\n]{0,30}\\b${PH1_RX}\\b)`, "i");
+// Which of Crypto Fund Trader's products trail: the former 1-Phase, which it no longer sells, and the Break (the Terms don't state the former Instant's type). The 1-Phase Classic, Pro and
+// Turbo that replaced it are static, and so is the 2-Phase, so "its 1-Phase trails" names no product any more (firms.json, read 2026-12-29)
+const CFT_TRAILS = "(?:" + ["\\b(?:former|old|earlier|previous|original|discontinued|retired) (?:1|one)[-‑ ]phase\\b", "\\b1phase\\b",
+  "\\b(?:1|one)[-‑ ]phase(?: \\(OLD\\)|[^.\\n]{0,24}\\bno longer sold\\b|[^.\\n]{0,24}\\b(?:bought|sold) before\\b)", "(?<=\\bthe|\\bits|['’]s|\\band|\\bTrader|\\bCFT) Break\\b"].join("|") + ")";
+const CFT_STATIC = "\\b(?:is|are|stays?|(?:has|have|uses?|keeps?|with) an?|:) (?:both |all )?static\\b|[:(|] ?static\\b";      // a product said to be static
+const CFT_TRAIL_RX = new RegExp(`(?<!${CFT_TRAILS}[^.\\n]{0,40})(Crypto Fund Trader|\\bCFT)\\b(?![^.\\n]{0,80}${CFT_TRAILS})(?![^.\\n]{0,60}\\bstatic\\b[^.\\n]{0,40}\\b(?:BrightFunded|Bitfunded)\\b)[^.\\n]{0,60}\\btrail(?!ing[- ]stop)` +
+  `|(?<!${CFT_TRAILS}[^.\\n]{0,40})\\btrail(?!ing[- ]stop)(?![^.\\n]{0,40}\\bstatic\\b)[^.\\n]{0,40}\\b(Crypto Fund Trader|CFT)\\b(?![^.\\n]{0,30}${CFT_TRAILS})(?![^.;\\n]{0,80}(?:${CFT_STATIC}))`, "i");
+const NOT_TRAIL_RX = /\b(?:(?:do|does|did|is|are)(?:n['’]t| not)|not|never|no|nothing|none(?: of (?:them|these))?|without|rather than|instead of|unlike) (?:an? )?trail\w*/gi;      // "static: it doesn't trail"
 const FLOAT_FIRM_RX = /\b(Bitfunded|BrightFunded|Crypto Fund Trader)\b[^.\n]{0,120}\bfloat|\bfloat[^.\n]{0,120}\b(Bitfunded|BrightFunded|Crypto Fund Trader)\b/i;
 PROMOTED_LINTS.push(
   [(t, tools, asked) => { const src = toolSourceLines(tools).join("\n"); return firmRulePcts(t, asked).some((x) => !pctIn(src, x.n)); },
    "Every firm rule in the answer comes through a tool, so the service lists its source and read date: get each one through firm_rules, explain_rule, check_budget or size_trade, or leave it out."],
   [(t, tools) => misreportedSources(t, toolSourceLines(tools)).length > 0,
    "A rule is called unrecorded that a tool gave with its source and read date: say about each rule's source only what the tools say."],
-  [(t) => CFT_TRAIL_RX.test(t),
-   "Crypto Fund Trader's drawdown differs by product: its 1-Phase trails, then locks at the opening balance; its 2-Phase is static. Name the product with it."],
+  [(t) => CFT_TRAIL_RX.test(String(t).replace(NOT_TRAIL_RX, "")),
+   "Crypto Fund Trader's drawdown differs by product: its 1-Phase Classic, Pro and Turbo and its 2-Phase are static; its former 1-Phase, no longer sold, and its Break trail, then lock at the opening balance; the type of its former Instant isn't stated. Name the product with it, and say former for that 1-Phase."],
   [(t) => FORM_RX.test(t),
    "Don't announce the reply's form (\"answer, one line\", \"result first\", \"one-line answer\"): give the answer itself."],
   [(t, tools) => FLOAT_FIRM_RX.test(t) && !toolSourceLines(tools).some((l) => /floating/i.test(l)),
@@ -2688,7 +2719,8 @@ const budgetFromTools = (tools) => { const x = (tools || []).find((t) => t.name 
   return x ? { budget: x.result.budget, currency: x.result.currency } : null; };
 // one product set apart as what the money buys, gets or should go to (run 15: "the one product that fits a $500 budget";
 // run 25: "the smallest product troid has a fee for at Bitfunded is its Instant")
-const BUDGET_PRODUCT_RX = /\b(Express|Instant|1-Step|2-Step|1-Phase|2-Phase|3-Phase|Ascend|Break)\b/g;
+// (Crypto Fund Trader's 1-Phase is three products since December 2026: "the 1-Phase Pro or Turbo" names two)
+const BUDGET_PRODUCT_RX = /\b(?:Express|Instant|1-Step|2-Step|1-Phase(?: (?:Classic|Pro|Turbo))?|2-Phase|3-Phase|Ascend|Break)\b|(?<=(?:,|,? and|,? or) )(?:Classic|Pro|Turbo)\b/g;
 const BUDGET_BUY_RX = /\b(buys?|bought|gets?( you)?|would buy|can buy|could buy|will buy|affords?|covers?|should go|should be spent|best spent|goes furthest)\b/i;
 const BUDGET_PICK_RX = /\bthe (one|only|single|smallest|cheapest|lowest[- ]priced|least expensive|best|right|ideal|natural|obvious|sensible) (product|challenge|account|option|fit|choice|pick|way in|place to start|starting point|entry point)\b|\b(should|would|could) (go|be spent) (to|on)\b|\bspend (it|that|this|your (money|budget|\$?\d[\d,]*)|the (money|budget)) on\b/i;
 function budgetPicks(t) {
