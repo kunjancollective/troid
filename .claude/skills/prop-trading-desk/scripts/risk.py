@@ -30,7 +30,7 @@ from pathlib import Path
 # began at $102,000 is $1,000 past its limit; "102,000" and a blank gave a traceback.
 BALANCES = ("initial_balance", "current_balance", "current_equity", "day_start_balance", "high_water_mark")
 BALANCES_NEEDED = ("initial_balance", "current_balance")      # each of the others falls back to one of these when left out
-PLAIN_NUMBER = re.compile(r"([0-9]+|[0-9]{1,3}(,[0-9]{3})+)(\.[0-9]+)?")   # commas between thousands only: "102,00" isn't 10200
+PLAIN_NUMBER = re.compile(r"([0-9]+|[1-9][0-9]{0,2}(,[0-9]{3})+)(\.[0-9]+)?")   # commas between thousands only: "102,00" isn't 10200, nor "0,500" 500
 
 
 def balances(account: dict) -> tuple[dict, list[str]]:

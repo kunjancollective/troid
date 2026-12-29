@@ -81,7 +81,7 @@ def refusal(*said):
 # --- a balance that can't be right, as a config would hold it: the message gives it back the same way
 AT = {"initial_balance": 100000, "current_balance": 96000, "current_equity": 96000, "day_start_balance": 102000, "high_water_mark": 100000}
 BAD = ["0", "0.0", "-5", "-102000.55", "NaN", "Infinity", "-Infinity", '""', '" "', '"0"', '"0.00"', '"-5"', '"+5"', '"abc"', '"$102,000"', '"€102,000"',
-       '"102,00"', '"1,02,000"', '"1234,567"', '"102.000,50"', '"102 000"', '"102000."', '".5"', '"1e5"', '"0x10"', '"102_000"', '"nan"', '"inf"', '"١٠٢٠٠٠"',
+       '"102,00"', '"0,500"', '"1,02,000"', '"1234,567"', '"102.000,50"', '"102 000"', '"102000."', '".5"', '"1e5"', '"0x10"', '"102_000"', '"nan"', '"inf"', '"١٠٢٠٠٠"',
        "true", "false", "null", "[102000]", "{}"]
 profiles = itertools.cycle(EXAMPLE["profiles"])            # the check knows nothing of the profile: each takes its turn
 for text in BAD:
@@ -216,14 +216,15 @@ def taken(field, text):
         return None
 
 
-texts = GOOD + BAD
+# "0,500" is left out here: ask troid reads it as 500 until kunjancollective/troid#102 refuses it there too, and this passes either way
+texts = [t for t in GOOD + BAD if t != '"0,500"']
 r = subprocess.run(["node", "-e", ASK, json.dumps({"texts": texts, "fields": list(PAIRS.values())})], cwd=ROOT / "web", capture_output=True, text=True, encoding="utf-8")
 asked = {field: dict(zip(texts, row)) for field, row in zip(PAIRS, json.loads(r.stdout))} if r.returncode == 0 else {}
 ok("ask troid's rule runs on the same values (node, web/api/troid.js)", len(asked) == len(PAIRS), r.stderr)
 wrong = [(field, t, asked[field][t], taken(field, t)) for field in asked for t in texts if t != "null" and asked[field][t] != taken(field, t)]
-ok(f"risk.py takes the {len(GOOD)} ask troid takes, as the same numbers, and refuses the {len(BAD) - 1} it refuses, in each field both have",
+ok(f"risk.py takes the {len(GOOD)} ask troid takes, as the same numbers, and refuses the {len(BAD) - 2} it refuses, in each field both have",
    asked and not wrong and all(asked[f][t] is not None for f in asked for t in GOOD), wrong)
-ok("  null is the one difference: ask troid takes it as left out in a day start or a high-water mark, risk.py stops on it in every field",
+ok("  of those, only null differs: ask troid takes it as left out in a day start or a high-water mark, risk.py stops on it in every field",
    asked and [asked[f]["null"] is not None for f in PAIRS] == [False, False, True, True] and all(taken(f, "null") is None for f in FIELDS), asked)
 
 TMP.cleanup()
