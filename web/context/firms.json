@@ -3137,6 +3137,14 @@
         "old": "MT5 barred to US residents; Match-Trader access not yet sourced",
         "new": "MT5 barred to US residents; Match-Trader: no country restrictions (T&C 7.3)",
         "src": "tc_1018"
+      },
+      {
+        "date": "2026-12-29",
+        "found": "Crypto Fund Trader no longer sells the 1-Phase or Instant. Its Terms say each is 'no longer available for purchase' (5.6.2 and 5.6.4) and that existing accounts 'remain subject to their current conditions'. Its FAQ says the new 1-Phase Classic, Pro and Turbo 'replace the former 1-Phase and Instant Evaluations'. The 1-Phase and Instant rules troid shows are for accounts bought before the change; troid does not show the new plans.",
+        "src": [
+          "tc_1229",
+          "faq_1229"
+        ]
       }
     ],
     "external_payout_evidence": "https://propfirmmatch.com/prop-firms/crypto-fund-trader/payouts",
