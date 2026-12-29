@@ -158,7 +158,7 @@ const NOT_FIGURES = [/https?:\/\/\S+/g, /\b\d{4}-\d{2}-\d{2}\b/g, new RegExp(`\\
   /\b[sS]\.\s?\d+\b/g, /\b\d+\.[ivx]+\b/g, /\b\d\s?-?\s?(?:step|phase)\b/gi, /\b(?:stage|step|phase|level|section|tier|part|rule)\s\d+\b/gi,
   /^\s*(?:#+\s*)?\d+[.)]\s/gm, /(?<![$\d,.])\b(?:19|20)\d\d\b(?![,.]?\d)/g];
 // JSON writes a price under a millionth with an exponent: 3.4e-7 is one number, not a 3.4 and a 7
-const NUM_RX = /(?<![\p{L}\p{N}_.])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?(?:e[+-]\d+)?)(?=(\s?%|\sper ?cent|R|x|×|k)?(?![\p{L}\p{N}_]))/gu;
+const NUM_RX = /(?<![\p{L}\p{N}_.])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?(?:e[+-]\d+)?)(?=(\s?%|\sper ?cent|\s(?:trade|day|bar|loss|win|hour|minute|account|configuration)(?:s|es)?|R|x|×|k)?(?![\p{L}\p{N}_]))/gu;
 const numbersIn = (t) => [...String(t || "").matchAll(NUM_RX)].map((m) => { const s = m[1].replace(/,/g, ""); return { s: m[1], v: +s, dec: decimalsIn(s), unit: m[2] || "" }; });
 // a price as people write it: .08, 8 cents, 8¢, 14ish, 3.4 × 10⁻⁷
 const plainly = (t) => String(t || "").replace(/(?<![\w.])\.(?=\d)/g, "0.").replace(/(\d)ish\b/gi, "$1")
@@ -178,16 +178,17 @@ const toolNumbers = (log, answer) => { const english = answer == null || /\b(?:t
 // of 0.0833 isn't "0.08": that is under the entry (2026-12-29)
 const tradePrices = (log) => (log || []).flatMap(({ result }) => {
   const row = ((result || {}).working || []).find((w) => Array.isArray(w.value) && /^(?:long|short)$/.test(w.value[0]));
-  return row ? [row.value[1], row.value[2], result.target].map((p) => [p, Math.abs(row.value[1] - row.value[2]) / 10]) : [];
+  return row ? [row.value[1], row.value[2], result.target].filter((p) => p != null).map((p) => [p, Math.abs(row.value[1] - row.value[2]) / 10]) : [];
 });
 // the figures the tools give as a percent and never as anything else: a fee of 0.04% is no reason for a target of "$0.04"
 const percentsOnly = (log) => { const is = { true: new Set(), false: new Set() };
   for (const m of (log || []).map((t) => JSON.stringify([t.input, t.result])).join(" ").matchAll(/(_pct\w*":\s?)?(?<![\d.])(\d+(?:\.\d+)?(?:e[+-]\d+)?)(\s?%)?/g)) is[!!(m[1] || m[3])].add(+m[2]);
   return [...is.true].filter((v) => !is.false.has(v)); };
 const within = (n) => 0.5 * 10 ** -n.dec + Math.min(1e-9, 10 ** (-n.dec - 3));      // the tool's value, rounded as the reply shows it
-// the prices a number is short for, moved further than that; none where it is a fair rounding of one of them
+// the prices a number rounds, where that moves one of them further than its trade allows; none where it is one of them itself. Two trades in a turn can have prices
+// so near each other that a number is fair for one and not for the other: it is sent back too, with both, since nothing here says which was meant
 const tooCoarse = (n, prices) => { const near = n.unit ? [] : (prices || []).filter(([p]) => Math.abs(n.v - p) <= within(n));
-  return near.some(([p, far]) => Math.abs(n.v - p) <= far) ? [] : near.map(([p]) => p); };
+  return near.every(([p, far]) => Math.abs(n.v - p) <= far) || near.some(([p]) => Math.abs(n.v - p) <= p * 1e-9) ? [] : near.map(([p]) => p); };
 
 // given: the clauses this turn's tools cite (clausesCited); prices: its trades' own (tradePrices); percents: percentsOnly
 function unsupportedNumbers(text, allowedTexts, allowedNums, given, prices, percents) {
@@ -196,23 +197,25 @@ function unsupportedNumbers(text, allowedTexts, allowedNums, given, prices, perc
   t = dropCitedClauses(t, (allowedTexts || []).join(" "), given);
   for (const rx of NOT_FIGURES) t = t.replace(rx, " ");
   const tools = (allowedNums || []).map((x) => +String(x).replace(/,/g, "")).filter((v) => Number.isFinite(v)), theirs = (allowedTexts || []).flatMap((x) => [...numbersIn(x), ...numbersIn(plainly(x))]),
-    allowed = [...PUBLISHED_NUMBERS, ...tools, ...theirs.map((n) => n.v)], others = tools.filter((a) => !(percents || []).includes(a) && !(prices || []).some(([p]) => p === a));
-  // 25% for 0.25. A trade's price rounded too far (0.08 for 0.0833) passes only as a number the user wrote, not one near it, or as another figure of the tools', which
-  // is no percent and not nothing: 0.00 is no 0.00000034. A bare 0 is a count
+    allowed = [...PUBLISHED_NUMBERS, ...tools, ...theirs.map((n) => n.v)], others = tools.filter((a) => !(percents || []).includes(a) && !(prices || []).some(([p]) => p === a)), far = Math.min(...(prices || []).map((p) => p[1]));
+  // 25% for 0.25. A trade's price rounded too far (0.08 for 0.0833) passes only as a number the user wrote, or one as near it as a price has to be, or as another
+  // figure of the tools', which is no percent and not nothing: 0.00 is no 0.00000034. A bare 0 is a count
   const ok = (n) => { const tol = within(n);
-    return tooCoarse(n, prices).length ? (!n.v && !n.dec) || theirs.some((x) => x.v === n.v && !x.unit) || (n.v > 0 && others.some((a) => Math.abs(n.v - a) <= tol))
+    return tooCoarse(n, prices).length ? (!n.v && !n.dec) || theirs.some((x) => !x.unit && Math.abs(x.v - n.v) <= far) || (n.v > 0 && others.some((a) => Math.abs(n.v - a) <= tol))
       : allowed.some((a) => Math.abs(n.v - a) <= tol || Math.abs(n.v - a * 100) <= tol || Math.abs(n.v - a / 100) <= tol); };
-  const exempt = new Set();                      // the numbers of a written chain that holds and rests on supported numbers
-  for (const line of t.replace(/(\d),(?=\d{3}(?!\d))/g, "$1").split("\n")) {
-    const parts = line.split(/\s(=|≈)\s/), pairs = [];
+  // the numbers of a written chain that holds and rests on supported numbers. One that is short for a price too, but on its own line and as a term, never as what
+  // the sum comes to: "$100,000 × 0.06 = $6,000" is right beside a coin of 6 cents, "0.0821 + 2 × 0.0006 = 0.08" isn't
+  const exempt = new Set(), lines = t.split("\n"), terms = lines.map(() => new Set());
+  for (const [at, l] of lines.entries()) {
+    const line = l.replace(/(\d),(?=\d{3}(?!\d))/g, "$1"), parts = line.split(/\s(=|≈)\s/), pairs = [];
     for (let i = 0; i + 2 < parts.length; i += 2) { const lr = arithSides(parts[i], parts[i + 2]); if (lr) pairs.push([lr, parts[i + 1] === "≈"]); }
     if (!pairs.length || !pairs.every(([[L, R], ap]) => arithHolds(L, R, ap))) continue;
     const exprs = pairs.flatMap(([[L, R]]) => [L, R]);
     if (!exprs.some((x) => numbersIn(x.s).every(ok) && (x.ops || x.single))) continue;
-    for (const x of exprs) for (const n of numbersIn(x.s)) exempt.add(n.v);
+    for (const x of exprs) for (const n of numbersIn(x.s)) { if (!tooCoarse(n, prices).length) exempt.add(n.v); else if (x.ops) terms[at].add(n.v); }
   }
   const out = [];
-  for (const n of numbersIn(t)) if (!ok(n) && (!exempt.has(n.v) || tooCoarse(n, prices).length) && !out.includes(n.s)) out.push(n.s);
+  for (const [at, l] of lines.entries()) for (const n of numbersIn(l)) if (!ok(n) && !exempt.has(n.v) && !terms[at].has(n.v) && !out.includes(n.s)) out.push(n.s);
   return out;
 }
 
