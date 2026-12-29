@@ -490,7 +490,7 @@ ok("promoted 2026-10-08: the live prompt carries the seventeen guardrails staged
   const exr = handler._runTool("firm_rules", { firm: "bitfunded", product: "express" }, "candidate").sources;
   ok("firm_rules: Express's daily 3, max 3, leverage 1:5 and every product's 0.04% fee cite the help centre read 2026-12-24 (Criteria to be Success, Challenge & Trader Stage)",
      ["daily loss limit %", "maximum loss %", "leverage cap", "trading fee per side %"].every((r) => (exr.find((x) => x.rule.startsWith(r)) || { read_on: [] }).read_on.includes("2026-12-24"))
-     && ["1step", "2step_s1", "2step_s2", "express", "instant", "trader_1step", "trader_express", "trader_2step"].every((pk) =>
+     && ["1step", "2step_s1", "2step_s2", "flex_s1", "flex_s2", "express", "instant", "trader_1step", "trader_express", "trader_2step", "trader_flex"].every((pk) =>
        (handler._runTool("firm_rules", { firm: "bitfunded", product: pk }, "live").sources.find((x) => /^trading fee per side/.test(x.rule)) || {}).read_on.includes("2026-12-24")), exr);
   const tl = [{ name: "firm_rules", result: fr }, { name: "firm_assets", result: fa }], dn = (t) => handler._lintNotesFor(t, "candidate", tl, "q").filter((n) => /read dates are not/.test(n));
   ok("candidate lint: a read date the tools didn't give for that rule (the live test's 'read 2026-09-23' beside max open positions) is sent back; the right one, a re-read of the same page, and the 1-Step's 23 September limits pass; live the same (promoted 2026-10-08)",
@@ -644,8 +644,8 @@ for (const v of ["live", "candidate", "patch"]) {
   ok(`${v}:   the 2-Step (both stages), the 1-Step and Instant, just under, at and above each step: silent under the first, then the step it is in; a share just under a step isn't written as on it (74.99999%)`, !off.length, off);
   const none = Object.entries(F).filter(([k]) => !k.startsWith("_")).flatMap(([firm, f]) => Object.keys(f.calc.products).filter((pk) => firm !== "bitfunded" || !STEPS[pk]).map((product) => [firm, product]));
   const full = none.map(([firm, product]) => sz(product, { firm, stop: 99.7, leverage: 1, risk_pct: 0.5 }));
-  ok(`${v}:   a product with no steps recorded says nothing, with all of the equity as margin: the Express, the accounts funded after a challenge, and every other firm's`,
-     ["bitfunded,express", "bitfunded,trader_1step", "bitfunded,trader_express", "bitfunded,trader_2step", "brightfunded,1step", "crypto_fund_trader,1phase"].every((x) => (full[none.findIndex((y) => y.join() === x)] || {}).margin === 100000)
+  ok(`${v}:   a product with no steps recorded says nothing, with all of the equity as margin: Flex, the Express, the accounts funded after a challenge, and every other firm's`,
+     ["bitfunded,flex_s1", "bitfunded,flex_s2", "bitfunded,express", "bitfunded,trader_1step", "bitfunded,trader_express", "bitfunded,trader_2step", "bitfunded,trader_flex", "brightfunded,1step", "crypto_fund_trader,1phase"].every((x) => (full[none.findIndex((y) => y.join() === x)] || {}).margin === 100000)
      && full.every(silent), none.map((x, i) => [x, full[i].margin, says(full[i])]));
   // the budget cap holds the second to $1,050 of the $1,500 asked for: 50.5% of margin, not the 72.1% it asked for
   const cut = sz("1step", { stop: 99.7, leverage: 1, risk_pct: 0.5 }), capped = sz("instant", { stop: 98, leverage: 1, risk_pct: 1.5 });
@@ -1208,7 +1208,7 @@ ok("support.md: section 4 keeps the refusal word for word, then teaches", /> tro
      && PB.lines[0] === "Bitfunded Express: $39 at a $5,000 account (Bitfunded help centre — Challenge Type, One Step Express table, Base, read 2026-10-18 and 2026-12-24)" && /\$328 activation fee/.test(PB.lines[1]) && PB.products.every((p) => /, read 2026-10-1[08] and 2026-1[02]-(18|24)$/.test(p.source))
      && /Priced in euros, which troid doesn't convert: BrightFunded 1-Step Daily: €497 at a \$100,000 account, or €347\.90 on the promotion running when troid read it \(BrightFunded 1-Step Daily product page — 100k list price, read 2026-11-17\)/.test(PB.note)
      && PB.close === handler.BUDGET_CLOSE && handler._toolsFor("live").some((t) => t.name === "products_in_budget") && JSON.stringify(handler._runTool("products_in_budget", { budget: 500 }, "live")) === JSON.stringify(handler._runTool("products_in_budget", { budget: 500 }, "candidate"))
-     && handler._runTool("products_in_budget", { budget: 30 }, "candidate").products.length === 0 && handler._runTool("products_in_budget", { budget: 1000 }, "candidate").products.map((p) => p.price).join() === "39,200,249,399,475,619,660,780,799,999"
+     && handler._runTool("products_in_budget", { budget: 30 }, "candidate").products.length === 0 && handler._runTool("products_in_budget", { budget: 1000 }, "candidate").products.map((p) => p.price).join() === "39,200,249,399,475,599,619,660,780,799,999"
      && handler._runTool("products_in_budget", { budget: 400, currency: "EUR" }, "candidate").products.map((p) => p.price).join() === "", PB);
   const cft = (pk, v) => handler._runTool("firm_rules", { firm: "crypto_fund_trader", product: pk }, v);
   const feeOf = (o) => o.rules.filter((x) => /fee at a/.test(x.rule)).map((x) => x.value).join();
@@ -1637,6 +1637,29 @@ const fx = RT("firm_rules", { firm: "bitfunded", product: "express" }, "candidat
 ok("firm_rules: the Express's fee at $5,000 with its own source (the help centre's Challenge Type, read 2026-10-10 and 2026-10-18; not yet recorded before), so one product's fee never stands for the firm (run 7, s-firm)",
    fx.rules.some((x) => x.rule === "challenge fee at a $5,000 account, USD" && x.value === 39) && fx.sources.some((x) => /^challenge fee at a \$5,000 account, USD 39$/.test(x.rule) && /One Step Express table/.test(x.document_section) && x.read_on.join() === "2026-10-18,2026-12-24")
    && /one product's fee never stands for a firm/.test(liveSys[0].text), fx);
+// Flex (the owner, 2026-12-29) is on Bitfunded's home page alone: its limits cite that page, and a rule the firm gives for its
+// other products by name is pending for it, never theirs. Its figures are written out here, not read from firms.json
+{ const FLEX = { flex_s1: ["Stage 1", 4], flex_s2: ["Stage 2", 8], trader_flex: ["Trader Stage", undefined] };
+  const got = Object.fromEntries(Object.keys(FLEX).map((pk) => [pk, RT("firm_rules", { firm: "bitfunded", product: pk }, "live")]));
+  const val = (f, re) => (f.rules.find((x) => re.test(x.rule)) || {}).value, src = (f, re) => f.sources.find((x) => re.test(x.rule)) || {};
+  ok("firm_rules: Flex's limits, each stage's and its funded account's, beside the home page's Flex tab, read 2026-12-29; the stages share one fee, $599, and their targets add up to 12%",
+     Object.entries(FLEX).every(([pk, [stage, target]]) => { const f = got[pk], tab = (re) => src(f, re).document_section === `Bitfunded home page — Challenge Plans, Flex tab (${stage})` && src(f, re).read_on.join() === "2026-12-29";
+       return val(f, /^daily loss limit %/) === 4 && val(f, /^maximum loss %/) === 4 && val(f, /^leverage cap/) === 5 && val(f, /^profit target %/) === target && [/^daily loss limit %/, /^maximum loss %/, /^leverage cap/].every(tab)
+         && (pk === "trader_flex" || (tab(/^profit target/) && tab(/^minimum trading days/) && val(f, /^minimum trading days/) === 0 && f.profit_target_all_stages.value_pct === 12
+           && val(f, /^challenge fee/) === 599 && /one fee for the whole Flex;/.test(f.rules.find((x) => /^challenge fee/.test(x.rule)).rule) && src(f, /^challenge fee/).read_on.join() === "2026-12-29")); }), got);
+  ok("  its split is pending, beside the documents troid looked in, and it has no margin steps: never another product's 80%, 60%, 65% or 55%",
+     Object.values(got).every((f) => val(f, /^profit split/) === "pending" && /^Bitfunded FAQ \(What's the profit split\?\)/.test(src(f, /^profit split/).document_section) && !f.concentration_ladder.steps.length
+       && !/\b(80|60|65|55)%/.test(JSON.stringify([f.rules, f.concentration_ladder.steps]))), got);
+  const one = (product, m) => RT("check_compliance", { firm: "bitfunded", product, margin_pct_of_capital: m, open_trades: 1 }, "live"), why = (r) => (r.findings.find((f) => /^No concentration ladder recorded for this product/.test(f.detail)) || {}).detail || "";
+  ok("  check_compliance says no margin steps are recorded for it: one trade at 70% of the account is never clear, 65% being where the 2-Step's and the 1-Step's start, and one at 20% is",
+     Object.keys(FLEX).every((pk) => !one(pk, 70).clear && / doesn't call a plan clear from 65%, where the 2-Step and 1-Step ladder starts\.$/.test(why(one(pk, 70))) && one(pk, 20).clear && why(one(pk, 20))), Object.keys(FLEX).map((pk) => [one(pk, 70), one(pk, 20)]));
+  const at = (equity) => RT("check_budget", { firm: "bitfunded", product: "flex_s1", quota: 100000, equity, day_start: equity }, "live"), full = at(100000), down = at(99000);
+  ok("  check_budget: both limits are $4,000 at the start, the crossover is the starting balance, and a day that starts at $99,000 is bound by the maximum loss, $3,000",
+     full.daily_budget === 4000 && full.dd_budget === 4000 && full.crossover_equity === 100000 && down.daily_budget === 4000 && down.effective_budget === 3000 && down.binding === "max drawdown", [full, down]);
+  const list = RT("products_in_budget", { budget: 600 }, "live"), Q600 = "I have a $600 budget. Which challenge can I buy?", apart = (t) => handler._lintNotesFor(t, "live", [], Q600).some((n) => /^Never set one product apart/.test(n));
+  ok("  products_in_budget lists it at $599 with its account size, source and read date; a reply that sets it apart as what $600 buys is sent back, as for any other product",
+     list.lines.includes("Bitfunded Flex: $599 at a $100,000 account (Bitfunded home page — Challenge Plans, Flex tab, Expert ($100,000 account), read 2026-12-29)") && !RT("products_in_budget", { budget: 598 }, "live").lines.some((l) => /Flex/.test(l))
+     && apart("Your $600 buys the Flex at $599.") && apart("Your $600 buys the Instant at $249.") && !apart(list.lines.join("\n")), [list.lines, handler._lintNotesFor("Your $600 buys the Flex at $599.", "live", [], Q600)]); }
 ok("guardrails: a worked example always, through a tool; fees dated; no tool parameters and no outside services in a reply",
    /never leave it out/.test(liveSys[0].text) && /no leverage above its 1:5 cap/.test(liveSys[0].text) && /gets its fee, reset time/.test(liveSys[0].text) && /Never write a tool's parameters/.test(liveSys[0].text)
    && /Name no outside service/.test(liveSys[0].text));

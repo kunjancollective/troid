@@ -33,6 +33,9 @@ Bitfunded rewrote its Terms on 2026-12-08 (read 2026-12-24): every older clause 
 - 2 closed trades (3 on Instant) per payout period, each ≥10 min, before a payout (RTP s.4). Repeated trading without SL/TP can be
   classed as excessive risk (RTP s.5).
 - Day Trader Challenge ($10k, 1–8 hours, 2×–5× boost) is a different product; the strategy cannot run in its window.
+- Flex (two stages, target 4% then 8%) is on the home page alone (Challenge Plans, read 2026-12-29): 4/4 in both stages and once
+  funded, so its crossover is the starting balance. Its split, refund and margin limit are stated nowhere: pending, never another
+  plan's.
 - No minimum trading days (FAQ). The engines keep 5: their configs are frozen, and 5 is the stricter figure.
 - 9.1(b) — no opposite positions within or across accounts. Not detectable from a trade plan: state it, don't claim to check it.
 - 9.1(d), (e), (h) — no exploiting of price errors, latency or the simulation (high-frequency trading, tick-scalping, arbitrage), no

@@ -149,7 +149,7 @@ for page, k in site_build.FIRM_PAGES.items():
     # the other products: a figure only beside that product's own source
     prod = section(s, "products")
     cp = f["compare_product"]["key"]
-    shown, held = 0, 0
+    shown, held, waits = 0, 0, []
     for pk, meta in ((f.get("calc") or {}).get("products") or {}).items():
         label = html.escape(T.data(meta.get("label") or pk)).replace('"', "&quot;")
         if pk == cp:
@@ -158,10 +158,12 @@ for page, k in site_build.FIRM_PAGES.items():
             continue
         vals = (f.get("products") or {}).get(pk) or {}
         for x, lab, unit in gen_compare.PRODUCT_FIELDS:
-            v = vals.get(x)
+            v, c = vals.get(x), gen_compare.cite(f, x, pk, fallback=False)
+            if x in vals and v is None and c:          # a rule the firm gives for its other products only
+                waits.append((label, x, K_.J[lab], c))
+                continue
             if not isinstance(v, (int, float, str)) or isinstance(v, bool) or v == "":
                 continue
-            c = gen_compare.cite(f, x, pk, fallback=False)
             if c:
                 shown += 1
                 val = html.escape(T.data(v)) if isinstance(v, str) else f"{v}{unit}"
@@ -171,9 +173,22 @@ for page, k in site_build.FIRM_PAGES.items():
                 held += 1
     if held:
         ok(f"{page}: {held} figure(s) with no source for their product held, none shown", prod.count(T("firm.products.held")) == held)
+    # a product's own rows: from its name to the next one's
+    own = lambda label: prod.partition(f'<div class="r sec">{label}</div>')[2].partition('<div class="r sec">')[0]   # noqa: E731
+    for label, x, lab, c in waits:
+        ok(f"{page}: {html.unescape(label)}: {lab} is pending, with where troid looked and when, and no figure",
+           own(label).count(f'<span class="l">{lab}</span>') == 1
+           and f'<span class="l">{lab}</span><span class="v">{K_.P}</span></div><div class="pv">Not stated for this product in {f["name"]}\'s documents, read {" and ".join(c["o"])}: {c["c"]}.</div></div>'
+               in html.unescape(own(label)), own(label)[-600:])
+    ok(f"{page}: a pending rule in the product rows for each one recorded so ({len(waits)}), and nowhere else", prod.count(K_.P) == len(waits), prod.count(K_.P))
     if k == "bitfunded":
         ok("firms/bitfunded: the Instant's split is held, though the firm-wide split has a source (80%, not the Instant's 60%)",
            re.search(r'Instant</div>.*?<span class="l">' + re.escape(K_.J["row_split"]) + r'</span><span class="v"><span class="pend">', prod, re.S) is not None)
+        # Flex, written out from the home page's Flex tab (read 2026-12-29), not read from firms.json
+        flex = {label: [words(x) for x in re.findall(r'<div class="rt"><span class="l">.*?</span><span class="v">.*?</span></div>', own(label))] for label in ("Flex · S1", "Flex · S2", "Funded · after Flex")}
+        ok("firms/bitfunded: Flex's stages and its funded account, row for row: its own limits, and pending where no document names it",
+           flex == {"Flex · S1": ["daily loss4%", "max loss4%", "target4%", "min days0", "leverage cap5×", "refundpending"], "Flex · S2": ["daily loss4%", "max loss4%", "target8%", "min days0", "leverage cap5×"],
+                    "Funded · after Flex": ["daily loss4%", "max loss4%", "leverage cap5×", "profit splitpending"]}, flex)
 
     # the funded stage, the rules no compare row holds, the countries, the conflicts, the changes
     more = section(s, "more")
@@ -212,8 +227,8 @@ for page, k in site_build.FIRM_PAGES.items():
         ok("firms/bitfunded: at every whole percent each product's column shows the step firms.json records for it",
            all(shows(m, col) == next((f"{p}%" for a, p in reversed(lad[pk]) if m >= a), "none listed") for m in range(101) for pk, col in (("1step", 1), ("2step_s1", 1), ("2step_s2", 1), ("instant", 2))))
         ok("firms/bitfunded: the products with no steps recorded are named, and given none",
-           "No steps recorded for Express, Funded after 1-Step, Funded after Express and Funded after 2-Step: ask Bitfunded which apply." in words(st)
-           and not [p for p in ("express", "trader_1step", "trader_express", "trader_2step") if isinstance(lad.get(p), list)], words(st))
+           "No steps recorded for Flex, Express, Funded after 1-Step, Funded after Express, Funded after 2-Step and Funded after Flex: ask Bitfunded which apply." in words(st)
+           and not [p for p in ("flex_s1", "flex_s2", "express", "trader_1step", "trader_express", "trader_2step", "trader_flex") if isinstance(lad.get(p), list)], words(st))
         ok("firms/bitfunded: none of them is credited to one product", "Computed from Bitfunded rules as published on" in more and not re.search(r"Computed from Bitfunded (?!rules)", more))
         ok("firms/bitfunded: Instant's one-pair rule is in the consistency row, not pending, read 2026-12-28",
            re.search(r'<span class="l">' + re.escape(K_.J["row_consistency_rule"]) + r'</span><span class="v">None on the 1-Step\. On Instant, no single pair can make up 60% or more of net profit in a payout period[^<]*</span></div><div class="pv">[^<]*2026-12-28', s) is not None)

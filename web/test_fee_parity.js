@@ -217,8 +217,9 @@ ISO.forEach(([pct, next, x], i) => {
   eq("ask troid, the same, a 3.9% stop: before the daily limit, never \"before the floor\"", { ...cft, stop: 57660 }, "isolated: exchange liquidates at 19.6% for the position's own margin, before the daily limit" + off); }
 // --- the margin rule: Bitfunded counts every open position together (the owner's card, 2026-12-28). ask troid's check and the
 // MCP server's read the same plan the same way, both as the firm's page says (its steps are written out here, from Restricted
-// Trading Practices s.2, not read from firms.json), and the server's rule sentences are firms.json's, word for word
-const PLANS = [], OWN = ["1step", "2step_s1", "2step_s2", "instant"], OPEN = ["express", "trader_1step", "trader_express", "trader_2step"];
+// Trading Practices s.2, not read from firms.json), and the server's rule sentences are firms.json's, word for word.
+// OPEN: no margin steps recorded as the product's own, the Express's, a funded account's or Flex's (which no document gives one)
+const PLANS = [], OWN = ["1step", "2step_s1", "2step_s2", "instant"], OPEN = ["flex_s1", "flex_s2", "express", "trader_1step", "trader_express", "trader_2step", "trader_flex"];
 for (const p of [...OWN, ...OPEN]) for (const x of [[20, 4, 0], [20, 4, 80], [20, 4, 50], [20, 4, 20], [10, 3, 0], [30, 5, 0], [40, 2, 0], [30, 2, 0], [21.6666, 3, 0], [45, 3, 45], [70, 3, 0], [70, 1, 0], [70, 1, 10], [70, 3, 60],
   [50, 1, 0], [52, 1, 0], [55, 1, 0], [54.9, 1, 0], [60, 1, 0], [64.9998, 1, 0], [65, 1, 0], [74.9, 1, 0], [75, 1, 0], [89.9, 1, 0], [90, 1, 0], [95, 1, 0], [96, 1, 0], [20, 1, 0], [20, 4, 120], [0, 4, 0], [0, 4, 80], [0, 4, 30], [0, 1, 70],
   // how many are open not given; one figure above half with several open; a total under one trade's margin
@@ -274,7 +275,7 @@ PLANS.forEach((x, i) => {
   // 0 for what isn't given reads as not given
   if (JSON.stringify(RC("check_compliance", { firm: "bitfunded", product: p, margin_pct_of_capital: m, open_trades: o, total_margin_pct_of_capital: t }, "live").findings) !== JSON.stringify(a.findings)) offH.push([x, "0 isn't read as none given"]);
 });
-ok(`the margin of every open position: ask troid and the MCP server read ${PLANS.length - OPEN.length * PLANS.length / 8} plans as the firm's page does (the finding, its penalty step, clear or not)`, !offP.length, offP);
+ok(`the margin of every open position: ask troid and the MCP server read ${PLANS.length - OPEN.length * PLANS.length / (OWN.length + OPEN.length)} plans as the firm's page does (the finding, its penalty step, clear or not)`, !offP.length, offP);
 ok("  and say it in the same words", !offT.length, offT);
 ok("  a penalty that more margin could still raise says it isn't settled; at the last step, over the whole account or with every position counted, it doesn't; and 0 is no figure given", !offH.length, offH);
 ok("the Express and the accounts funded after a challenge: clear or not as before in both, a total or not, and neither says the firm lists nothing for them", !offO.length, offO);
@@ -338,7 +339,7 @@ ok("and on the topics new that day it explains exactly what ask troid explains",
 const blk = srv.sized.map((b) => b.reasons.filter((x) => /^Margin is/.test(x)));
 ok("the MCP server blocks a size from its product's own first step: 55% on Instant, 65% on the others, 65% itself too", !blk[0].length && blk[1].length === 1 && /start at 55% on this product, all open positions together \(Restricted Trading Practices s\.2, s\.3\)\.$/.test(blk[1][0]) && srv.sized[1].verdict === "BLOCK"
    && blk[2].length === 1 && /start at 65% on this product/.test(blk[2][0]) && !blk[3].length && srv.edge.verdict === "BLOCK" && srv.edge.reasons.some((x) => /^Margin is 65% of capital/.test(x)), [srv.sized, srv.edge.reasons]);
-ok("  and the Express and funded accounts from 65%, saying whose line that is", blk.slice(4).every((b, i) => srv.sized[i + 4].verdict === "BLOCK" && b.length === 1
+ok("  and Flex, the Express and funded accounts from 65%, saying whose line that is", blk.slice(4).every((b, i) => srv.sized[i + 4].verdict === "BLOCK" && b.length === 1
    && /start at 65% on the 2-Step and 1-Step .*troid hasn't recorded which of the firm's ladders applies to this profile, and blocks at that one\.$/.test(b[0])), blk.slice(4));
 
 // a trade's own margin already on a step (the owner, 2026-12-29): the MCP server blocks it; ask troid keeps the verdict it had and
@@ -361,7 +362,7 @@ const SAYS = {
     ["The majority of the margin in a single trade, fees included, is one of its examples of excessive concentration", "RTP s.2: Allocating the majority of account margin into a single trade; including the fees"],
     ["four positions of 2,000 USDT each, open at once on a 10,000 USDT account: 80% (s.2)", "RTP s.2: A Trader with a 10,000 USDT account opening four positions of 2,000 USDT each at the same time would be using 80% of total account exposure"],
     ["warns against several highly correlated positions (s.2)", "RTP s.2: avoid excessive concentration of account margin into a single trade or multiple highly correlated positions"],
-    ["which apply to the Express, or to an account funded after a challenge, troid hasn't recorded", "RTP s.2: Applies to 2-Step & 1-Step … Instant Funding Evaluation"],
+    ["which apply to the Express, to Flex, or to an account funded after a challenge, troid hasn't recorded", "RTP s.2: Applies to 2-Step & 1-Step … Instant Funding Evaluation"],
     ["It doesn't define exposure; troid reads it as margin posted", "no words: the page never says what exposure is"]],
   payouts: [
     ["2-Step, 1-Step and Express: up to 2 per 30 days on one challenge and 5 across challenges; one a month after 10 in total", "FAQ: up to 2 payouts per 30 days on the same challenge, and up to 5 per 30 days across different challenges. Once you've taken 10 payouts in total, it becomes one a month from there on"],
@@ -415,6 +416,10 @@ const SAYS = {
     ["the account, the device it runs on and the wallet may not be shared with anyone (Restricted Trading Practices s.7)", "RTP s.7: Users must not share their Bitfunded account, trading access, the device used to access or operate the account, or their cryptocurrency wallet with another User or third party"],
     ["A VPN is allowed but discouraged: it can make activity look connected to another user, which triggers an account integrity review (FAQ)", "FAQ: but discouraged. They can make your activity look connected to another user, which triggers an account integrity review"],
     ["Using one to hide a location, or to reach Bitfunded from a restricted place, is prohibited (Terms 4.4)", "Terms: You must not use a VPN, proxy or other tool to conceal your location or to access the Services from a Restricted Jurisdiction"]] };
+// Flex is on the firm's home page alone (the owner, 2026-12-29): its limits are that page's, and no document gives its split
+SAYS.funded_stage.push(
+  ["After Flex 4% / 4%, leverage 1:5 (home page, Challenge Plans, read 2026-12-29)", "home page, Flex tab, Trader Stage: Max Daily Loss 4% … Max Loss 4% … Max Leverage 1:5"],
+  ["its split is pending, since no document states it", "Terms: 14.2 … currently 80% for 2-Step, 1-Step and 1-Step Express accounts and 60% for Instant Funding Accounts"]);
 // what a payout review is, stated by both topics
 for (const t of ["payouts", "funded_stage"]) SAYS[t].push(
   ["reviews the trading before it grants a Trader Stage account, which it can refuse over a breach, and before it pays a payout (Terms 10.1, 10.2)", "Terms: will review it before granting a Trader Stage account and before paying any Performance Reward … refuse to grant a Trader Stage account"],

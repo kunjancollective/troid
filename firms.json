@@ -40,6 +40,24 @@
         "target_pct": 5,
         "min_days": 0
       },
+      "flex_s1": {
+        "daily_pct": 4,
+        "max_pct": 4,
+        "target_pct": 4,
+        "min_days": 0,
+        "fee_usd": 599,
+        "split": null,
+        "refund": null,
+        "max_leverage": 5
+      },
+      "flex_s2": {
+        "daily_pct": 4,
+        "max_pct": 4,
+        "target_pct": 8,
+        "min_days": 0,
+        "split": null,
+        "max_leverage": 5
+      },
       "express": {
         "daily_pct": 3,
         "max_pct": 3,
@@ -73,6 +91,12 @@
         "daily_pct": 5,
         "max_pct": 8,
         "split": "80%",
+        "max_leverage": 5
+      },
+      "trader_flex": {
+        "daily_pct": 4,
+        "max_pct": 4,
+        "split": null,
         "max_leverage": 5
       }
     },
@@ -174,7 +198,7 @@
     "consistency_rule": "Instant only: no single pair can make up 60% or more of net profit in a payout period (FAQ); one that does brings a 50% penalty on the withdrawable profit (help centre, How to withdraw?). Read 2026-12-28.",
     "mandatory_sl": "expected; absence can be classed excessive risk",
     "min_closed_trades_per_stage": 2,
-    "refund": "2-Step only: the entry fee is reimbursed with the third successful payout, after three payout cycles without a breach (Terms 12.2), and only on an individual 2-Step, not one from a promotion (help centre, Challenge & Trader Stage). The 1-Step, Express, Day Trader and Instant fees are not reimbursed. Read 2026-12-28.",
+    "refund": "2-Step only: the entry fee is reimbursed with the third successful payout, after three payout cycles without a breach (Terms 12.2), and only on an individual 2-Step, not one from a promotion (help centre, Challenge & Trader Stage). The 1-Step, Express, Day Trader and Instant fees are not reimbursed. Read 2026-12-28. Flex: pending. None of those documents names it, and a fee is non-refundable unless the Terms' section 12 says otherwise (12.1), so plan on no refund until Bitfunded confirms one. Read 2026-12-29.",
     "split": "80%; 60% on Instant (Terms 14.2)",
     "payouts_per_30d": 2,
     "affiliate_url": "https://www.bitfunded.com/client/register?regid=3022050068",
@@ -340,6 +364,19 @@
           "https://www.bitfunded.com/terms-of-use/"
         ],
         "url_note": "Fetched by Claude for troid's owner on 2026-12-29; the help-centre page's sha256 is in provenance.sources."
+      },
+      {
+        "date": "2026-12-29",
+        "found": "Flex, a challenge in two stages, is on sale on Bitfunded's home page (last changed on 2026-12-24; on 2026-10-18 its plan selector had no Flex). The profit target is 4% in Stage 1 and 8% in Stage 2. The daily and the maximum loss are 4% each, in both stages and on the funded account; no minimum days; leverage 1:5. The two limits are the same size, so a day that starts below the starting balance is bound by the maximum loss. Seven sizes: $59 for $5,000, $69 for $10,000, $109 for $15,000, $179 for $25,000, $299 for $50,000, $599 for $100,000 and $849 for $150,000. Only the home page names Flex, not the Terms, the FAQ, the help centre or the blog. What they state without naming a product, troid applies to it too: both limits are a fixed percentage of the starting balance, and the maximum loss doesn't move (FAQ); floating losses count, and the fee is 0.04% a side (help centre); at most 2 payouts per 30 days on one challenge (help centre); and the limits on holding time and on open positions, whose page says they 'apply across Bitfunded programs' (help centre, Restricted Trading Practices). Three rules they give by product, and never for Flex, so troid shows them as pending: the profit split, whether the fee is refunded, and which margin limit and penalty steps apply. Ask Bitfunded in writing, and until it answers plan on no refund: an entry fee is non-refundable except as section 12 of the Terms sets out (12.1).",
+        "urls": [
+          "https://www.bitfunded.com/",
+          "https://www.bitfunded.com/terms-of-use/",
+          "https://www.bitfunded.com/frequently-asked-questions/",
+          "https://bitfunded.gitbook.io/support/introduction/criteria-to-be-success",
+          "https://bitfunded.gitbook.io/support/common-questions/how-to-withdraw",
+          "https://bitfunded.gitbook.io/support/introduction/restricted-trading-practices"
+        ],
+        "url_note": "Fetched by Claude for troid's owner on 2026-12-29, with every page the help centre's index lists and the site's 192 posts and 26 pages: only the home page names Flex."
       }
     ],
     "external_payout_evidence": null,
@@ -387,6 +424,12 @@
         "2step_s2": {
           "label": "2-Step \u00b7 S2"
         },
+        "flex_s1": {
+          "label": "Flex \u00b7 S1"
+        },
+        "flex_s2": {
+          "label": "Flex \u00b7 S2"
+        },
         "express": {
           "label": "Express"
         },
@@ -401,6 +444,9 @@
         },
         "trader_2step": {
           "label": "Funded \u00b7 after 2-Step"
+        },
+        "trader_flex": {
+          "label": "Funded \u00b7 after Flex"
         }
       }
     },
@@ -750,6 +796,27 @@
           "read_on": "2026-12-29",
           "doc_dated": "2026-12-08",
           "read_via": "fetched by Claude for troid's owner on 2026-12-29 (no hash, as for the home page): 'Last updated: 8 December 2026'. 6.1 'Bitfunded offers the following products, among others: \u2026 (c) 1-Step Express Challenges \u2026 Each product is offered in the account sizes, Entry Fees and parameters published on the website and in the trader portal at the time of purchase'; 11.1 'Entry Fees are stated in USD or USDT on the website at the time of purchase'. The Terms name the website as www.bitfunded.com and the help centre as the User Guide. The trader portal needs a login and was not read."
+        },
+        "home_flex_1229": {
+          "doc": "Bitfunded home page: Challenge Plans, Flex tab",
+          "url": "https://www.bitfunded.com/",
+          "read_on": "2026-12-29",
+          "doc_dated": "2026-12-24",
+          "read_via": "fetched by Claude for troid's owner on 2026-12-29 and checked in a browser (no hash: the page carries new tracking codes at each fetch); its last change is dated 2026-12-24T05:40:23+00:00. The plan selector's tabs are '2 Steps', '1 Step', 'Flex', 'Express' and 'Instant'. Flex: 'Base $5,000' '$59', 'Starter $10,000' '$69', 'Skilled $15,000' '$109', 'Intermediate $25,000' '$179', 'Advanced $50,000' '$299', 'Expert $100,000' '$599', 'Apex $150,000' '$849'. Every size has the same table, for Stage 1, Stage 2 and Trader Stage: 'Profit Target' '4%', '8%', 'Unlimited'; 'Max Daily Loss' '4%', '4%', '4%'; 'Max Loss' '4%', '4%', '4%'; 'Min Trading Days' '0', '0', 'Unlimited'; 'Trading Period' 'Unlimited'; 'Max Leverage' '1:5'. It gives no profit split, fee refund or margin limit for Flex."
+        },
+        "faq_1229": {
+          "doc": "Bitfunded FAQ",
+          "url": "https://www.bitfunded.com/frequently-asked-questions/",
+          "read_on": "2026-12-29",
+          "doc_dated": null,
+          "read_via": "fetched by Claude for troid's owner on 2026-12-29: 'What types of account does Bitfunded offer?' 'Four types.' 2-Step, 1-Step, 1-Step Express and Instant Funding; the page doesn't name Flex. Its loss limits name no product: the daily one is 'a fixed percentage of your starting balance and it resets every day', the maximum 'a fixed percentage of your starting balance and it doesn't move for the life of the challenge'. The split does: 'You keep 80% of what you make on a 2-Step, 1-Step or 1-Step Express funded account. On Instant Funding it's 60%.' So does the refund: 'On a 2-Step Challenge, your entry fee comes back with your third successful payout'; 'The 1-Step, Express and Instant Funding accounts \u2026 entry fee isn't refundable.'"
+        },
+        "tou_flex_1229": {
+          "doc": "Bitfunded Terms of Use",
+          "url": "https://www.bitfunded.com/terms-of-use/",
+          "read_on": "2026-12-29",
+          "doc_dated": "2026-12-08",
+          "read_via": "fetched by Claude for troid's owner on 2026-12-29 (no hash, as for the home page): the text doesn't name Flex. 'Challenge' means 'any paid simulated evaluation product offered by Bitfunded, including \u2026 any other evaluation product offered from time to time'. 12.1 'Entry Fees are non-refundable once an Account has been issued \u2026 except as set out in this Section'; 12.2 'For 2-Step Challenges only, the Entry Fee paid for that Challenge will be reimbursed'; 14.2 'currently 80% for 2-Step, 1-Step and 1-Step Express accounts and 60% for Instant Funding Accounts'."
         }
       },
       "fields": {
@@ -1177,6 +1244,95 @@
             "section": "Bitfunded help centre \u2014 Criteria to be Success: '0.04% of the total position size at both entry and exit' (no product restriction)"
           }
         },
+        "flex_s1": {
+          "daily_pct": {
+            "src": [
+              "home_flex_1229"
+            ],
+            "section": "Bitfunded home page \u2014 Challenge Plans, Flex tab (Stage 1)"
+          },
+          "max_pct": {
+            "src": [
+              "home_flex_1229"
+            ],
+            "section": "Bitfunded home page \u2014 Challenge Plans, Flex tab (Stage 1)"
+          },
+          "target_pct": {
+            "src": [
+              "home_flex_1229"
+            ],
+            "section": "Bitfunded home page \u2014 Challenge Plans, Flex tab (Stage 1)"
+          },
+          "min_days": {
+            "src": [
+              "home_flex_1229"
+            ],
+            "section": "Bitfunded home page \u2014 Challenge Plans, Flex tab (Stage 1)"
+          },
+          "max_leverage": {
+            "src": [
+              "home_flex_1229"
+            ],
+            "section": "Bitfunded home page \u2014 Challenge Plans, Flex tab (Stage 1)"
+          },
+          "fee_per_side_pct": {
+            "src": [
+              "criteria_1224"
+            ],
+            "section": "Bitfunded help centre \u2014 Criteria to be Success: '0.04% of the total position size at both entry and exit' (no product restriction)"
+          },
+          "price": {
+            "src": [
+              "home_flex_1229"
+            ],
+            "section": "Bitfunded home page \u2014 Challenge Plans, Flex tab, Expert ($100,000 account)"
+          },
+          "refund": {
+            "src": [
+              "tou_flex_1229",
+              "faq_1229"
+            ],
+            "section": "Bitfunded Terms of Use 12.1, 12.2; FAQ (When do I get my entry fee back?)"
+          }
+        },
+        "flex_s2": {
+          "daily_pct": {
+            "src": [
+              "home_flex_1229"
+            ],
+            "section": "Bitfunded home page \u2014 Challenge Plans, Flex tab (Stage 2)"
+          },
+          "max_pct": {
+            "src": [
+              "home_flex_1229"
+            ],
+            "section": "Bitfunded home page \u2014 Challenge Plans, Flex tab (Stage 2)"
+          },
+          "target_pct": {
+            "src": [
+              "home_flex_1229"
+            ],
+            "section": "Bitfunded home page \u2014 Challenge Plans, Flex tab (Stage 2)"
+          },
+          "min_days": {
+            "src": [
+              "home_flex_1229"
+            ],
+            "section": "Bitfunded home page \u2014 Challenge Plans, Flex tab (Stage 2)"
+          },
+          "max_leverage": {
+            "src": [
+              "home_flex_1229"
+            ],
+            "section": "Bitfunded home page \u2014 Challenge Plans, Flex tab (Stage 2)"
+          },
+          "fee_per_side_pct": {
+            "src": [
+              "criteria_1224"
+            ],
+            "section": "Bitfunded help centre \u2014 Criteria to be Success: '0.04% of the total position size at both entry and exit' (no product restriction)"
+          }
+        },
         "express": {
           "daily_pct": {
             "src": [
@@ -1347,6 +1503,39 @@
             ],
             "section": "Bitfunded help centre \u2014 Criteria to be Success: '0.04% of the total position size at both entry and exit' (no product restriction)"
           }
+        },
+        "trader_flex": {
+          "daily_pct": {
+            "src": [
+              "home_flex_1229"
+            ],
+            "section": "Bitfunded home page \u2014 Challenge Plans, Flex tab (Trader Stage)"
+          },
+          "max_pct": {
+            "src": [
+              "home_flex_1229"
+            ],
+            "section": "Bitfunded home page \u2014 Challenge Plans, Flex tab (Trader Stage)"
+          },
+          "max_leverage": {
+            "src": [
+              "home_flex_1229"
+            ],
+            "section": "Bitfunded home page \u2014 Challenge Plans, Flex tab (Trader Stage)"
+          },
+          "split": {
+            "src": [
+              "faq_1229",
+              "tou_flex_1229"
+            ],
+            "section": "Bitfunded FAQ (What's the profit split?); Terms of Use 14.2"
+          },
+          "fee_per_side_pct": {
+            "src": [
+              "criteria_1224"
+            ],
+            "section": "Bitfunded help centre \u2014 Criteria to be Success: '0.04% of the total position size at both entry and exit' (no product restriction)"
+          }
         }
       },
       "product_only": [
@@ -1492,6 +1681,28 @@
           }
         ],
         "troid": "one a month: the stricter. The FAQ says the user guide counts where the two disagree: ask Bitfunded"
+      },
+      {
+        "topic": "Which account types Bitfunded offers",
+        "logged": "2026-12-29",
+        "sides": [
+          {
+            "src": "home_flex_1229",
+            "doc": "home page, Challenge Plans",
+            "says": "five plans on sale: 2 Steps, 1 Step, Flex, Express and Instant. Flex is sold in seven sizes, from $59 for $5,000 to $849 for $150,000"
+          },
+          {
+            "src": "faq_1229",
+            "doc": "FAQ, What types of account does Bitfunded offer?",
+            "says": "'Four types.' 2-Step, 1-Step, 1-Step Express and Instant Funding: no Flex"
+          },
+          {
+            "src": "tou_1229",
+            "doc": "Terms of Use, 6.1",
+            "says": "names five products, 'among others', and not Flex; each has the parameters 'published on the website and in the trader portal at the time of purchase'"
+          }
+        ],
+        "troid": "Flex, with the limits and the price the home page gives; its profit split, fee refund and margin limit as pending, since no document states them"
       }
     ],
     "_conflicts_note": "Conflicts between Bitfunded's own documents, one entry per rule. A side's 'src' is a key in provenance.sources (its URL and read date); a side without one names a document that is not a provenance source, with the read date rule_changes records for it. troid's compare prints every entry, each side with its document and read date, and the count. A disagreement between Bitfunded and troid's own earlier configuration is not a conflict here: the daily-basis correction (FAQ: initial balance) is in rule_changes.",
