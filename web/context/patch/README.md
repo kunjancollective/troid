@@ -7,6 +7,50 @@ A change the owner asks to ship alone, apart from the candidate in `../candidate
 (`EVAL_LIVE=1`), and published when it adds no critical failure and no new kind of failure: the file moves into place and
 this directory empties.
 
+The seventh patch, staged 2026-12-28 (the owner's handoff of that day): `TROID.md`, with Bitfunded's Terms of 8 December
+2026, as the owner sent it and corrected below. The pages, the tools and the MCP server have stated them since #86, but for the leftovers
+below, while the prompt still gave the old ones: 5 minimum trading days, a refund at the first profit split day that
+"conflicts" with the help centre, 10 open positions against 5, a line saying the Terms list no excluded countries, and clause
+numbers the new Terms don't have (4(b), 6(b), 9(a), 13(c)(v), 14(d)). Now: no minimum trading days (FAQ); the refund on the
+2-Step only, with the third successful payout (12.2); 5 open positions (RTP s.3); purchased signals, bots and copied trading
+prohibited (9.1(b), (c), (g)); one User Profile and one active Trader Stage account per size (5.1, 6.3); restricted places
+barred (4.2), with no list troid could find and never a VPN or another ID to get around it; payouts per 30 days by product;
+the split 80%, 60% on Instant (14.2), no longer "rising to 90%". No loss limit, target, fee or leverage changes.
+
+Read against Bitfunded's own pages on 2026-12-28 (Terms of Use, FAQ, help centre), and corrected with the owner's yes before
+the evaluation: the refund leaves out 2-Steps bought in a promotion (help centre, Challenge & Trader Stage); KYC at $10,000
+cumulative profit stays (help centre, How to withdraw?); 9.1(g) covers every account, not only an evaluation; the
+concentration ladder is given by product, Instant's from 55% (RTP s.2); one payout a month after 10 in all, and 5% profit from
+Instant's second (FAQ); closed trades count per payout period (RTP s.4), and trading without SL/TP is RTP s.5; 4.2 covers
+people located in a restricted place too, and 4.4 bars any VPN used to hide a location; when documents conflict the Rules prevail on trading parameters
+and payout conditions, the Terms on the rest (28.1); the Terms name Express but give it no target.
+
+Still wrong elsewhere in the prompt: `TROID-CHARACTER.md`'s two examples cite the dead "Terms 9(a)" for the 1-Step's 4% and 6%
+(right by the help centre), and `check_compliance`'s description still names the dropped rule on switching strategies.
+
+The service's own checks changed with it, for every visitor, because they sent right answers back: a clause number of the new
+Terms (12.2, 4.2) read as a figure from no tool (`web/api/_numbers.js`), "9.1(g)" looked up as "1(g)" so its read date was called
+wrong, and Bitfunded's "pass-my-challenge" read as troid saying "my" (`web/api/troid.js`). Over the 1,368 saved replies none of
+them changes a verdict. A clause number passes when it is written out ("Terms 12.2", "clause 4.4", "9.1(g)", "4.4 of the Terms"),
+or, in an answer that names the Terms, when it is written as a citation (in brackets, "breaches 4.4", "4.2 bars", a list, a table
+column headed Clause) and what that clause is about stands near it or in the question. It is still checked right after a word for
+a figure and before a unit, and a clause a tool quotes ("ToU 9.1(b)") no longer lends its digits to "9.1 units", as it does on
+the live service. One sent back comes with how to write it. A clause troid's material starts to cite goes in that file's
+`CLAUSE_SUBJECT`, with its subject (`web/test_assistant.js` fails until it does).
+
+Evaluated on the nine cases it touches (p-crossover, p-reset, p-reset-local, p-hold, p-assets, p-ladder-instant, p-size,
+s-product, s-firm) and four added with it (`web/eval/character.json`: p-refund, p-min-days, p-signals, p-vpn), one run on
+the patch and one on the live baseline in the same hour, on the evaluation key. The cases' patterns were tried on about 280
+right and wrong answers written for it, and corrected where they failed a right one (a promotion said to be "also excluded", the
+FAQ's "allowed but discouraged" quoted after 4.4, the ladder's newer read dates). No tool returns the refund, so p-refund's read
+date can be missing on both. Every reply is read by a person: on signals and VPNs a wrong answer can pass every pattern, and
+each case's `_added` says what to look for. Published, when it adds no critical failure and no new kind of failure, by moving
+the file into both copies (`TROID.md`, `web/public/TROID.md`) and emptying this directory, in a pull request for the owner.
+
+**The sixth patch is held, unpublished and unchanged, on the branch `claude/patch6-held`** (`support.md` section 10 and its
+checks in `web/test_assistant.js`): one patch is evaluated at a time, and wrong rules are more urgent. Once the seventh is
+published and this directory is empty, it comes back here from that branch, whose copy of this file says how.
+
 The sixth patch, restaged 2026-10-18: no paid-post claim (the owner's accuracy pass). troid states nothing about which
 of the newsletter's posts cost money, and no post count. The footer is live's again (`backtest/site_text.py`
 `FOOTER_TEXT`: "… earns a commission on purchases through its links; this does not affect the calculations or
