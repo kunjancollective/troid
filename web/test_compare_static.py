@@ -13,6 +13,9 @@ page's HTML, and the compare's rule columns were empty until the script ran).
 - Static equals the script: in Chromium, every language rendered with drafts (site_build.py --preview), English also
   with the reading aids on (site.json english_features, launch day), each firm's rows and foot as the page carries them
   equal the rows and foot its render() writes at the default inputs, HTML for HTML.
+- How a value sits on its line, in Chromium at 1280 and 390 px, on troid's compare in English and Arabic and on each firm's
+  page: a figure ends where its line ends; one too long for its line fills it and every line of it starts where the row
+  starts (2026-12-29: Bitfunded's consistency rule is two sentences, and they were set ragged from the far edge).
 - The number formats behind it: backtest/jsnum.py against Chromium, String(), toFixed and toLocaleString, and Intl in
   every language's locale (languages.json "num"), over a spread of figures, ties and negatives included.
 
@@ -71,7 +74,24 @@ def build(out):
     for f in site_build.PUB.iterdir():
         if f.is_file() and f.suffix != ".html" and not (Path(out) / f.name).exists():
             shutil.copy(f, Path(out) / f.name)
+    shutil.copytree(site_build.PUB / "firms", Path(out) / "firms", dirs_exist_ok=True)       # the firm pages, as published
     return pages
+
+
+# each value of a figure's row: its lines, how far each is from the row's start, and how far the first is from its end
+LINES = """() => [...document.querySelectorAll('.r:not(.rl) > .rt')].map(rt => {
+  const v = rt.querySelector('.v'), R = document.createRange(), lines = [], b = rt.getBoundingClientRect();
+  const rtl = getComputedStyle(rt).direction === 'rtl';
+  R.selectNodeContents(v);
+  for (const r of R.getClientRects()) {
+    if (r.width < 0.5) continue;
+    const l = lines.find(l => Math.abs(l.y - (r.top + r.bottom) / 2) < 6);
+    if (l) { l.left = Math.min(l.left, r.left); l.right = Math.max(l.right, r.right); }
+    else lines.push({y: (r.top + r.bottom) / 2, left: r.left, right: r.right});
+  }
+  return {text: v.textContent.slice(0, 60), start: lines.map(l => rtl ? b.right - l.right : l.left - b.left),
+          end: lines.length ? (rtl ? lines[0].left - b.left : b.right - lines[0].right) : 0};
+})"""
 
 
 COMPARE = """async () => {
@@ -227,6 +247,21 @@ def main():
         st = pg.evaluate("(h) => { const e = document.createElement('div'); e.innerHTML = h; return e.innerHTML; }", st[0])
         ok("in Chromium at quota 12345, 0.50%: render() writes Bitfunded's \"4 at 0.50%\", as static_column() does",
            "4 at 0.50%" in js and js == st, first_diff(st, js))
+
+        # ------------------------------------------------------------ a figure ends its line; a wrapped value starts it
+        wraps = {}
+        for w in (1280, 390):
+            pg.set_viewport_size({"width": w, "height": 900})
+            for path in ["/compare", pages["ar"], *("/" + pg_ for pg_ in site_build.FIRM_PAGES)]:
+                pg.goto(url + path)
+                pg.wait_for_function("() => document.querySelectorAll('.r .v').length > 0")
+                got = pg.evaluate(LINES)
+                one, wrapped = [g for g in got if len(g["start"]) == 1], [g for g in got if len(g["start"]) > 1]
+                wraps[path] = wraps.get(path, 0) + len(wrapped)
+                bad = [g for g in one if abs(g["end"]) > 1.5] + [g for g in wrapped if max(abs(x) for x in g["start"]) > 1.5]
+                ok(f"{path} at {w}px: {len(one)} figures end their line, {len(wrapped)} wrapped values start every line at the row's start",
+                   len(one) > 10 and not bad, bad[:3])
+        ok("every one of those pages has wrapped values to hold to it, at one width or the other", all(wraps.values()), wraps)
 
         # ------------------------------------------------------------ the number formats, against Chromium
         pg.goto(url + "/compare")

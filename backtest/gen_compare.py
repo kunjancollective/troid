@@ -113,10 +113,21 @@ def reference():
     return FIRMS[next(k for k in ORDER if FIRMS[k].get("reference"))]
 
 
+# A firm's conflicts, on its own page and under troid's compare: the topic beside its documents on a wide screen and above
+# them on a phone, what each document says in the ink, what troid shows last.
+CONFLICTS_CSS = """.cf ul{list-style:none;margin:8px 0 0;padding:0}
+.cf li{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:0 24px;padding:12px 0;border-top:1px solid var(--line)}
+.cf strong{grid-row:1/span 9;color:var(--ink);font-weight:600}.cf .sd,.cf .sh{grid-column:2;min-width:0;overflow-wrap:break-word;margin-bottom:3px}
+.cf b{color:var(--ink);font-weight:400}.cf .rd{white-space:nowrap}.cf .sh{margin:3px 0 0;padding-inline-start:18px;position:relative;color:var(--ink)}
+.cf .sh::before{content:"\\2192";content:"\\2192" / "";position:absolute;inset-inline-start:0;color:var(--signal)}[dir=rtl] .cf .sh::before{transform:scaleX(-1)}
+@media(max-width:760px){.cf li{grid-template-columns:minmax(0,1fr)}.cf strong{grid-row:auto;margin-bottom:3px}.cf .sd,.cf .sh{grid-column:1}}"""
+
+
 def conflicts_html(T, f, heading="p"):
     """A firm's logged conflicts between its own documents (_conflicts_found), each side with its document, linked, and
-    the date troid read it, then what troid shows. Document labels and wording go through T.data. heading: the tag of
-    its title line (a firm's page makes it a section heading, h2)."""
+    the date troid read it, then what troid shows: one document to a line (CONFLICTS_CSS). Document labels and wording go
+    through T.data. heading: the tag of its title line (a firm's page makes it a section heading, h2, over a panel). A
+    conflict stays one <li> of inline tags, so claim_check reads its figures beside its read dates."""
     S = (f.get("provenance") or {}).get("sources") or {}
     items = []
     for c in f.get("_conflicts_found") or []:
@@ -128,15 +139,16 @@ def conflicts_html(T, f, heading="p"):
                 doc = f'<a href="{html.escape(src["url"])}">{doc}</a>'
             read = src.get("read_on") or s.get("read_on")
             when = T("compare.conflicts.read", date=read) if read else T("compare.conflicts.unread")
-            sides.append(f'{doc} ({when}): {html.escape(T.data(s["says"]))}')
-        items.append(f'<li><strong>{html.escape(T.data(c["topic"]))}</strong>. {" · ".join(sides)}. '
-                     f'{T("compare.conflicts.troid", what=html.escape(T.data(c["troid"])))}</li>')
+            sides.append(f'<span class="sd">{doc} <span class="rd">({when}):</span> <b>{html.escape(T.data(s["says"]))}</b></span>')
+        items.append("\n".join([f'<li><strong>{html.escape(T.data(c["topic"]))}</strong>', *sides,
+                                f'<span class="sh">{T("compare.conflicts.troid", what=html.escape(T.data(c["troid"])))}</span></li>']))
     if not items:
         return ""
     title = T("compare.conflicts.h", firm=html.escape(f["name"]), n=len(items))
-    head = f'<p style="margin:0">{title}</p>' if heading == "p" else f'<{heading}>{title}</{heading}>'
-    return (f'<div class="s" style="margin:10px 0 0;line-height:1.7">{head}\n'
-            f'<ul style="margin:4px 0 0;padding-inline-start:18px">{"".join(items)}</ul></div>\n')
+    rows = "<ul>" + "\n".join(items) + "</ul>"
+    if heading == "p":
+        return f'<div class="s cf" style="margin:18px 0 0;line-height:1.7"><p style="margin:0">{title}</p>\n{rows}</div>\n'
+    return f'<{heading}>{title}</{heading}>\n<div class="rows cf">{rows}</div>\n'
 
 
 def reading_next_html(T):
@@ -529,7 +541,7 @@ def render_compare(T, live):
 .rows{{flex:1}}
 .r{{padding:8px 16px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:12px}}
 .r .rt{{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px}}.r .pv{{font-size:9.5px;line-height:1.5;color:var(--dim);margin-top:4px}}
-.r .pv code{{font-size:9.5px;padding:0 3px}}.r .l{{color:var(--dim)}}.r .v{{font-variant-numeric:tabular-nums;text-align:end;margin-inline-start:auto;min-width:0;overflow-wrap:break-word}}
+.r .pv code{{font-size:9.5px;padding:0 3px}}.r .l{{color:var(--dim)}}.r .v{{font-variant-numeric:tabular-nums;margin-inline-start:auto;min-width:0;overflow-wrap:break-word}}   /* a figure sits at the end of its line; one that wraps fills it and reads from the start */
 .r.sec{{background:var(--surface2);color:var(--dim);font-size:9.5px;text-transform:uppercase;letter-spacing:.12em;padding:6px 16px}}
 .pend{{color:var(--dim);font-style:italic}}
 .colfoot{{padding:14px 16px 16px;border-top:1px solid var(--line);font-family:var(--mono);font-size:12px;line-height:1.7;background:var(--surface2)}}
@@ -542,6 +554,7 @@ def render_compare(T, live):
 .inputs>*{{min-width:0}}
 .s{{font-family:var(--mono);font-size:10.5px;color:var(--dim)}}
 .foot{{font-family:var(--mono);font-size:11px;color:var(--dim);border-top:1px solid var(--line);margin-top:36px;padding-top:20px;line-height:1.8}}
+{CONFLICTS_CSS}
 </style>{site_build.head_extra(T, "compare", live)}</head><body><div class="wrap">
 {header(T, live)}
 {site_build.ticker(T)}
@@ -714,32 +727,154 @@ def product_rows(k, f, T):
     return h
 
 
+# ---- text set to be read (2026-12-29). Bitfunded's rules as read on 28 Dec 2026 are paragraphs, five of them about 1,000
+# characters or more, and the page had them in Plex Mono, one block apiece. BRAND.md keeps the mono for figures and labels and sets
+# prose in Inter, so a rule in sentences is a list in Inter: its words are firms.json's, every one and in their order
+# (web/test_firm_pages.py), only cut where a sentence, or a part of a list inside one, ends.
+_OPEN, _CLOSE = "([（［“«", ")]）］”»"
+_SHORT = re.compile(r"(?:\b[A-Za-z]|\be\.g|\bi\.e|\bvs|\bNo|\bArt|\bapprox)\.$")      # a full stop that ends no sentence
+_SMALL = re.compile(r"troid\b|[a-z0-9-]+\.(?:com|ai|io)\b")       # what may open a sentence in small letters: troid, an address
+_REF = re.compile(r"\((?:(?:Terms|FAQ|sections?|help centre|Restricted Trading Practices)\b[^();]*|\d+\.\d+(?:, \d+\.\d+)*)\)")
+
+
+def _cuts(s):
+    """Where s may be cut, as indexes past the mark and its space: after a sentence, after a semicolon, after a colon.
+    Never inside brackets or double quotes. A sentence ends at . ! or ? before a space and a letter that isn't small
+    (_SMALL aside), and at the full stops of the scripts that use none of these."""
+    ends, semis, colons, depth, quoted = [], [], [], 0, False
+    for i, c in enumerate(s[:-1]):
+        if c in _OPEN:
+            depth += 1
+        elif c in _CLOSE:
+            depth = max(0, depth - 1)
+        elif c == '"':
+            quoted = not quoted
+        if depth or quoted:
+            continue
+        j = i + 1
+        while j < len(s) and s[j].isspace():
+            j += 1
+        gap, nxt = j > i + 1, s[j:j + 1]
+        stop = c in ".!?" or (c in _CLOSE + "\"'" and i and s[i - 1] in ".!?")
+        if c in "。！？।" or (stop and gap and (not nxt.islower() or _SMALL.match(s, j)) and not _SHORT.search(s[:i + 1])):
+            ends.append(j)
+        elif c in ";；؛":
+            semis.append(j)
+        elif c == "：" or (c == ":" and gap):
+            colons.append(j)
+    return ends, semis, colons
+
+
+def rule_items(s):
+    """A rule's text as a list, [(lead, [parts])]: one entry a sentence. A sentence that lists things after a colon keeps
+    what comes before it as the lead, its parts under it. A text that is one bare list, three parts or more and no full
+    stop (the strategies a firm bans), gives each part an entry; any other sentence stays whole, so no clause is read
+    without the one it depends on. The pieces joined by a space are the text."""
+    s = s.strip()
+    ends, semis, colons = _cuts(s)
+    out = []
+    for a, b in zip([0, *ends], [*ends, len(s)]):
+        cut = [x for x in semis if a < x < b]
+        parts = [s[x:y].strip() for x, y in zip([a, *cut], [*cut, b])]
+        lead = next((x for x in colons if a < x < cut[0]), None) if cut else None
+        if lead:
+            out.append((s[a:lead].strip(), [s[lead:cut[0]].strip(), *parts[1:]]))
+        elif len(parts) > 2 and not ends and s[-1] not in ".!?":
+            out += [("", [x]) for x in parts]
+        else:
+            out.append(("", [s[a:b].strip()]))
+    return out
+
+
+def rule_html(text, over):
+    """A rule's text, set to be read: a list (rule_items) when it is longer than over characters, else a paragraph. The
+    clause or document a sentence is from stays in it, dimmed."""
+    esc = lambda x: _REF.sub(lambda m: f'<span class="ref">{m[0]}</span>', _Kit.esc(x))   # noqa: E731
+    items = rule_items(text)
+    if len(text) <= over or len(items) < 2:
+        return f"<p>{esc(text.strip())}</p>"
+    return "<ul>" + "".join("<li>" + (esc(lead) + " <ul>" + " ".join(f"<li>{esc(x)}</li>" for x in parts) + "</ul>" if lead else esc(parts[0]))
+                            + "</li>\n" for lead, parts in items) + "</ul>"
+
+
+def steps_html(f, T):
+    """The steps of a firm's margin limit as its page lists them (firms.json concentration_penalty_ladder: by product,
+    [from %, penalty %], each step running to the next one's start and the last to 100%): a column for each ladder,
+    products with the same one together. The products with none recorded are named under it: never given one. A range and a
+    product's name are isolated (bdi), or a page in Arabic would read 55–64% from the wrong end."""
+    ladder, penalty = f.get("concentration_penalty_ladder"), f.get("concentration_penalty_wording")
+    if not (isinstance(ladder, dict) and penalty):
+        return ""
+    K_, cols, none = _Kit(T), [], []
+    for pk, meta in ((f.get("calc") or {}).get("products") or {}).items():
+        label = html.escape(T.data(meta.get("label") or pk))
+        steps = ladder.get(pk)
+        if not isinstance(steps, list):
+            none.append(f'<bdi>{label.replace(" · ", " ")}</bdi>')      # "Funded after 1-Step", as a sentence reads it
+            continue
+        label = "<bdi>" + re.sub(r" · S\d$", "", label) + "</bdi>"   # a challenge's stages share its ladder: name it once
+        col = next((c for c in cols if c[0] == steps), None)
+        if col is None:
+            cols.append((steps, [label]))
+        elif label not in col[1]:
+            col[1].append(label)
+    if not cols:
+        return ""
+    starts = sorted({a for steps, _ in cols for a, _ in steps})
+    head = "".join(f'<th scope="col">{K_.andj(labels)}</th>' for _, labels in cols)
+    body = ""
+    for a, b in zip(starts, [*(x - 1 for x in starts[1:]), 100]):
+        cells = [next((p for at, p in reversed(steps) if a >= at), None) for steps, _ in cols]
+        body += (f'<tr><th scope="row"><bdi dir="ltr">{a}–{b}%</bdi></th>'
+                 + "".join(f"<td>{p}%</td>" if p is not None else f'<td class="no">{T("firm.more.steps.none")}</td>' for p in cells) + "</tr>\n")
+    return (f'<div class="steps"><table><caption>{T("firm.more.steps.cap", penalty=html.escape(T.data(penalty)))}</caption>\n'
+            f'<thead><tr><th scope="col">{T("firm.more.steps.share")}</th>{head}</tr></thead>\n<tbody>{body}</tbody></table>'
+            + (f'<p>{T("firm.more.steps.unrecorded", products=K_.andj(none), firm=html.escape(f["name"]))}</p>' if none else "") + "</div>")
+
+
+def changes_html(f, T):
+    """Every rule change troid logged, newest first: the latest day's open, the earlier ones folded under their count."""
+    rc = sorted(f.get("rule_changes") or [], key=lambda c: c.get("date") or "", reverse=True)     # stable: a day's keep their order
+    if not rc:
+        return f'<p class="s">{T("firm.changes.none")}</p>'
+    entry = lambda c: (f'<li class="e"><span class="d">{html.escape(c.get("date") or "")}</span> '   # noqa: E731
+                       f'<div class="tx">{rule_html(T.data(c.get("found") or ""), 600)}</div></li>\n')
+    ul = lambda cs: '<ul class="rows chg">' + "".join(entry(c) for c in cs) + "</ul>"   # noqa: E731
+    new = [c for c in rc if c.get("date") == rc[0].get("date")]
+    old = rc[len(new):]
+    return ul(new) + (f'\n<details class="older"><summary>{T("firm.changes.earlier", n=len(old))}</summary>\n{ul(old)}</details>' if old else "")
+
+
 def more_rows(k, f, T):
     """The rules no compare row holds (the funded stage, the margin limit, how holding time is counted, payouts and their review, identity checks,
     challenges bought earlier, the strategies the firm bans, the countries it serves), where troid recorded a source for them. A rule of the
-    whole firm (scope "firm" in its provenance) names no product in its source line: Instant's payouts are no 1-Step rule."""
+    whole firm (scope "firm" in its provenance) names no product in its source line: Instant's payouts are no 1-Step rule.
+    Each is a box of its own: its name as a heading, its words (rule_html), the margin limit's steps under it, its source
+    line. Returns the boxes and what the page's contents list links to, [(id, name)]."""
     K_ = _Kit(T)
     d = {"name": f["name"], "p": {}, "prov": {}, "pt": {}}
     fields = (f.get("provenance") or {}).get("fields") or {}
     a = f.get("availability") or {}
-    h = ""
-    for x, key in (("trader_stage_rule", "firm.more.trader_stage"), ("concentration_limit", "firm.more.margin"),
-                   ("hold_counted", "firm.more.hold"),
-                   ("payouts_note", "firm.more.payouts"), ("payout_review", "firm.more.review"), ("kyc", "firm.more.kyc"),
-                   ("earlier_challenges", "firm.more.earlier"),
-                   ("prohibited_strategies", "firm.more.prohibited"), ("availability", "firm.more.availability")):
+    h, links = "", []
+    for x, key, sid in (("trader_stage_rule", "firm.more.trader_stage", "funded-stage"), ("concentration_limit", "firm.more.margin", "margin-limit"),
+                        ("hold_counted", "firm.more.hold", "hold-limit"),
+                        ("payouts_note", "firm.more.payouts", "payouts"), ("payout_review", "firm.more.review", "payout-review"),
+                        ("kyc", "firm.more.kyc", "identity-checks"), ("earlier_challenges", "firm.more.earlier", "earlier-challenges"),
+                        ("prohibited_strategies", "firm.more.prohibited", "banned-strategies"), ("availability", "firm.more.availability", "countries")):
         c = cite(f, x)
         d["label"] = "" if (fields.get(x) or {}).get("scope") == "firm" else T.data(f["compare_product"]["label"])
         if x != "availability":
-            shown = K_.esc(T.data(f[x])) if f.get(x) else None
+            shown = rule_html(T.data(f[x]), 200) if f.get(x) else None
         else:
-            shown = (K_.esc(T.data(a["note"])) if a.get("note")
-                     else T("firm.more.excluded", list=", ".join(a["excluded"])) if a.get("excluded") else None)
+            shown = (rule_html(T.data(a["note"]), 200) if a.get("note")
+                     else "<p>" + T("firm.more.excluded", list=", ".join(a["excluded"])) + "</p>" if a.get("excluded") else None)
         if c is None or not shown:
             continue
         d["p"][x], d["prov"][x] = shown, c
-        h += K_.row(T(key), shown, K_.pv(d, [x]))
-    return h
+        steps = steps_html(f, T) if x == "concentration_limit" else ""
+        h += f'<div class="r rl" id="{sid}"><h3>{T(key)}</h3>\n<div class="tx">{shown}</div>{steps}{K_.pv(d, [x])}</div>\n'
+        links.append((sid, T(key)))
+    return h, links
 
 
 def firm_aff_html(T, k, f):
@@ -769,10 +904,16 @@ def render_firm(T, live, page, preview=False):
     read = firm_read(f)
     meta = (FT(f"{page}.hero.meta_verified", date=read, verified=f.get("verified_on")) if f.get("verified") and f.get("verified_on")
             else FT(f"{page}.hero.meta_unverified", date=read))
-    changes = [{"date": c.get("date", ""), "found": FT.data(c.get("found") or "")} for c in (f.get("rule_changes") or [])]
+    products, (more, more_links), conflicts = product_rows(k, f, FT), more_rows(k, f, FT), conflicts_html(FT, f, "h2")
+    # what the page holds, in its order: a firm's page runs to many screens on a phone
+    contents = [{"id": sid, "label": label, "subs": subs} for sid, label, subs, on in (
+        ("rules", FT(f"{page}.rules.h"), [], True), ("products", FT(f"{page}.products.h"), [], products),
+        ("more", FT(f"{page}.more.h"), more_links, more),
+        ("conflicts", FT("compare.conflicts.h", firm=html.escape(f["name"]), n=len(f.get("_conflicts_found") or [])), [], conflicts),
+        ("changes", FT(f"{page}.changes.h"), [], True), ("arithmetic", FT(f"{page}.next.h"), [], True)) if on]
     ctx = {"firm": f["name"], "meta": meta, "partner": bool(f.get("affiliate_url")), "aff": firm_aff_html(FT, k, f), "rows": rows,
-           "products": product_rows(k, f, FT), "more": more_rows(k, f, FT), "conflicts": conflicts_html(FT, f, "h2"),
-           "changes": changes, "subscribe": site_text.subscribe_html(FT)}
+           "products": products, "more": more, "conflicts": conflicts, "contents": contents, "conflicts_css": CONFLICTS_CSS,
+           "changes": changes_html(f, FT), "subscribe": site_text.subscribe_html(FT)}
     return site_build.render("firm.html", FT, page, live, preview, **ctx)
 
 
