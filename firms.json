@@ -2193,6 +2193,41 @@
           "read_on": "2026-11-17",
           "doc_dated": "2026-11-16",
           "read_via": "fetched from a sandbox on 2026-11-17 at 00:40 UTC (sha256 of the page e3563097f951b85c); its dateModified is 2026-11-16T12:33:45Z: rule text unchanged from the 2026-11-16 read; evaluation unrestricted; funded accounts: no trading 5 minutes either side of high-impact news, the profit removed, a soft breach."
+        },
+        "tc_1229": {
+          "doc": "BrightFunded Terms and Conditions",
+          "url": "https://brightfunded.com/terms-and-conditions",
+          "read_on": "2026-12-29",
+          "doc_dated": null,
+          "read_via": "fetched from a sandbox on 2026-12-29 at 00:05 UTC (sha256 of the page d38cc93c92481942): 6.6(b) 'Ensuring that at no point during any calendar day does the account equity or balance breach the applicable daily drawdown limit, whether through closed trades, open (floating) positions, or any combination thereof, as defined in the Product Specifications.' 6.6(c) 'Ensuring that at no point does the account equity or balance breach the applicable maximum drawdown limit, which may be static (fixed from initial simulated capital) or trailing (following the high-water mark), depending on the Product. This applies to both closed trades and open (floating) positions.' 6.13 holds the Verification to 6.6 too. No product is excepted. No date on the page."
+        },
+        "help_1step_daily_rules_1229": {
+          "doc": "BrightFunded help centre article 18450319, '1-Step Daily: evaluation rules'",
+          "url": "https://help.brightfunded.com/en/articles/18450319-1-step-daily-evaluation-rules",
+          "read_on": "2026-12-29",
+          "doc_dated": "2026-11-16",
+          "read_via": "fetched from a sandbox on 2026-12-29 at 00:05 UTC (sha256 of the page 8bf251630d9789e2); its dateModified is 2026-11-16T17:01:06Z: daily loss: 'If your balance or equity reaches the limit at any point in the day, the account is breached.' Max loss: '6% trailing, in real time on equity'. 'Reaching a loss limit is a hard breach and closes the account.' 'The funded account uses the same parameters as the challenge'."
+        },
+        "help_2step_bright_rules_1229": {
+          "doc": "BrightFunded help centre article 18450320, '2-Step Bright: evaluation rules'",
+          "url": "https://help.brightfunded.com/en/articles/18450320-2-step-bright-evaluation-rules",
+          "read_on": "2026-12-29",
+          "doc_dated": "2026-11-16",
+          "read_via": "fetched from a sandbox on 2026-12-29 at 00:05 UTC (sha256 of the page e00dc59c67ce86bc); its dateModified is 2026-11-16T17:01:45Z: daily loss: 'If your balance or equity reaches the limit at any point in the day, the account is breached.' Max loss: 'Fixed from your starting balance and it never moves. On $100,000 the absolute limit is $92,000.' It doesn't say equity or balance for the max loss; Terms 6.6(c) does. 'Reaching a loss limit is a hard breach and closes the account.' 'The funded account uses the same parameters as the challenge'."
+        },
+        "help_2step_classic_old_1229": {
+          "doc": "BrightFunded help centre article 14284844, 'BrightFunded 2-Step \u2013 Classic (OLD)'",
+          "url": "https://help.brightfunded.com/en/articles/14284844-brightfunded-2-step-classic-old",
+          "read_on": "2026-12-29",
+          "doc_dated": "2026-11-23",
+          "read_via": "fetched from a sandbox on 2026-12-29 at 00:05 UTC (sha256 of the page da21d8a9cccdf3ca); its dateModified is 2026-11-23T13:22:34Z: accounts bought before 16 Nov 2026. Daily: 'Your equity (closed positions + floating PnL) must not reach the daily loss limit.' Maximum: 'Fixed from the initial balance for the whole evaluation. On $100,000 the absolute limit is $90,000.' It doesn't say equity or balance for the maximum; the OLD rules article and Terms 6.6(c) do."
+        },
+        "help_rules_old_1229": {
+          "doc": "BrightFunded help centre article 9241611, 'What are the current rules for the evaluation process? (OLD)'",
+          "url": "https://help.brightfunded.com/en/articles/9241611-what-are-the-current-rules-for-the-evaluation-process-old",
+          "read_on": "2026-12-29",
+          "doc_dated": "2026-11-16",
+          "read_via": "fetched from a sandbox on 2026-12-29 at 00:05 UTC (sha256 of the page dc02bcd2bc544446); its dateModified is 2026-11-16T11:02:48Z: accounts bought before 16 Nov 2026 (2-Step Bright, 2-Step Classic, 1-Step). '2. Daily Drawdown': 'If your balance or equity hits this level at any point during the day, your account will be considered breached and terminated.' '3. Maximum Drawdown': 'If your balance or equity reaches this level, the account will be terminated immediately.'"
         }
       },
       "fields": {
@@ -2370,6 +2405,13 @@
             "help_prohibited_1104"
           ],
           "section": "BrightFunded help centre: 'Which strategies are prohibited at BrightFunded?'"
+        },
+        "floating_counts": {
+          "src": [
+            "tc_1229",
+            "help_1step_daily_rules_1229"
+          ],
+          "section": "BrightFunded Terms and Conditions 6.6(b) and 6.6(c); help centre: '1-Step Daily: evaluation rules' (both limits are measured on equity as well as balance, open positions included; reaching either one closes the account)"
         }
       },
       "products": {
@@ -2452,6 +2494,13 @@
               "help_daily_loss_1117"
             ],
             "section": "BrightFunded help centre: 'What is 2-Step Bright?', '2-Step Bright: evaluation rules' and the per-model table in 'What are the current rules for the evaluation process?'; the comparison table and 'How Does My Daily Permitted Loss Work?'"
+          },
+          "floating_counts": {
+            "src": [
+              "tc_1229",
+              "help_2step_bright_rules_1229"
+            ],
+            "section": "BrightFunded Terms and Conditions 6.6(b) and 6.6(c) (both limits, on equity as well as balance, open positions included); help centre: '2-Step Bright: evaluation rules' (the daily limit, on balance or equity; reaching either limit closes the account)"
           }
         },
         "2step_bright_s2": {
@@ -2510,6 +2559,13 @@
               "help_daily_loss_1117"
             ],
             "section": "BrightFunded help centre: 'What is 2-Step Bright?', '2-Step Bright: evaluation rules' and the per-model table in 'What are the current rules for the evaluation process?'; the comparison table and 'How Does My Daily Permitted Loss Work?'"
+          },
+          "floating_counts": {
+            "src": [
+              "tc_1229",
+              "help_2step_bright_rules_1229"
+            ],
+            "section": "BrightFunded Terms and Conditions 6.6(b) and 6.6(c) (both limits, on equity as well as balance, open positions included); help centre: '2-Step Bright: evaluation rules' (the daily limit, on balance or equity; reaching either limit closes the account)"
           }
         },
         "2step_classic_s1": {
@@ -2560,6 +2616,14 @@
               "help_2step_classic_1104"
             ],
             "section": "BrightFunded help centre: 'BrightFunded 2-Step' and the per-plan table in 'What are the current rules for the evaluation process?'"
+          },
+          "floating_counts": {
+            "src": [
+              "tc_1229",
+              "help_2step_classic_old_1229",
+              "help_rules_old_1229"
+            ],
+            "section": "BrightFunded Terms and Conditions 6.6(b) and 6.6(c); help centre: 'BrightFunded 2-Step \u2013 Classic (OLD)' and 'What are the current rules for the evaluation process? (OLD)', 2. Daily Drawdown and 3. Maximum Drawdown (both limits are measured on equity as well as balance, floating PnL included; reaching either one ends the account)"
           }
         },
         "2step_classic_s2": {
@@ -2610,6 +2674,14 @@
               "help_2step_classic_1104"
             ],
             "section": "BrightFunded help centre: 'BrightFunded 2-Step' and the per-plan table in 'What are the current rules for the evaluation process?'"
+          },
+          "floating_counts": {
+            "src": [
+              "tc_1229",
+              "help_2step_classic_old_1229",
+              "help_rules_old_1229"
+            ],
+            "section": "BrightFunded Terms and Conditions 6.6(b) and 6.6(c); help centre: 'BrightFunded 2-Step \u2013 Classic (OLD)' and 'What are the current rules for the evaluation process? (OLD)', 2. Daily Drawdown and 3. Maximum Drawdown (both limits are measured on equity as well as balance, floating PnL included; reaching either one ends the account)"
           }
         }
       }
@@ -3013,6 +3085,20 @@
           "read_on": "2026-10-18",
           "doc_dated": null,
           "read_via": "fetched from a sandbox on 2026-10-18 (sha256 of the page a882623a5d37e37c): 'What is the Break Activation Fee? The Break Activation Fee is paid after successfully completing the Break Evaluation in order to proceed to the Break Final Stage. If all applicable conditions and rules have been met, the option to pay the Activation Fee may become available through your personal dashboard. After the option becomes available, the trader will have 30 days to pay the Activation Fee\u2026' \u2014 unchanged from the read of 2026-10-10."
+        },
+        "tc_1229": {
+          "doc": "Crypto Fund Trader Terms and Conditions",
+          "url": "https://cryptofundtrader.com/terms-and-conditions/",
+          "read_on": "2026-12-29",
+          "doc_dated": null,
+          "read_via": "fetched from a sandbox on 2026-12-29 at 00:15 UTC (sha256 of the page 506e5d9fab23db30); its dateModified still says 2026-03-30, but its text has changed since troid's 2026-10-18 read. 8(i), 2 Phases and Ascend: 'losses in any open or closed demo trades on the same day, which exceeded in total 5% of your balance at 12:05 AM UTC or 10% of the initial demo balance.' 8(ii), the former 1 Phase ('accounts purchased before the launch of the 1-Phase Classic, Pro and Turbo evaluations'): 'losses in any open or closed demo trades on the same day, which exceeded in total 4% of your balance at 12:05 AM UTC or 6% based on the maximum demo balance until you make a 6% demo profit'. 8(iii), Break: 'losses in any open or closed demo trades on the same day which, in total, exceed 4% of the maximum demo account balance' (3% at $100,000). 8(v), Instant: 'the total demo loss limit is limited to 6% of the account; in the same way, only a demo loss of 4% of the account is allowed on a daily basis.' It doesn't say whether an open trade's loss counts. 8(vi): 'The \u2018Ascend\u2019 evaluation will have the same conditions as the 2-phase evaluation.' Section 8 states no loss limit for 3 Phases."
+        },
+        "faq_1229": {
+          "doc": "Crypto Fund Trader FAQ",
+          "url": "https://cryptofundtrader.com/faq/",
+          "read_on": "2026-12-29",
+          "doc_dated": null,
+          "read_via": "fetched from a sandbox on 2026-12-29 at 00:15 UTC (sha256 of the page 57b2287f9a043e7c). 'How are the daily and overall maximum loss limits calculated?': 'Drawdown breaches are calculated based on equity.' The answer names the 2-Phase, the 1-Phase Classic, Pro and Turbo and the former 1-Phase, not Instant. 'How is the trailing drawdown calculated?' (the former 1-Phase and Break): 'If your equity falls below the trailing drawdown limit at any time, the account will be considered breached.' 'What is the Break Trailing Loss Limit?': 'losses in any open or closed demo trades which, in total, exceed 4% of the highest demo account balance reached' (3% at $100,000). 3 Phases: 'Drawdown breaches are calculated based on equity.' 'The account will be considered breached if your equity falls below any of these limits.' The Instant section doesn't say how its limits are measured."
         }
       },
       "fields": {
@@ -3155,6 +3241,13 @@
             "tc_1018"
           ],
           "section": "Crypto Fund Trader Terms and Conditions 7.1 xxi (Ascend accounts only) and section 6 (news trading limits may be imposed with prior notice)"
+        },
+        "floating_counts": {
+          "src": [
+            "tc_1229",
+            "faq_1229"
+          ],
+          "section": "Crypto Fund Trader Terms and Conditions 8(i), 8(ii) and 8(iii) (losses 'in any open or closed demo trades' count toward the limits) and FAQ, 'How are the daily and overall maximum loss limits calculated?' (breaches are measured on equity); each product has its own entry, and Instant has none: 8(v) doesn't say"
         }
       },
       "products": {
@@ -3208,6 +3301,13 @@
               "tc_1018"
             ],
             "section": "Crypto Fund Trader Terms and Conditions 8(ii) (1 Phase)"
+          },
+          "floating_counts": {
+            "src": [
+              "tc_1229",
+              "faq_1229"
+            ],
+            "section": "Crypto Fund Trader Terms and Conditions 8(ii), the former 1 Phase (losses 'in any open or closed demo trades' count toward both limits), and FAQ, 'How are the daily and overall maximum loss limits calculated?' and 'How is the trailing drawdown calculated?' (breaches are measured on equity)"
           }
         },
         "2phase": {
@@ -3246,6 +3346,13 @@
               "home_1018"
             ],
             "section": "Crypto Fund Trader Terms and Conditions 5.6.1, Two Phases, 100,000 USD"
+          },
+          "floating_counts": {
+            "src": [
+              "tc_1229",
+              "faq_1229"
+            ],
+            "section": "Crypto Fund Trader Terms and Conditions 8(i), 2 Phases (losses 'in any open or closed demo trades' count toward both limits), and FAQ, 'How are the daily and overall maximum loss limits calculated?' (breaches are measured on equity)"
           }
         },
         "instant": {
@@ -3286,6 +3393,12 @@
               "tc_1018"
             ],
             "section": "Crypto Fund Trader Terms and Conditions 5.6.3, Three Phases, 100,000 USD"
+          },
+          "floating_counts": {
+            "src": [
+              "faq_1229"
+            ],
+            "section": "Crypto Fund Trader FAQ, 3 Phases Evaluation, 'How are the daily and overall maximum loss limits calculated?' (breaches of both limits are measured on equity)"
           }
         },
         "break": {
@@ -3309,6 +3422,13 @@
               "faq_1018"
             ],
             "section": "Crypto Fund Trader FAQ \u2014 What is the Break Activation Fee?"
+          },
+          "floating_counts": {
+            "src": [
+              "tc_1229",
+              "faq_1229"
+            ],
+            "section": "Crypto Fund Trader Terms and Conditions 8(iii), Break (losses 'in any open or closed demo trades' count toward its trailing limit), and FAQ, 'What is the Break Trailing Loss Limit?' and 'How is the trailing drawdown calculated?' (breaches are measured on equity)"
           }
         },
         "ascend": {
@@ -3318,9 +3438,18 @@
               "tc_1018"
             ],
             "section": "Crypto Fund Trader Terms and Conditions 5.6.5, 'Ascend' Evaluation, 100,000 USD"
+          },
+          "floating_counts": {
+            "src": [
+              "tc_1229"
+            ],
+            "section": "Crypto Fund Trader Terms and Conditions 8(i) and 8(vi), Ascend (losses 'in any open or closed demo trades' count toward both limits)"
           }
         }
-      }
+      },
+      "product_only": [
+        "floating_counts"
+      ]
     },
     "availability": {
       "recorded": true,

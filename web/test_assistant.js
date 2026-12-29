@@ -537,10 +537,54 @@ ok("support.md: section 4 keeps the refusal word for word, then teaches", /> tro
 { const r10 = require("./eval/runs/2026-09-24-run10.json").results, byId = (id) => r10.find((x) => x.id === id);
   const fl = (o) => (o.sources || []).find((x) => /^floating losses count/.test(x.rule));
   const c1 = RT("firm_rules", { firm: "bitfunded", product: "1step" }, "candidate"), l1 = RT("firm_rules", { firm: "bitfunded", product: "1step" }, "live");
-  const cb = RT("firm_rules", { firm: "brightfunded", product: "1step" }, "candidate");
-  ok("candidate firm_rules: Bitfunded's floating-loss rule with its source (Criteria to be Success, read 2026-09-24 and 2026-10-18); a firm with none recorded says so; live the same (promoted 2026-10-08) (run 10, b-limits)",
+  // the same service on a copy of the rules with one firm's floating-loss source taken out: a rule with no source must say so
+  const unsourced = (firm, product) => {
+    const fs = require("fs"), real = fs.readFileSync, id = require.resolve("./api/troid.js"), kept = require.cache[id];
+    fs.readFileSync = function (p, ...a) {
+      const t = real.call(this, p, ...a);
+      if (!/context[\\/]firms\.json$/.test(String(p))) return t;
+      const F = JSON.parse(t), P = F[firm].provenance;
+      delete P.fields.floating_counts; for (const x of Object.values(P.products || {})) delete x.floating_counts;
+      return JSON.stringify(F);
+    };
+    try { delete require.cache[id]; return require("./api/troid.js")._runTool("firm_rules", { firm, product }, "live"); } finally { fs.readFileSync = real; require.cache[id] = kept; }
+  };
+  const cb = unsourced("brightfunded", "1step");
+  ok("candidate firm_rules: Bitfunded's floating-loss rule with its source (Criteria to be Success, read 2026-10-18 and 2026-12-24); a firm with none recorded says so; live the same (promoted 2026-10-08) (run 10, b-limits)",
      c1.rules.some((x) => /^floating losses count/.test(x.rule) && x.value === "yes") && /Criteria to be Success, 1\. Maximum Daily Loss and 2\. Maximum Loss/.test(fl(c1).document_section)
-     && fl(c1).read_on.join() === "2026-10-18,2026-12-24" && (cb.error || fl(cb).source === "not yet recorded") && JSON.stringify(l1) === JSON.stringify(c1), [fl(c1), cb.error || fl(cb)]);
+     && fl(c1).read_on.join() === "2026-10-18,2026-12-24" && fl(cb).source === "not yet recorded" && JSON.stringify(l1) === JSON.stringify(c1), [fl(c1), fl(cb)]);
+  // BrightFunded's, read 2026-12-29: each product on its own article as well as Terms 6.6(b) and (c), which cover every product
+  { const BF = { "1step": /'1-Step Daily: evaluation rules'/, "2step_bright_s1": /'2-Step Bright: evaluation rules'/, "2step_bright_s2": /'2-Step Bright: evaluation rules'/,
+                 "2step_classic_s1": /'BrightFunded 2-Step – Classic \(OLD\)'/, "2step_classic_s2": /'BrightFunded 2-Step – Classic \(OLD\)'/ };
+    const got = Object.fromEntries(Object.keys(BF).map((product) => [product, fl(RT("firm_rules", { firm: "brightfunded", product }, "live"))]));
+    ok("firm_rules: BrightFunded's floating-loss rule on every product, from Terms 6.6(b) and 6.6(c) and the product's own article, read 2026-12-29; none is given another product's article",
+       Object.entries(BF).every(([k, rx]) => got[k] && got[k].read_on.join() === "2026-12-29" && /Terms and Conditions 6\.6\(b\) and 6\.6\(c\)/.test(got[k].document_section) && rx.test(got[k].document_section)
+         && Object.values(BF).every((o) => String(o) === String(rx) || !o.test(got[k].document_section))
+         && got[k].urls.length > 1 && got[k].urls.every((u) => /^https:\/\/(help\.)?brightfunded\.com\//.test(u))), got);
+    const bb = ["check_budget", "size_trade"].map((t) => fl(RT(t, { firm: "brightfunded", product: "2step_bright_s1", quota: 100000, equity: 100000, side: "long", entry: 100000, stop: 98000 }, "live")));
+    ok("check_budget and size_trade: BrightFunded's floating-loss rule under the answer with its read date", bb.every((x) => x && /\(BrightFunded\) — BrightFunded Terms and Conditions 6\.6\(b\) and 6\.6\(c\).*read 2026-12-29$/.test(x.cite)), bb); }
+  // Crypto Fund Trader's, read 2026-12-29: each product on its own clause of the Terms or its own part of the FAQ. Neither says it for
+  // Instant (Terms 8(v)), so Instant's stays "not yet recorded" and no other product's source stands in for it (provenance product_only)
+  { const CF = { "1phase": /8\(ii\), the former 1 Phase/, "2phase": /8\(i\), 2 Phases/, "3phase": /FAQ, 3 Phases Evaluation/, "break": /8\(iii\), Break/, "ascend": /8\(i\) and 8\(vi\), Ascend/ };
+    const got = Object.fromEntries(Object.keys(CF).map((product) => [product, fl(RT("firm_rules", { firm: "crypto_fund_trader", product }, "live"))]));
+    ok("firm_rules: Crypto Fund Trader's floating-loss rule on 1-Phase, 2-Phase, 3-Phase, Break and Ascend, each from its own clause, read 2026-12-29",
+       Object.entries(CF).every(([k, rx]) => got[k] && got[k].read_on && got[k].read_on.join() === "2026-12-29" && rx.test(got[k].document_section)
+         && Object.values(CF).every((o) => o === rx || !o.test(got[k].document_section)) && got[k].urls.every((u) => u.startsWith("https://cryptofundtrader.com/"))), got);
+    const inst = ["firm_rules", "check_budget", "size_trade"].map((t) => fl(RT(t, { firm: "crypto_fund_trader", product: "instant", quota: 10000, equity: 10000, side: "long", entry: 100000, stop: 98000 }, "live")));
+    ok("Crypto Fund Trader's Instant: its Terms and FAQ don't say whether an open loss counts, so the rule says its source is not yet recorded in all three tools",
+       inst.every((x) => x && x.source === "not yet recorded" && !x.document_section), inst); }
+  // the gap of 2026-12-28 (the value true for all three firms, a source for one): every product troid's desk sizes on this rule carries
+  // its source and read date, or is named here with the reason it has none
+  { const F = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "..", "firms.json"), "utf8")), seen = [], none = [];
+    for (const [k, f] of Object.entries(F)) {
+      if (k.startsWith("_") || !f || f.floating_counts !== true) continue;
+      for (const product of Object.keys((f.calc || {}).products || {})) {
+        const x = fl(RT("firm_rules", { firm: k, product }, "live")); seen.push(k + "." + product);
+        if (!x || !x.document_section || !(x.read_on || []).length) none.push(k + "." + product);
+      }
+    }
+    ok("the floating-loss rule: every product troid's desk sizes has its source and read date, but Crypto Fund Trader's Instant, whose pages don't say",
+       seen.length > 10 && none.join() === "crypto_fund_trader.instant", [seen, none]); }
   const s1 = RT("firm_rules", { firm: "bitfunded", product: "2step_s1" }, "candidate"), s2 = RT("firm_rules", { firm: "bitfunded", product: "2step_s2" }, "candidate");
   ok("candidate firm_rules: the 2-Step's targets added across its stages, 8% + 5% = 13% of the account size; a one-stage product has none; live the same (promoted 2026-10-08) (run 10, s-product)",
      [s1, s2].every((f) => f.profit_target_all_stages.value_pct === 13 && f.profit_target_all_stages.formula === "8% + 5%" && f.stage_targets.length === 2)
