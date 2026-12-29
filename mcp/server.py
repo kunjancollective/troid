@@ -225,6 +225,7 @@ PRICED_IN = {*"USD USDT USDC FDUSD BUSD TUSD USDE USDS USD1 DAI RLUSD PYUSD USDG
 CONTRACT_WORDS = set("PERP PERPS PERPETUAL PERPETUALS SWAP SPOT FUTURE FUTURES CONTRACT CFD PF INDEX NETWORK PROTOCOL CHAIN THE SYMBOL "
                      "TICKER PAIR PAIRS ASSET ASSETS MARKET INSTRUMENT POSITION TRADE TRADING LONG SHORT BUY SELL VS MAJOR MINOR TRADITIONAL TRADFI".split())
 COIN_WORDS = set("COINS TOKEN TOKENS CRYPTO CRYPTOS CRYPTOCURRENCY ALTCOIN ALTCOINS MEMECOIN MEMECOINS STABLECOIN".split())
+CHAINS = set("ETHEREUM SOLANA TRON HYPERLIQUID CARDANO CHAIN NETWORK".split())      # "Ethereum token" may be any coin on Ethereum; "ETH token" is ETH
 COMPANY_WORDS, DENIALS = set("STOCK STOCKS SHARE SHARES EQUITY ETF INC CORP CORPORATION PLC LTD".split()), {"NOT", "NO", "NON", "ISN", "ISNT"}
 STOCK_VENUES = set("NASDAQ NASDAQGS NASDAQGM NASDAQCM XNAS NYSE XNYS NYSEAMERICAN AMEX ARCA NYSEARCA US BATS CBOE OTC LSE XETR FWB EURONEXT "
                    "TSX ASX HKEX TSE NSE BSE SSE SZSE KRX COMEX NYMEX CBOT MINI TVC".split())      # CME_MINI:ES1! and TradingView's TVC:GOLD among them
@@ -306,6 +307,11 @@ def _kind_of(text):
         return None
     if said and kind == NOTHING:             # "crypto", but "coin" may be Coinbase's ticker
         return "crypto" if set(said) - {"COINS"} else None
+    # "Solana memecoin" is a coin on Solana, never SOL: of the ten only DOGE is a memecoin, and none is a stablecoin
+    words = _asset_words(text)
+    if kind == "major" and any(not any(x.startswith("DOGE") for x in words) if re.match("MEME|STABLE", w)
+                               else re.match("TOKEN|ALT|CRYPTOS", w) and CHAINS & set(words) for w in said):
+        return "crypto"
     return {None: "crypto", "tradfi": None}.get(kind, kind) if said else kind      # "OGN token" is a coin; "gold token" may be one
 
 
@@ -785,8 +791,8 @@ def check_compliance(hold_days: float = NoDays(0), open_trades: int = 0,
                       f"(each open ≥ 10 min) before a payout request."})
     elif not isinstance(closed, NotGiven) and not unreadable(closed):
         counts.append({"severity": "info", "rule": "RTP s.4",
-            "detail": f"{closed} closed trades this stage: enough for a payout request if each was open for at least 10 minutes, which "
-                      f"troid can't check from the inputs."})
+            "detail": f"{closed} closed trades this stage. A payout needs {need} in its own payout period, each open for at least 10 minutes; "
+                      f"troid can't check from the inputs when these closed or how long they were open."})
     if uses_third_party_strategy:
         findings.append({"severity": "breach", "rule": "ToU 9.1(c), 9.1(g)",
             "detail": "Bots (unless permitted in writing), purchased signals, third-party account "

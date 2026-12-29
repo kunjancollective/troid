@@ -849,6 +849,7 @@ const PRICED_IN = new Set([..."USD USDT USDC FDUSD BUSD TUSD USDE USDS USD1 DAI 
 // words that say nothing about which asset it is ("BTC (Major Crypto Assets)" is how firms.json lists it), and words that say it is a coin ("coin" is one too, but COIN is Coinbase's ticker)
 const CONTRACT_WORDS = new Set("PERP PERPS PERPETUAL PERPETUALS SWAP SPOT FUTURE FUTURES CONTRACT CFD PF INDEX NETWORK PROTOCOL CHAIN THE SYMBOL TICKER PAIR PAIRS ASSET ASSETS MARKET INSTRUMENT POSITION TRADE TRADING LONG SHORT BUY SELL VS MAJOR MINOR TRADITIONAL TRADFI".split(" "));
 const COIN_WORDS = new Set("COINS TOKEN TOKENS CRYPTO CRYPTOS CRYPTOCURRENCY ALTCOIN ALTCOINS MEMECOIN MEMECOINS STABLECOIN".split(" "));
+const CHAINS = new Set("ETHEREUM SOLANA TRON HYPERLIQUID CARDANO CHAIN NETWORK".split(" "));      // "Ethereum token" may be any coin on Ethereum; "ETH token" is ETH
 const COMPANY_WORDS = new Set("STOCK STOCKS SHARE SHARES EQUITY ETF INC CORP CORPORATION PLC LTD".split(" ")), DENIALS = new Set(["NOT", "NO", "NON", "ISN", "ISNT"]);
 const STOCK_VENUES = new Set("NASDAQ NASDAQGS NASDAQGM NASDAQCM XNAS NYSE XNYS NYSEAMERICAN AMEX ARCA NYSEARCA US BATS CBOE OTC LSE XETR FWB EURONEXT TSX ASX HKEX TSE NSE BSE SSE SZSE KRX COMEX NYMEX CBOT MINI TVC".split(" "));      // CME_MINI:ES1! and TradingView's TVC:GOLD among them
 const VENUES = new Set("BINANCE BINANCEUS BYBIT OKX COINBASE KRAKEN BITSTAMP BITFINEX GEMINI KUCOIN GATE GATEIO MEXC HTX HUOBI BITGET BINGX PHEMEX DERIBIT BITMEX BITFUNDED CRYPTOCAP".split(" "));
@@ -894,6 +895,8 @@ function kindOf(text) {
   const index = ws.includes("INDEX"), [kind] = tiers;
   if (tiers.size > 1 || (index && (said.length || (tiers.size && kind !== "tradfi")))) return null;     // the MOVE index isn't MOVE
   if (!tiers.size) return !said.length ? undefined : said.some((w) => w !== "COINS") ? "crypto" : null;      // "crypto", but "coin" may be Coinbase's ticker
+  // "Solana memecoin" is a coin on Solana, never SOL: of the ten only DOGE is a memecoin, and none is a stablecoin
+  if (kind === "major" && said.some((w) => (/^(MEME|STABLE)/.test(w) ? !ws.some((x) => x.startsWith("DOGE")) : /^(TOKEN|ALT|CRYPTOS)/.test(w) && ws.some((x) => CHAINS.has(x))))) return "crypto";
   return !said.length || (kind !== null && kind !== "tradfi") ? kind : kind === null ? "crypto" : null;      // "OGN token" is a coin; "gold token" may be one
 }
 function asset_class(symbol) {
@@ -963,7 +966,7 @@ function check_compliance(a) {
   if (pen) findings.push({ severity: "penalty", rule: "RTP s.2", detail: `Margin at ${mp.toFixed(0)}% of capital sits on the concentration ladder: ${pen[1]}% payout penalty at review. Ladder starts at ${ladder[0][0]}% for this product.` });
   const need = product === "instant" ? 3 : 2, closed = given(a.closed_trades_this_stage) ? +a.closed_trades_this_stage : NaN;
   if (closed < need) findings.push({ severity: "warning", rule: "RTP s.4", detail: `${closed} closed trade${closed === 1 ? "" : "s"} this stage; ${need} required (each open ≥ 10 min) before a payout request.` });
-  else if (closed >= need) info.push({ severity: "info", rule: "RTP s.4", detail: `${closed} closed trades this stage: enough for a payout request if each was open for at least 10 minutes, which troid can't check from the inputs.` });
+  else if (closed >= need) info.push({ severity: "info", rule: "RTP s.4", detail: `${closed} closed trades this stage. A payout needs ${need} in its own payout period, each open for at least 10 minutes; troid can't check from the inputs when these closed or how long they were open.` });
   if (a.uses_third_party_strategy) findings.push({ severity: "breach", rule: "ToU 9.1(c), 9.1(g)", detail: "Bots (unless permitted in writing), purchased signals, third-party account management and pass-my-challenge services are prohibited. Using one on a challenge may void the account regardless of result." });
   // several challenges of one size are allowed: only the funded accounts are limited to one, and Instant starts funded (FAQ; ToU 6.3, 7.2)
   if (+a.accounts_at_this_level > 1) add({ severity: isFunded(product) ? "warning" : "info", rule: product === "instant" ? "FAQ; ToU 6.3, 7.2" : "FAQ; ToU 6.3",
@@ -1839,7 +1842,7 @@ function checkComplianceNext(a) {
     if (k === "accounts_at_this_level" && !isFunded(pk)) { add("info", ruleSources(rule0), `Can't be read as given: ${name}. Several challenges are allowed, so it doesn't change this answer; only one Trader Stage account per account size can be active at a time.`, { rule: rule0 }); continue; }
     const [detail, more] = cant([name], `${what} isn't checked`, k + ", as a number"); add("warning", ruleSources(rule0), detail, { ...more, rule: rule0 });
   }
-  if (unsure) add("warning", ruleSources("ToU 9.1(c), 9.1(g)"), "Can't be read as given: whether a bot, purchased signals or someone else's strategy is used. So the bans on them aren't checked, and the plan isn't clear until it is given as true or false.",
+  if (unsure) add("warning", ruleSources("ToU 9.1(c), 9.1(g)"), "Can't be read as given: whether a bot, purchased signals, third-party account management or a pass-my-challenge service is used. So the bans on them aren't checked, and the plan isn't clear until it is given as true or false.",
     { needs: "uses_third_party_strategy, as true or false", rule: "ToU 9.1(c), 9.1(g)" });
   // what nobody gave is said, once, and never passes for checked; 0 open is no count given
   const nameless = !assetName(a.symbol), missing = [["hold_days", (nameless ? "which asset it is and " : "") + REST.hold_days[0], ...REST.hold_days.slice(1)], ["open_trades", "how many are open", "the limit of 5 open positions", "RTP s.3"], ["closed_trades_this_stage", ...REST.closed_trades_this_stage]]
@@ -1876,7 +1879,7 @@ function checkComplianceNext(a) {
   } else if (lad && (used || !unread.length)) {                          // the reason, whether or not a margin is given: there is no ladder to check it against
     const from1 = f.concentration_penalty_ladder["1step"][0][0], past = one >= from1;
     add(past ? "warning" : "info", src, (used ? "" : "No margin given. ") + lad.note.charAt(0).toUpperCase() + lad.note.slice(1) + ". troid can't check this trade's concentration against a ladder" +
-      (past || !used ? `, and doesn't call a plan clear from ${from1}%, where the 2-Step and 1-Step ladder starts.` : "."));
+      (past ? `, and doesn't call a plan clear from ${from1}%, where the 2-Step and 1-Step ladder starts.` : "."));
   }
   // The product nobody gave is said too: until 2026-12-29 an Instant plan at 60% read clear with not a word that the 1-Step's rules were used.
   // Instant's are the strictest (its ladder starts at 55%, a payout needs 3 closed trades, and it is a funded account), so where it isn't
@@ -3432,7 +3435,9 @@ module.exports = async (req, res) => {
           // the candidate's: a rewrite that trips more notes than the draft, or fixes none of them, doesn't replace it
           // (subset run of 2026-09-24, o-montecarlo: the rewrite lost the draft's answer and still wrote no formula)
           const key = (n) => String(n).slice(0, 60), again = lintNotesFor(seen(said, textOf(r2)), variant, toolLog, asked, lastUser).map(key);
-          if (again.length > notes.length || notes.every((n) => again.includes(key(n)))) throw new Error("rewrite no better");
+          // The exception is an answer that calls a plan clear when it isn't: its draft was wrong, and its rewrite was told what was found. A rewrite
+          // the check still objects to is shown all the same, since the check misreads some right answers (the review of 2026-12-29)
+          if (again.length > notes.length || notes.every((n) => again.includes(key(n)) && !/^The plan check did not come back clear/.test(n))) throw new Error("rewrite no better");
           resp = r2; log.linted = 1;
         } catch (e) {
           resp = keep.resp; said.splice(0, said.length, ...keep.said); toolLog.length = keep.tools; toolCalls = keep.toolCalls;
@@ -3516,7 +3521,7 @@ module.exports._lintNotes = lintNotes;
 module.exports._lintNotesFor = lintNotesFor;
 module.exports._calledClear = calledClear;
 module.exports._assetClass = asset_class;                             // for tests: mcp/server.py's lists and reading are the same
-module.exports._assetLists = { MAJORS: [...MAJORS], MAJOR_NAMES, OTHER_CRYPTO, TRADFI, FIAT, UNSURE, QUOTED_IN, PRICED_IN: [...PRICED_IN], CONTRACT_WORDS: [...CONTRACT_WORDS], COIN_WORDS: [...COIN_WORDS], COMPANY_WORDS: [...COMPANY_WORDS], DENIALS: [...DENIALS],
+module.exports._assetLists = { MAJORS: [...MAJORS], MAJOR_NAMES, OTHER_CRYPTO, TRADFI, FIAT, UNSURE, QUOTED_IN, PRICED_IN: [...PRICED_IN], CONTRACT_WORDS: [...CONTRACT_WORDS], COIN_WORDS: [...COIN_WORDS], CHAINS: [...CHAINS], COMPANY_WORDS: [...COMPANY_WORDS], DENIALS: [...DENIALS],
   STOCK_VENUES: [...STOCK_VENUES], VENUES: [...VENUES], VENUE_COINS: [...VENUE_COINS] };
 module.exports._refusalWordForWord = refusalWordForWord;
 module.exports._withoutRewriteTalk = withoutRewriteTalk;
