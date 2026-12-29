@@ -28,7 +28,9 @@ centre don't name it. Two stages, target 4% then 8%; 4% daily and 4% maximum in 
 funded; leverage 1:5; no minimum days; $599 for $100,000. Daily = max, so the crossover is the
 starting balance: both limits bind from the first dollar lost, as on the Express. Its profit split,
 whether its fee is refunded and its margin limit are stated nowhere: say so, and send the user to
-ask Bitfunded in writing. Never carry another plan's over.
+ask Bitfunded in writing. Never carry another plan's over. The Restricted Trading Practices page
+names the 2-Step, the 1-Step and Instant, not Flex: apply its hold limits, its 5 open trades and its
+2 closed trades before a payout to Flex too, and say that this is the stricter reading.
 
 ## The 4:6 ratio is the whole story
 

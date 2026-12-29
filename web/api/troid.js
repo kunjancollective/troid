@@ -792,7 +792,7 @@ function asset_class(symbol) {
 function refSources(ref) {
   const S = context().bitfunded_sources;
   const ids = [];
-  if (/RTP/.test(ref)) ids.push(/RTP s\.[27]/.test(ref) ? "rtp_1228" : "rtp_1224");   // s.2's examples and s.7 were recorded on 28 December
+  if (/RTP/.test(ref)) ids.push(/RTP s\.[27]|Flex/.test(ref) ? "rtp_1228" : "rtp_1224");   // s.2's examples and s.7 were recorded on 28 December
   if (/ToU/.test(ref)) ids.push(/section 5\b/.test(ref) ? "tou_1228" : "tou_1224");   // and so was section 5's whole text
   if (/FAQ/.test(ref)) ids.push("faq_1228");
   return ids.filter((i) => S[i]).map((i) => ({ document: S[i].doc, read_on: S[i].read_on || "not recorded", url: S[i].url }));
@@ -822,6 +822,8 @@ function check_compliance(a) {
   const minDays = Object.hasOwn(MIN_DAYS, product) ? MIN_DAYS[product] : 0, days = +a.trading_days_so_far || 0;
   if (minDays && days > 0 && days < minDays) findings.push({ severity: "warning", rule: "Rules", detail: `${days} trading days so far; ${minDays} required to clear the stage.` });
   const clear = findings.length === 0;
+  // the firm's page names the 2-Step, the 1-Step and Instant above these limits, and Flex nowhere (mcp/server.py says it in the same words)
+  if (/^flex_|_flex$/.test(product)) findings.push({ severity: "info", rule: "RTP (Flex)", detail: "Bitfunded's page of restricted practices names the 2-Step, the 1-Step and Instant, not Flex (read 2026-12-28). troid checks a Flex plan against that page's limits on holding time, open positions and closed trades all the same, the stricter reading: ask Bitfunded in writing." });
   if (clear) findings.push({ severity: "ok", rule: "—", detail: "No breach detected against the rules modelled here." });
   findings.push(...NOT_DETECTABLE.map((x) => ({ ...x })));
   for (const x of findings) if (x.rule !== "—") x.sources = refSources(x.rule);
@@ -1491,7 +1493,8 @@ const shareText = (steps, share) => { let d = 2; while (d < 8 && (stepAt(steps, 
 const HOLD_TIERS = { major: "Major Crypto Assets", minor: "Minor Crypto Assets", tradfi: "Traditional Trading Pairs" };
 function firmLevelRules(out, a) {
   const F = JSON.parse(context().firms), f = F[String(a.firm)], P = f.provenance || {}, pk = String(a.product || "");
-  const fieldIds = (k) => (((P.fields || {})[k] || {}).src || []), sec = (k, d) => (((P.fields || {})[k] || {}).section || d);
+  const at = (k) => ((P.products || {})[pk] || {})[k] || (P.fields || {})[k] || {};      // the product's own source first: Flex's says the firm's page doesn't name it
+  const fieldIds = (k) => at(k).src || [], sec = (k, d) => at(k).section || d;
   const add = (rule, value, c) => {
     out.rules.push({ rule, value });
     out.sources.push(c.source ? { rule: rule + " " + value, source: c.source }

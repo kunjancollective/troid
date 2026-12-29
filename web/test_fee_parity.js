@@ -420,6 +420,10 @@ const SAYS = {
 SAYS.funded_stage.push(
   ["After Flex 4% / 4%, leverage 1:5 (home page, Challenge Plans, read 2026-12-29)", "home page, Flex tab, Trader Stage: Max Daily Loss 4% … Max Loss 4% … Max Leverage 1:5"],
   ["its split is pending, since no document states it", "Terms: 14.2 … currently 80% for 2-Step, 1-Step and 1-Step Express accounts and 60% for Instant Funding Accounts"]);
+const flexSaid = PLANS.map((x, i) => [x[0], ...[srv.plans[i], plan(x, "live")].map((r) => r.findings.filter((f) => f.rule === "RTP (Flex)").map((f) => [f.severity, f.detail]))]);
+ok("a plan on Flex: both servers say, in the same words, that the firm's page of limits doesn't name Flex and that checking it against them is the stricter reading; on no other product",
+  flexSaid.every(([p, s, t]) => JSON.stringify(s) === JSON.stringify(t) && (/flex/.test(p) ? s.length === 1 && s[0][0] === "info" && /names the 2-Step, the 1-Step and Instant, not Flex \(read 2026-12-28\)\. .*, the stricter reading: ask Bitfunded in writing\.$/.test(s[0][1]) : !s.length)),
+  flexSaid.filter(([p, s, t]) => JSON.stringify(s) !== JSON.stringify(t) || !!s.length !== /flex/.test(p)));
 // what a payout review is, stated by both topics
 for (const t of ["payouts", "funded_stage"]) SAYS[t].push(
   ["reviews the trading before it grants a Trader Stage account, which it can refuse over a breach, and before it pays a payout (Terms 10.1, 10.2)", "Terms: will review it before granting a Trader Stage account and before paying any Performance Reward … refuse to grant a Trader Stage account"],

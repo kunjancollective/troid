@@ -530,6 +530,12 @@ def check_compliance(hold_days: float = 0.0, open_trades: int = 0,
     findings = findings or [{"severity": "ok", "rule": "—",
                              "detail": "No breach detected against the rules modelled here."}]
     findings += counts
+    # The firm's page names the 2-Step, the 1-Step and Instant above these limits, and Flex nowhere (ask troid says it in the same words)
+    if profile.startswith("flex_") or profile.endswith("_flex"):
+        findings.append({"severity": "info", "rule": "RTP (Flex)",
+            "detail": "Bitfunded's page of restricted practices names the 2-Step, the 1-Step and Instant, not Flex (read 2026-12-28). "
+                      "troid checks a Flex plan against that page's limits on holding time, open positions and closed trades all the "
+                      "same, the stricter reading: ask Bitfunded in writing."})
     # Prohibited practices a trade plan cannot show: stated every time, as information.
     findings += [{"severity": "info", "rule": "ToU 9.1(b)",
                   "detail": "Copied, mirrored or coordinated trading is prohibited, between accounts, between "

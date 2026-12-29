@@ -436,6 +436,8 @@ for _pk, _stage, _xs in (("flex_s1", "Stage 1", ("daily_pct", "max_pct", "target
 check("SOURCED", "Bitfunded Flex: the split, the fee refund and the margin steps are pending, never another product's",
       float(all(_bf["products"][_pk]["split"] is None and _pk not in _bf["concentration_penalty_ladder"] for _pk in ("flex_s1", "flex_s2", "trader_flex"))
             and _bf["products"]["flex_s1"]["refund"] is None and "Flex: pending." in _bf["refund"]), 1.0)
+check("SOURCED", "Bitfunded Flex: the limits on holding time and open positions say the firm's page doesn't name Flex",
+      float(all("Flex isn't named" in _GC.cite(_bf, _x, _pk, fallback=False)["c"] for _pk in ("flex_s1", "flex_s2", "trader_flex") for _x in ("hold_cap", "max_open"))), 1.0)
 for _pg in ("compare", "ledger", "faq", "dashboard", "chat", "terms", "tearsheet"):
     _t = _read(f"web/public/{_pg}.html")
     check("DERIVED", f"{_pg}: previews as itself (its own og:title)", float(f'<meta property="og:title" content="{_html.escape(_en[_pg + ".og.title"], quote=True).replace("&#x27;", chr(39))}">' in _t), 1.0)
