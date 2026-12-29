@@ -748,8 +748,8 @@ function size_trade(a, next) {
   else if (mode === "cross") notes.push("cross: nothing cuts a runaway before the firm's floor — your stop is the only breaker in front of it");
   // isolated: what comes next past the stop, by the order above. The exchange, which takes the position's own margin, a loss
   // that can be large enough to reach a limit by itself; or a limit of the firm's, which fails the account. The order counts
-  // floating losses toward both limits, as firms.json records for every firm troid covers; only Bitfunded's has a source, and
-  // the result's sources say so. Until 2026-12-28 the note said "before the floor" of every one of these, also on a position
+  // floating losses toward both limits, as firms.json records for every firm troid covers; the result's sources say where that
+  // was read, or that it isn't recorded. Until 2026-12-28 the note said "before the floor" of every one of these, also on a position
   // large enough for the daily limit to come first (on Bitfunded's 1-Step at 5×, a notional above about a fifth of the account)
   else {
     const [what, at] = ord[1], dp = [2, 3].find((d) => at.toFixed(d) !== liq.toFixed(d)) || 4;    // two that round alike get finer places
