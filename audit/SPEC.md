@@ -209,6 +209,29 @@ not recorded the drawdown type, so no crossover is shown." in place of x3_none.
 Not changed by the review, and left for the owner: the floor distances are budget ÷ notional, net of no fee (a fee-net
 distance would put a 100% cap's daily limit on the stop exactly); R5 refuses that case instead.
 
+## The isolated note, 2026-12-28 (for the owner's review)
+
+**R9. The isolated note names what comes next past the stop (extends F5).** No figure, order or derivation changes, and
+model.py is untouched: only which words the note uses. Until now a trade on isolated margin whose stop comes first, and
+which has a liquidation price above zero, always got index.js.n_isolated, "isolated: exchange liquidates at {pct}% for the
+position's own margin, before the floor", also where the daily limit or the floor comes first. A floating loss counts
+toward both limits, so a limit that comes first fails the account, and the exchange never gets to take the position's own
+margin alone. When the stop comes first in the breakers' order (when it doesn't, the note is index.js.n_danger, as
+before), isolated margin gets exactly one of these, by what stands second in that order:
+- the exchange, and the margin it takes is less than the room (the smaller of the two budgets): index.js.n_isolated, as
+  before.
+- the exchange, and that margin is the room or more (to 1e-9), so losing it reaches the limit: index.js.n_isolated_margin =
+  "isolated: exchange liquidates at {pct}% for the position's own margin, and that loss reaches the {what}: the account
+  fails too" ({what} = the label of the breaker with the smaller budget).
+- the daily limit or the floor: index.js.n_isolated_limit = "isolated: past your stop, the {what} comes next, at {pct}%;
+  it fails the account before the exchange would liquidate at {liq}%" ({what} = that breaker's label; {pct} and {liq} to
+  two decimals, or to three or four where two would write both the same).
+- no liquidation above zero (a long at 1×, F5) and a limit that is reached above it: index.js.n_isolated_none_limit =
+  "isolated at {lev}×: no liquidation above zero — past your stop, the {what} comes next, at {pct}%, and fails the
+  account", in place of index.js.n_isolated_none.
+- no liquidation and no limit above zero (F5 and R6): index.js.n_isolated_none, as before.
+Cross margin's note is unchanged.
+
 ## The audit's output (audit/run.py)
 
 web/public/audit.json:

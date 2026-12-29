@@ -365,8 +365,8 @@ function context(variant) {
 // stays out until someone adds it here.
 const PROMPT_FIELDS = ["name", "verified", "verified_on", "compare_product", "products", "calc", "provenance", "panel_note",
   "required_disclaimer", "rule_changes", "floating_counts", "margin_modes", "max_open_positions", "hold_cap_days",
-  "min_closed_trades_per_stage", "concentration_penalty_ladder", "mandatory_sl", "copy_trading", "payouts_per_30d",
-  "max_capital_per_customer", "refund", "reset_settles_by_utc", "trader_stage_rule", "free_trial"];
+  "min_closed_trades_per_stage", "concentration_penalty_ladder", "concentration_limit", "mandatory_sl", "copy_trading", "payouts_note", "payout_review",
+  "max_capital_per_customer", "refund", "reset_settles_by_utc", "trader_stage_rule", "kyc", "earlier_challenges", "free_trial"];
 const noNotes = (x) => (Array.isArray(x) ? x.map(noNotes) : x && typeof x === "object"
   ? Object.fromEntries(Object.entries(x).filter(([k]) => !k.startsWith("_")).map(([k, v]) => [k, noNotes(v)])) : x);
 function promptFirms(raw) {
@@ -447,12 +447,14 @@ function profiles() {
                        locks: pick("locks_at_initial_after_pct"), hwm: pick("hwm_basis"),
                        fee: pick("fee_per_side_pct"), lev: pick("max_leverage"),
                        levb: "max_leverage" in pc ? null : (c.lev_bands || []).map((b) => ({ ...b, pv: cite(f, b.cite, null, true) })),
+                       ladder: ladderFor(f, pk),
                        pv: { d: cite(f, "daily_pct", pk, false), m: cite(f, "max_pct", pk, false),
                              basis: cite(f, "daily_basis", pk, inh("daily_basis")), dd: cite(f, "drawdown", pk, inh("drawdown")),
                              locks: cite(f, "locks_at_initial_after_pct", pk, inh("locks_at_initial_after_pct")),
                              hwm: cite(f, "hwm_basis", pk, inh("hwm_basis")),
                              fee: cite(f, "fee_per_side_pct", pk, inh("fee_per_side_pct")),
-                             lev: cite(f, "max_leverage", pk, inh("max_leverage")) } };
+                             lev: cite(f, "max_leverage", pk, inh("max_leverage")),
+                             ladder: cite(f, "concentration_ladder", pk, true), together: cite(f, "concentration_limit", pk, true) } };
       if (products[pk].levb && !products[pk].levb.length) products[pk].levb = null;
     }
     if (Object.keys(products).length) out[k] = { name: f.name, products };
@@ -478,12 +480,36 @@ const DEFINITIONS = {
   "isolated margin": "each position is backed only by its own margin",
   "maintenance margin": "the equity an exchange requires to keep a position open; below it the exchange liquidates",
 };
-function budgets(a) {
-  const { f, p, error } = profile(a.firm, a.product);
+// The balances check_budget and size_trade work from, checked here before any figure is worked out: each a number above
+// zero, or a string that is plainly one ("102,000"). Anything else is an error that names the field and what it held, used
+// by the product or not. An optional one left out stays out, and budgets() fills it in as before. Until 2026-12-29 a day
+// start of 0 or "" gave a $100,000 1-Step at $96,000 a daily floor of -$4,000 and $100,000 of daily room, and an equity of
+// "102,000" a trade that read OK with no quantity. troid's desk refuses the same quota, equity and day start (audit/SPEC.md, R1).
+const BALANCES = ["quota", "equity", "day_start", "high_water_mark", "high_at_rollover"], BALANCES_NEEDED = ["quota", "equity"];
+const PLAIN_NUMBER = /^(\d+|\d{1,3}(,\d{3})+)(\.\d+)?$/;                    // commas between thousands only: "102,00" isn't 10200
+function balances(given) {
+  const a = Object.assign({}, given), bad = [];
+  for (const k of BALANCES) {
+    const v = given[k];
+    if (v == null && !BALANCES_NEEDED.includes(k)) continue;
+    const n = typeof v === "string" && PLAIN_NUMBER.test(v.trim()) ? +v.replace(/,/g, "") : v;
+    if (Number.isFinite(n) && n > 0) a[k] = n;
+    else bad.push(`${k} must be a number above zero (got ${v == null ? "nothing" : typeof v === "number" ? v : JSON.stringify(v).slice(0, 40)})`);
+  }
+  return bad.length ? { error: bad.join("; ") } : { a };
+}
+function budgets(given) {
+  const { f, p, error } = profile(given.firm, given.product);
   if (error) return { error };
+  const { a, error: refused } = balances(given);
+  if (refused) return { error: refused };
   const quota = +a.quota, eq = +a.equity, ds = a.day_start != null ? +a.day_start : eq;
   const hwm = a.high_water_mark != null ? +a.high_water_mark : Math.max(eq, quota);
   const hi = a.high_at_rollover != null ? +a.high_at_rollover : ds;
+  // a balance the visitor didn't give, that another stands in for, is listed as troid's assumption: the room can be smaller
+  // than the one it gives. A Bitfunded 2-Step, Stage 1, at $96,000 read $5,000 left, with no word that a day which began at
+  // $102,000 had already breached (the owner, 2026-12-28)
+  const stood = [];
   const dpct = p.d / 100, mpct = p.m / 100, pending = [], notes = [];
   // the same steps and formulas as the "show the working" table on troid's desk
   const working = [{ step: "inputs", formula: "quota · equity · day start", value: [quota, eq, ds] }];
@@ -493,11 +519,17 @@ function budgets(a) {
   else if (p.basis === "max_balance_equity") { dFloor = hi - quota * dpct; fd = `high at rollover − quota × ${p.d}%`;
     working.push({ step: "high at rollover", formula: "input (defaults to day start)", value: hi }); }
   else pending.push("daily_basis");
+  if (dFloor != null && a.day_start == null && (p.basis !== "max_balance_equity" || a.high_at_rollover == null))
+    stood.push(`${p.basis === "max_balance_equity" ? "high at the last rollover" : "day start"} ${moneyOf(eq)} — not given, so troid used today's equity; a day that began higher leaves less daily room`);
+  else if (dFloor != null && p.basis === "max_balance_equity" && a.high_at_rollover == null)       // a day start alone can miss a higher equity
+    stood.push(`high at the last rollover ${moneyOf(hi)} — not given, so troid used the day start; a balance or equity that was higher at the rollover leaves less daily room`);
   let ddFloor = null, locked = false;
   if (p.dd === "static") { ddFloor = quota * (1 - mpct); fdd = `quota × (1 − ${p.m}%)`; }
   else if (p.dd === "trailing") { locked = p.locks != null && hwm >= quota * (1 + p.locks / 100); ddFloor = locked ? quota : hwm - quota * mpct;
     fdd = locked ? `quota (locked after +${p.locks}%)` : `high-water mark − quota × ${p.m}%`;
-    working.push({ step: "high-water mark", formula: "input (defaults to max(equity, quota))", value: hwm }); }
+    working.push({ step: "high-water mark", formula: "input (defaults to max(equity, quota))", value: hwm });
+    // once the floor is locked a higher mark changes nothing, so there is nothing to say
+    if (a.high_water_mark == null && !locked) stood.push(`high-water mark ${moneyOf(hwm)} — not given, so troid used the higher of today's equity and the account size; an account that has been higher has less drawdown room`); }
   else pending.push("drawdown_type");
   const dB = dFloor == null ? null : eq - dFloor, ddB = ddFloor == null ? null : eq - ddFloor;
   if (dFloor != null) working.push({ step: "daily floor", formula: fd, value: r2(dFloor) }, { step: "daily budget", formula: "equity − daily floor", value: r2(dB) });
@@ -530,7 +562,7 @@ function budgets(a) {
   return { firm: f.name, product: p.label, daily_basis: p.basis, drawdown_type: p.dd, hwm_basis: p.hwm,
            daily_floor: r2(dFloor), daily_budget: r2(dB), dd_floor: r2(ddFloor), dd_budget: r2(ddB),
            trailing_locked: p.dd === "trailing" ? locked : null, binding, effective_budget: r2(eff),
-           crossover_equity: r2(crossover), crossover_working: crossoverWork, formula, working, pending, notes, sources: sourcesFor(p, used), _p: p, _eq: eq, _used: used, _quota: quota };
+           crossover_equity: r2(crossover), crossover_working: crossoverWork, formula, working, pending, notes, sources: sourcesFor(p, used), _p: p, _eq: eq, _used: used, _quota: quota, _stood: stood };
 }
 const r2 = (x) => (x == null ? null : Math.round(x * 100) / 100);
 const nth = (n) => n + ((n % 100 >= 11 && n % 100 <= 13) ? "th" : (["th", "st", "nd", "rd"][n % 10] || "th"));
@@ -549,6 +581,7 @@ function expectedMaxNormal(k) {
   return s;
 }
 const r4 = (x) => (x == null ? null : Math.round(x * 1e4) / 1e4);
+const readDates = (on) => (on.length > 2 ? on.slice(0, -1).join(", ") + " and " + on[on.length - 1] : on.join(" and "));   // "a and b", "a, b and c"
 // The rules a result used, each with where troid read it — the tool-side twin of the provenance block.
 function sourcesFor(p, used) {
   return used.map(([k, rule]) => {
@@ -556,15 +589,17 @@ function sourcesFor(p, used) {
     if (!c) return { rule, source: "not yet recorded", cite: rule + " — source not yet recorded" };
     const on = c.read_on.length ? c.read_on : null;
     return { rule, document_section: c.section, read_on: on || "not recorded", urls: c.urls,
-             cite: rule + " — " + c.section + ", " + (on ? "read " + on.join(" and ") : "read date not recorded") };
+             cite: rule + " — " + c.section + ", " + (on ? "read " + readDates(on) : "read date not recorded") };
   });
 }
 
+const ON_ASSUMED = ". A figure that rests on an entry under assumptions is troid's assumption, not the firm's rule";
 function check_budget(a) {
   const b = budgets(a);
   if (b.error) return b;
-  const { _p, _eq, _used, _quota, ...out } = b;
-  out.tier = "DERIVED from the firm's rules in firms.json; each rule's source is under sources";
+  const { _p, _eq, _used, _quota, _stood, ...out } = b;
+  out.tier = "DERIVED from the firm's rules in firms.json; each rule's source is under sources" + (_stood.length ? ON_ASSUMED : "");
+  if (_stood.length) out.assumptions = _stood;
   if (!out.binding) out.verdict = "PENDING: troid has no daily basis or drawdown type recorded for this product";
   return out;
 }
@@ -583,8 +618,9 @@ function size_trade(a, next) {
   const stop = pctStop != null ? +(entry * (1 - side * pctStop / 100)).toFixed(8) : +a.stop;
   const rpIn = a.risk_pct != null ? +a.risk_pct : 0.5, cpIn = a.budget_cap_pct != null ? +a.budget_cap_pct : 35, rp = rpIn / 100, cp = cpIn / 100;
   const lev = a.leverage != null ? +a.leverage : 5, mode = a.margin_mode === "isolated" ? "isolated" : "cross";
-  const { _p, _eq, _used, _quota, ...base } = b;
-  base.tier = "DERIVED from the firm's rules in firms.json; each rule's source is under sources. A figure that rests on an entry under assumptions is troid's assumption, not the firm's rule";
+  const { _p, _eq, _used, _quota, _stood, ...base } = b;
+  base.tier = "DERIVED from the firm's rules in firms.json; each rule's source is under sources" + ON_ASSUMED;
+  if (_stood.length) base.assumptions = _stood;                       // a refused trade says so too
   if (!b.binding) return { verdict: "PENDING", reasons: ["troid has no daily basis or drawdown type recorded for this product, so there is no budget to size against"], ...base };
   const dist = Math.abs(entry - stop), blocks = [];
   if (side > 0 && stop >= entry) blocks.push("stop at or above entry on a long");
@@ -628,6 +664,10 @@ function size_trade(a, next) {
   // F1 (next): a margin above equity can't be opened, so the size is cut to what equity carries at this leverage, and the
   // loss at the stop falls with it: $100,000 at 5× carries $500,000 of notional at most. Live sizes past it.
   const cut = !!next && m0 > eq + 1e-9, qty = cut ? eq * levUsed / entry : qty0, notional = qty * entry, margin = notional / levUsed;
+  // the step of the firm's payout penalties this margin is already in, on a product the firm lists steps for (Bitfunded's
+  // 2-Step, 1-Step and Instant; none is recorded for the Express or an account funded after a challenge, so nothing is said
+  // there). A share of equity, as the MCP server's size_trade takes it
+  const steps = (next && p.ladder && p.ladder.steps) || [], share = rd(margin / eq * 100, 8), inStep = stepAt(steps, share);
   const fees = qty * fu, target = entry + side * tR * dist, loss = qty * (dist + fu), lost = next ? loss : risk, fshare = fees / lost * 100;
   // F7 (next): losses that leave equity above the floor. Firms word a breach as reaching the limit, so a loss that lands
   // exactly on it is not one more left ($4,000 at $500 leaves 7, not 8). The epsilon reads 4.000000000000001 as 4.
@@ -643,6 +683,7 @@ function size_trade(a, next) {
                { step: "leverage used", formula: levCap == null ? (next && held != null ? `your leverage; cap pending (held to ${held}×, the lowest cap recorded for this firm)` : "your leverage; cap pending") : `min(your ${lev}×, cap ${levCap}×)`, value: levUsed },
                { step: "margin", formula: "notional ÷ leverage used", value: r2(margin) });
   if (next) working.push({ step: "margin check", formula: cut ? `margin at the risk-based size > equity: size cut to equity × ${levUsed}× ÷ entry` : "margin at the risk-based size ≤ equity", value: r2(m0) });
+  if (inStep) working.push({ step: "margin share", formula: "margin ÷ equity", value: shareText(steps, share) });
   if (feeKnown) working.push({ step: "fees", formula: "quantity × fee per unit", value: r2(fees) });
   if (next) working.push({ step: "loss at the stop", formula: "quantity × (stop distance + fee per unit)", value: r2(loss) });
   working.push({ step: "budget used", formula: "risk ÷ budget", value: r2(consumes) + "%" },
@@ -664,6 +705,14 @@ function size_trade(a, next) {
   // includes this trade, and the loss that reaches the limit is named
   notes.push(left > 0 ? `${left} ${left === 1 ? "loss" : "losses"} at this size fit, this one included; the ${nth(left + 1)} reaches the ${b.binding}`
                       : `a loss at this size reaches the ${b.binding}`);
+  // a note beside the verdict, which it doesn't change (the owner, 2026-12-29): until then a $100,000 1-Step at 1× with a
+  // 0.6% stop and 0.5% risk read OK at a margin of 73.56%, with no word of the penalty the firm lists from 65%. The MCP
+  // server blocks such a trade. Its sources are printed under the reply whatever the model writes
+  if (inStep) {
+    const says = `"${inStep[1]}% ${p.ladder.wording || "payout penalty"}"`;
+    notes.push(`margin is ${shareText(steps, share)} of the account${eq === _quota ? "" : "'s equity"}: from ${inStep[0]}%, ${b.firm} lists a ${says} on this product. It counts every open position together, so any other one adds to this`);
+    base.sources.push(...sourcesFor(p, [["ladder", `payout penalties by margin: ${says} from ${inStep[0]}% of the account`], ["together", "every open position's margin counts together"]]));
+  }
   const sp = dist / entry * 100;
   // MMR 0.5% is troid's assumption, not a firm rule. The exchange liquidates when the margin behind the position falls to
   // the maintenance margin on the notional at the liquidation price: lower than entry for a long, higher for a short.
@@ -682,6 +731,7 @@ function size_trade(a, next) {
   if (a.risk_pct == null) assumed.push("risk " + rpIn + "% of equity — troid's default, not an input you gave");
   if (a.budget_cap_pct == null) assumed.push("budget cap " + cpIn + "% of the binding budget — troid's default, not an input you gave");
   if (a.target_r == null) assumed.push("target " + tR + "R — troid's default, not an input you gave");
+  assumed.push(..._stood);
   const ord = [["your stop", sp]], fname = p.dd === "trailing" && !b.trailing_locked ? "trailing floor" : "max-loss floor";
   // R6 (next, extends F5): nor can a long's floor be reached above zero when it sits 100% or more below entry: it says so
   // in place of the figure and sorts after every finite distance, as troid's desk does. A short's stands as computed.
@@ -696,8 +746,25 @@ function size_trade(a, next) {
   ord.sort((x, y) => x[1] - y[1]);
   if (ord[0][0] !== "your stop") notes.push(`DANGER — ${ord[0][0]} binds at ${ord[0][1].toFixed(2)}% adverse, inside your stop`);
   else if (mode === "cross") notes.push("cross: nothing cuts a runaway before the firm's floor — your stop is the only breaker in front of it");
-  else if (none) notes.push(`isolated at ${levUsed}×: no liquidation above zero — the position's own margin covers a fall to zero`);
-  else notes.push(`isolated: exchange liquidates at ${liq.toFixed(1)}% for the position's own margin, before the floor`);
+  // isolated: what comes next past the stop, by the order above. The exchange, which takes the position's own margin, a loss
+  // that can be large enough to reach a limit by itself; or a limit of the firm's, which fails the account. The order counts
+  // floating losses toward both limits, as firms.json records for every firm troid covers; only Bitfunded's has a source, and
+  // the result's sources say so. Until 2026-12-28 the note said "before the floor" of every one of these, also on a position
+  // large enough for the daily limit to come first (on Bitfunded's 1-Step at 5×, a notional above about a fifth of the account)
+  else {
+    const [what, at] = ord[1], dp = [2, 3].find((d) => at.toFixed(d) !== liq.toFixed(d)) || 4;    // two that round alike get finer places
+    let note;
+    if (none) note = `isolated at ${levUsed}×: no liquidation above zero — ` + (isFinite(at)
+      ? `past your stop, the ${what} comes next, at ${at.toFixed(2)}%, and fails the account` : "the position's own margin covers a fall to zero");
+    else if (!/^exchange liquidation/.test(what)) note = `isolated: past your stop, the ${what} comes next, at ${at.toFixed(dp)}%; it fails the account before the exchange would liquidate at ${liq.toFixed(dp)}%`;
+    else note = `isolated: exchange liquidates at ${liq.toFixed(1)}% for the position's own margin, ` + (margin >= b.effective_budget - 1e-9
+      ? `and that loss reaches the ${b.binding === "daily loss limit" ? "daily limit" : fname}: the account fails too`
+      : `before the ${ddP == null ? "daily limit" : "floor"}`);
+    // a limit whose rule is pending has no place in the order (Crypto Fund Trader's Instant), so the note can't promise it comes later
+    if (ddP == null) note += "; the max-loss floor, whose drawdown type is pending for this firm, isn't in this order and can come first";
+    else if (dP == null) note += "; the daily limit, whose basis is pending for this firm, isn't in this order and can come first";
+    notes.push(note);
+  }
   // risk (next): what the trade risks, the loss at the stop, as the desk's readout shows it; the budget's risk (the working
   // row "risk") until F1 cuts the size, then less
   return { verdict: reduced || cut ? "REDUCE" : "OK", quantity: Math.round(qty * 1e6) / 1e6, notional: r2(notional),
@@ -705,7 +772,7 @@ function size_trade(a, next) {
            fee_share_of_risk_pct: feeKnown ? r2(fshare) : null, stop_distance_pct: r2(sp), target: r2(target),
            ...(next ? { loss_at_stop: r2(loss) } : {}), consumes_pct_of_budget: r2(consumes), losses_remaining: left, loss_that_reaches_limit: left + 1,
            circuit_breakers: ord.map(([e, v, t]) => ({ event: e, adverse_move_pct: t != null ? t : isFinite(v) ? r2(v) : null })),
-           assumptions: assumed, definitions: DEFINITIONS, ...base, working, notes };
+           definitions: DEFINITIONS, ...base, assumptions: assumed, working, notes };
 }
 
 // Bitfunded's restricted practices (RTP) and Terms. Modelled for Bitfunded only. Each finding names the
@@ -725,14 +792,15 @@ function asset_class(symbol) {
 function refSources(ref) {
   const S = context().bitfunded_sources;
   const ids = [];
-  if (/RTP/.test(ref)) ids.push("rtp_1224");
-  if (/ToU/.test(ref)) ids.push("tou_1224");
+  if (/RTP/.test(ref)) ids.push(/RTP s\.[27]/.test(ref) ? "rtp_1228" : "rtp_1224");   // s.2's examples and s.7 were recorded on 28 December
+  if (/ToU/.test(ref)) ids.push(/section 5\b/.test(ref) ? "tou_1228" : "tou_1224");   // and so was section 5's whole text
+  if (/FAQ/.test(ref)) ids.push("faq_1228");
   return ids.filter((i) => S[i]).map((i) => ({ document: S[i].doc, read_on: S[i].read_on || "not recorded", url: S[i].url }));
 }
 // Prohibited practices troid cannot detect from a trade plan. check_compliance states them every time, as
 // information, so the assistant can raise them where the conversation makes them relevant.
 const NOT_DETECTABLE = [
-  { severity: "info", rule: "ToU 9.1(b)", detail: "Copy, mirrored or coordinated trading between accounts or traders is prohibited. troid cannot check this from the inputs." },
+  { severity: "info", rule: "ToU 9.1(b)", detail: "Copied, mirrored or coordinated trading is prohibited, between accounts, between traders or with any third-party account. troid cannot check this from the inputs." },
   { severity: "info", rule: "ToU 9.1(b)", detail: "Opposite positions on the same asset are prohibited, within one account or across accounts, such as a long on one and a short on another. troid cannot check this from the inputs." },
 ];
 function check_compliance(a) {
@@ -740,7 +808,8 @@ function check_compliance(a) {
   if (firm !== "bitfunded") return { firm, pending: true, note: "troid models restricted-practice checks for Bitfunded only. For this firm they are pending: say so and point to troid's compare. Do not fill them from memory." };
   const product = a.product || "1step", findings = [];
   const cls = asset_class(a.symbol), cap = HOLD_DAYS[cls];
-  if (+a.hold_days > cap) findings.push({ severity: "breach", rule: "RTP s.1", detail: `Position held ${(+a.hold_days).toFixed(1)} days exceeds the ${cap}-day maximum for ${cls} assets. Majors 10d, other crypto 7d, TradFi 5d.` });
+  let dec = 1; while (dec < 8 && +(+a.hold_days).toFixed(dec) <= cap) dec++;      // 10.04 days, never "10.0 days exceeds the 10-day maximum"
+  if (+a.hold_days > cap) findings.push({ severity: "breach", rule: "RTP s.1", detail: `Position held ${(+a.hold_days).toFixed(dec)} days exceeds the ${cap}-day maximum for ${cls} assets. Majors 10d, other crypto 7d, TradFi 5d.` });
   if (+a.open_trades > 5) findings.push({ severity: "breach", rule: "RTP s.3", detail: `${a.open_trades} simultaneous trades exceeds the 5 cap.` });
   const ladder = product === "instant" ? PENALTY_LADDER_IF : PENALTY_LADDER;
   const mp = +a.margin_pct_of_capital || 0;
@@ -776,22 +845,37 @@ const RULES = {
   leverage: "Leverage does not determine your loss — the stop does. risk = |entry − stop| × quantity, and leverage appears nowhere in it. What leverage changes is margin posted and liquidation distance. Under ISOLATED margin a long is liquidated near entry × (1 − 1/leverage) and a short near entry × (1 + 1/leverage): a distance of about entry ÷ leverage, ~20% at 5x, a little less after the exchange's maintenance margin. Under CROSS margin the whole account backs the position, so at any size a 5× cap allows the firm's own floors are breached long before exchange liquidation. troid models cross margin by default; it has no recorded source for which margin modes Bitfunded offers.",
   cross: "Under cross margin, troid's default model (troid has no recorded source for Bitfunded's margin modes; the 5× leverage cap is from the help centre, Challenge & Trader Stage), every position is backed by the entire account balance. Exchange liquidation never binds — even at the 65% margin cap it sits at ~31% adverse move while the 6% floor binds at 1.85%. The firm's floors ARE your liquidation model. Nothing cuts a runaway position before the firm fails you; your stop is the only circuit breaker in front of the floor. At the 65% margin cap the daily limit binds at a 1.23% adverse move — tighter than a normal 1.66% stop.",
   // a drawdown type belongs to a product (run 7, b-limits: "Crypto Fund Trader's trail the high-water mark"; its 2-Phase is static)
-  drawdown: "Bitfunded's max loss is STATIC — measured from the account quota, not a high-water mark — so profit permanently widens the buffer. Trailing drawdown (BrightFunded 1-Step, CFT 1-Phase) works the opposite way: the floor follows the high-water mark up until it locks at the initial balance after +6%. BrightFunded's trails on equity intraday — an unrealised high raises the floor (help centre scenario 3); CFT's 1-Phase trails on balance. CFT's 2-Phase is static from the initial balance. A drawdown type belongs to a product, not a firm: name the product with it.",
+  drawdown: "Bitfunded's max loss is STATIC — measured from the account quota, not a high-water mark — so profit widens the buffer until it is withdrawn. Trailing drawdown (BrightFunded 1-Step, CFT 1-Phase) works the opposite way: the floor follows the high-water mark up until it locks at the initial balance after +6%. BrightFunded's trails on equity intraday — an unrealised high raises the floor (help centre scenario 3); CFT's 1-Phase trails on balance. CFT's 2-Phase is static from the initial balance. A drawdown type belongs to a product, not a firm: name the product with it.",
   ladder: "Scaling in does not increase position size at fixed risk — it decreases it. With the stop anchored to the first entry's structure, later tranches sit further from the stop and earn less quantity. Five strength tranches hold about 34% LESS than a single entry at the same risk. The benefit is conditionality: you fill more on trades that work than on trades that don't.",
   ruin: "Under a proportional cap (risk at most c of the REMAINING budget), budget after n losses is B(1−c)^n — it approaches zero without reaching it, so ruin by realized losses is unreachable and the real failure mode is a stalled account. Uncapped, a fixed fraction f of quota reaches the floor in floor(maxloss/f) losses: 12 at 0.5%, 6 at 1%, 3 at 2%. At a professional +0.35R edge, 1% uncapped blows up 68% of the time within a year (MODELLED); under a cap, zero.",
   min_days: "Bitfunded: no minimum number of trading days (FAQ; the help centre shows none). Its Terms before 8 December 2026 said five; the current Terms state no number. Separate from this, a payout needs at least 2 closed trades in the period, 3 on Instant, each open at least 10 minutes (Restricted Trading Practices s.4).",
   // the majors named, from the set check_compliance classes by (run 1, p-hold: asked for the product instead)
-  hold_limit: "Bitfunded: majors (" + [...MAJORS].join(", ") + ") 10 days, other crypto 7, TradFi 5 (Restricted Trading Practices s.1). The limit follows the asset, not the product. Profits from a breaching trade can be removed from payout eligibility.",
-  accounts: "Bitfunded: one User Profile per person (ToU 5.1). Several challenges can run at once, but only one Trader Stage account per account size can be active (ToU 6.3). Across the seven sizes that caps simultaneous funded capital at $355,000.",
+  hold_limit: "Bitfunded: majors (" + [...MAJORS].join(", ") + ") 10 days, other crypto 7, TradFi 5 (Restricted Trading Practices s.1), counted in exact hours (FAQ). The limit follows the asset, not the product. Holding longer is a restricted practice (Terms 9.1(f)): found at a payout review, it brings a 50% penalty on the profit the trader could withdraw (Restricted Trading Practices s.8), and Bitfunded may also leave the trade out of the calculation, cancel the payout or disqualify the account (Terms 7.3, 10.2).",
+  accounts: "Bitfunded: one User Profile per person (ToU 5.1). Several challenges can run at once, but only one Trader Stage account per account size can be active (ToU 6.3). Across the seven sizes from $5,000 to $150,000 that caps simultaneous funded capital at $355,000. An account is personal: it can't be shared, sold or transferred, traded by or for someone else, or bought for or by someone else, and no device, IP address, payment method or wallet may be shared with another trader to operate accounts. Bitfunded may treat profiles that share a device, network, payment method, wallet or trading pattern as one person's, unless the trader proves otherwise (section 5 of its Terms). The help centre goes further: the account, the device it runs on and the wallet may not be shared with anyone (Restricted Trading Practices s.7). A VPN is allowed but discouraged: it can make activity look connected to another user, which triggers an account integrity review (FAQ). Using one to hide a location, or to reach Bitfunded from a restricted place, is prohibited (Terms 4.4).",
   marketed_strategies: "Bitfunded ToU 9.1(g) prohibits purchased signals, third-party account management and pass-my-challenge services; 9.1(b) prohibits copied or mirrored trading, and 9.1(c) bots. troid evaluates trades the user brings.",
   strategy_switching: "Bitfunded's Terms before 8 December 2026 prohibited switching strategies between assessment and funded accounts. The current Terms do not state that rule; they leave Bitfunded to review conduct it considers inconsistent with genuine trading (ToU 9.1(i)). Ask Bitfunded if it matters to your plan.",
   opposite_positions: "Bitfunded ToU 9.1(b) prohibits opposite positions on the same asset, within one account or across accounts: a long on one and a short on another. Hedged pairs cancel each other's market risk while each account keeps its own chance of passing, which is why firms prohibit them. troid cannot see connected accounts, so it cannot check this.",
-  funded_stage: "Bitfunded's Trader Stage limits depend on the path (help centre, Challenge & Trader Stage): after the 1-Step 4% daily / 6% max, after the Express 3% / 3%, after the 2-Step 5% / 8%, each with an 80% split; Instant 3% / 6% with a 60% split; leverage 1:5 on each. Any Trader Stage breach disqualifies the account, and a new challenge is required.",
+  funded_stage: "Bitfunded's Trader Stage limits depend on the path (help centre, Challenge & Trader Stage): after the 1-Step 4% daily / 6% max, after the Express 3% / 3%, after the 2-Step 5% / 8%, each with an 80% split; Instant 3% / 6% with a 60% split; leverage 1:5 on each. {trader_stage_rule} {payout_review}",
+  // the rules of 2026-12-28 (Bitfunded's pages read again): the sentence is firms.json's own, filled in below
+  concentration: "Bitfunded counts margin across the whole account, not one trade at a time (Restricted Trading Practices s.3). {concentration_limit} Another is four positions of 2,000 USDT each, open at once on a 10,000 USDT account: 80% (s.2). The page also warns against several highly correlated positions (s.2). It heads its penalty steps 2-Step & 1-Step and Instant Funding: which apply to the Express, or to an account funded after a challenge, troid hasn't recorded. It doesn't define exposure; troid reads it as margin posted.",
+  payouts: "Bitfunded's payouts, by product. {payouts_note} On Instant no single pair may make up 60% or more of the period's net profit: one that does brings a 50% penalty on the withdrawable profit. {payout_review}",
+  kyc: "Bitfunded's identity checks (Terms 5.4; help centre, How to withdraw?). {kyc}",
+  earlier_challenges: "Bitfunded's Terms on a challenge already bought. {earlier_challenges}",
+  restricted_practices: "Bitfunded prohibits (Terms 9.1): {prohibited_strategies}. troid can't see most of these in a trade plan, so it can't check them. What a breach can bring is under the topics funded_stage and payouts.",
 };
+// {field} in an explanation is that rule's own sentence in firms.json, read when it is asked for, so the two can't drift apart
+const ruleText = (text) => text.replace(/\{(\w+)\}/g, (m, k) => JSON.parse(context().firms).bitfunded[k] || m);
+// where a topic leaves a neighbouring rule to another; and the rules firm_rules leaves to explain_rule, named in its answer
+const SEE_ALSO = { funded_stage: ["payouts", "kyc", "earlier_challenges", "restricted_practices"], restricted_practices: ["funded_stage", "payouts", "concentration", "hold_limit"], accounts: ["funded_stage"],
+  payouts: ["kyc"], earlier_challenges: ["min_days", "strategy_switching"] };
+const IN_EXPLAIN = { concentration: "the margin of all open positions together", payouts: "how often, and what a payout needs", kyc: "identity checks",
+  funded_stage: "what disqualifies an account", earlier_challenges: "a challenge bought before the Terms changed", restricted_practices: "what trading the firm prohibits" };
+// the topics that are a firm's rules in words, with no arithmetic in them to write out or work an example of
+const RULE_TOPICS = new Set([...Object.keys(IN_EXPLAIN), "min_days", "hold_limit", "accounts", "marketed_strategies", "strategy_switching", "opposite_positions"]);
 function explain_rule(a, rules) {
   const R = rules || RULES, t = String(a.topic || "").toLowerCase().trim().replace(/\s+/g, "_");
   if (!Object.hasOwn(R, t)) return { error: "unknown topic. options: " + Object.keys(R).sort().join(", ") };
-  return { topic: t, explanation: R[t],
+  return { topic: t, explanation: ruleText(R[t]), ...(SEE_ALSO[t] ? { see_also: SEE_ALSO[t] } : {}),
            tier: "Explanation text written by troid for ask troid, not generated from firms.json, so it can fall out of step with troid's compare. " +
                  "Its formulas are DERIVED; a rule it cites is SOURCED from the section named, and the firm's own documents govern. For a rule's read date, " +
                  "use the sources in size_trade or check_budget, or troid's compare." };
@@ -828,7 +912,10 @@ const PROMOTED_TOPIC_CITES = {};
 const PATCH_RULES = {};
 // The rules each explain_rule topic states, with the document and the date troid read them: [firm, field, product, rule].
 // A product's own limits cite that product (the 1-Step, the one the explanations use). Clauses no rule field carries
-// cite their document through refSources.
+// cite their document through refSources. Each label names its rule in the words and figures an answer gives it in: the
+// checks on an answer's percentages and read dates look for them there.
+const REVIEW_CITE = ["bitfunded", "payout_review", null, "payout review: when it comes, what Bitfunded may ask for, trading without a stop loss or take profit, the 50% penalty on profit for a restricted practice, repaying a payout or fee refund, and the appeal"];
+const BANNED_CITE = ["bitfunded", "prohibited_strategies", null, "what trading is prohibited: a second or shared profile, hedging and opposite positions, copied or coordinated trading, bots, exploiting prices or the simulation, signals and account management, going past the limits on margin concentration, holding time and open positions, and too few closed trades in a payout period"];
 const TOPIC_CITES = {
   crossover: [["bitfunded", "daily_pct", "1step", "daily 4% (1-Step)"], ["bitfunded", "max_pct", "1step", "max 6% (1-Step)"], ["bitfunded", "daily_basis", null, "daily basis (initial balance)"],
               ["crypto_fund_trader", "daily_basis", null, "Crypto Fund Trader daily basis (day-start balance)"], ["brightfunded", "daily_basis", null, "BrightFunded daily basis (high at rollover)"]],
@@ -840,11 +927,17 @@ const TOPIC_CITES = {
   drawdown: [["bitfunded", "drawdown_type", null, "drawdown type (static)"], ["brightfunded", "drawdown_type", null, "BrightFunded drawdown (trailing on equity)"],
              ["crypto_fund_trader", "drawdown_type", null, "Crypto Fund Trader drawdown, by product (1-Phase: trails on balance, static at the opening balance after +6%; 2-Phase: static)"]],
   min_days: [["bitfunded", "min_days", null, "no minimum trading days"]],
-  hold_limit: [["bitfunded", "hold_cap", null, "hold limit: majors 10 days, other crypto 7, TradFi 5"]],
-  funded_stage: [["bitfunded", "trader_stage_rule", null, "Trader Stage limits by path"]],
+  hold_limit: [["bitfunded", "hold_cap", null, "hold limit: majors 10 days, other crypto 7, TradFi 5"], ["bitfunded", "hold_counted", null, "the hold limit is counted in exact hours"], BANNED_CITE, REVIEW_CITE],
+  funded_stage: [["bitfunded", "trader_stage_rule", null, "Trader Stage: daily and maximum loss (4% and 6% after the 1-Step, 3% and 3% after the Express, 5% and 8% after the 2-Step, 3% and 6% on Instant), split (80%, 60% on Instant) and leverage by path; what disqualifies an account or closes them all, the payout and fee refund it then loses, and an account ended without a breach"],
+                 REVIEW_CITE],
+  concentration: [["bitfunded", "concentration_limit", null, "concentration: the margin limit on all open positions together, where payout penalties start (65% on the 2-Step and 1-Step, 55% on Instant) and what they are (50% to 70%)"]],
+  payouts: [["bitfunded", "payouts_note", null, "payouts: how many, how often, the Profit-Sharing Day (open positions are closed that day), the closed trades each needs, and what Instant asks for (5% profit from the second payout; a pair at 60% of net profit brings a 50% penalty); the identity check and the wallet a payout needs, and the balance adjusted after it"], REVIEW_CITE],
+  kyc: [["bitfunded", "kyc", null, "identity checks, and the payout or fee refund that waits for one"]],
+  earlier_challenges: [["bitfunded", "earlier_challenges", null, "a challenge already bought: price (entry fee), target, daily and maximum loss (drawdown), leverage and split; the refund (the current Terms prevail); payout limits, restricted practices and identity checks left open; the older minimum of 5 trading days"]],
+  restricted_practices: [BANNED_CITE],
 };
-Object.assign(PROMOTED_TOPIC_CITES, { crossover: TOPIC_CITES.crossover.concat([FLOAT_CITE]), drawdown: TOPIC_CITES.drawdown.concat([FLOAT_CITE]) });
-const TOPIC_REFS = { cross: "RTP s.2", accounts: "ToU 5.1, 6.3", marketed_strategies: "ToU 9.1", strategy_switching: "ToU 9.1(i)", opposite_positions: "ToU 9.1(b)" };
+Object.assign(PROMOTED_TOPIC_CITES, { crossover: TOPIC_CITES.crossover.concat([FLOAT_CITE]), drawdown: TOPIC_CITES.drawdown.concat([FLOAT_CITE]), funded_stage: TOPIC_CITES.funded_stage.concat([FLOAT_CITE]) });
+const TOPIC_REFS = { cross: "RTP s.2", concentration: "RTP s.2", accounts: "ToU 4.4, 5.1, 6.3, section 5; RTP s.7; FAQ", marketed_strategies: "ToU 9.1", strategy_switching: "ToU 9.1(i)", opposite_positions: "ToU 9.1(b)" };
 // explain_rule for the candidate: its explanations, and the sources of the rules they state, so the service writes each
 // rule's document and read date under the answer and the tier (SOURCED) with them. Topics that state no firm rule
 // (ladder, ruin) are unchanged: their tier stays with the model.
@@ -857,10 +950,10 @@ function explainRuleSourced(a, rules, cites) {
     sources.push(c ? { rule, document_section: c.section, read_on: c.read_on.length ? c.read_on : "not recorded", urls: c.urls } : { rule, source: "not yet recorded" });
   }
   const ref = TOPIC_REFS[out.topic];
-  if (ref) for (const s of refSources(ref)) sources.push(Object.assign({ rule: ref }, s));
+  if (ref) for (const part of ref.split("; ")) for (const s of refSources(part)) sources.push(Object.assign({ rule: part }, s));
   if (!sources.length) return out;
   return Object.assign(out, { sources, tier: "SOURCED — each rule this explanation states is under sources, with its document and the date troid read it. " +
-    "The explanation text is troid's own, not generated from firms.json; its formulas are DERIVED, and the firm's own documents govern." });
+    (/\{\w+\}/.test((rules || RULES)[out.topic]) ? "Its rule sentences are firms.json's own; the rest of the text is troid's, " : "The explanation text is troid's own, not generated from firms.json; ") + "its formulas are DERIVED, and the firm's own documents govern." });
 }
 
 // A firm product's rules as troid has recorded them, each with the document and the date troid read it: the cells of
@@ -1390,6 +1483,11 @@ function ladderFor(f, pk) {
   if (Array.isArray(steps)) return { steps, wording };
   return Array.isArray(L) ? null : { note: "no concentration ladder recorded for this product: the firm's page gives one for the 2-Step & 1-Step and one for Instant Funding" };
 }
+// The step a share of the account's margin is in, [from %, payout penalty %], or undefined under the first one; and that share
+// written with two decimals, or more where two would put it on the other side of a step, or of the whole account (64.9998% isn't
+// 65%). check_compliance and size_trade read a ladder with the same two, so they can't put one margin in different steps
+const stepAt = (steps, share) => [...steps].reverse().find(([from]) => share >= from);
+const shareText = (steps, share) => { let d = 2; while (d < 8 && (stepAt(steps, rd(share, d)) !== stepAt(steps, share) || rd(share, d) > 100 !== share > 100)) d++; return rd(share, d) + "%"; };
 const HOLD_TIERS = { major: "Major Crypto Assets", minor: "Minor Crypto Assets", tradfi: "Traditional Trading Pairs" };
 function firmLevelRules(out, a) {
   const F = JSON.parse(context().firms), f = F[String(a.firm)], P = f.provenance || {}, pk = String(a.product || "");
@@ -1415,7 +1513,7 @@ function firmLevelRules(out, a) {
     out.concentration_ladder = lad.steps ? {
       steps: lad.steps.map(([from, pen], i, xs) => ({ exposure_from_pct: from, exposure_to_pct: i + 1 < xs.length ? xs[i + 1][0] - 1 : 100,
         firm_wording: lad.wording ? pen + "% " + lad.wording : "not yet recorded", payout_penalty_pct: pen })),
-      reading: "Each step is an Exposure Level, the share of the account's margin in one trade or in highly correlated trades, and what the firm says it carries. " +
+      reading: "Each step is a range of the account's margin used by every open position together, not one trade alone, and what the firm says it carries. " +
         "Give each step in the firm's own words (firm_wording, e.g. \"50% payout penalty\"), with its range; never call it a cut, and never say what the penalty is " +
         "a share of beyond those words.",
       source: c.source ? c.source : c.document_section + ", " + c.when }
@@ -1425,6 +1523,7 @@ function firmLevelRules(out, a) {
           cite: "concentration ladder (" + (lad.steps ? lad.steps.map(([x, y], i, xs) => x + "–" + (i + 1 < xs.length ? xs[i + 1][0] - 1 : 100) + "% exposure: " + y + "% " + (lad.wording || "payout penalty")).join("; ") : lad.note) +
             ") — " + c.document_section + ", " + c.when });
   }
+  if (String(a.firm) === "bitfunded") out.other_rules = { note: "explain_rule states each of these with its source", topics: IN_EXPLAIN };
   return out;
 }
 // What a firm lets a trader pick, as troid has recorded it (firms.json _asset_universe: a symbol goes in only when a
@@ -1471,7 +1570,7 @@ function withFloatingSource(out, a) {
   const rule = "floating losses count toward the daily and maximum loss (" + f.name + ")", c = cite(f, "floating_counts", String(a.product || ""), true);
   const on = c && c.read_on.length ? c.read_on : null;
   out.sources = (out.sources || []).concat(c ? [{ rule, document_section: c.section, read_on: on || "not recorded", urls: c.urls,
-    cite: rule + " — " + c.section + ", " + (on ? "read " + on.join(" and ") : "read date not recorded") }]
+    cite: rule + " — " + c.section + ", " + (on ? "read " + readDates(on) : "read date not recorded") }]
     : [{ rule, source: "not yet recorded", cite: rule + " — source not yet recorded" }]);
   return out;
 }
@@ -1534,19 +1633,62 @@ function tradeMathNext(a) {
   return trade_math(a, MATH_NEXT, MATH_FORMULAS_NEXT);
 }
 // check_compliance for the candidate: the concentration finding from the product's own ladder in firms.json (Express has
-// none recorded; the live check applies the 2-Step & 1-Step ladder to it), in the firm's words
+// none recorded; the live check applies the 2-Step & 1-Step ladder to it), in the firm's words.
+// Bitfunded counts the margin of every open position together (Restricted Trading Practices s.3, read 2026-12-28), so with
+// several open, one trade's margin settles nothing: 20% with 4 open read clear, and that plan uses 80%. The ladder is read on
+// total_margin_pct_of_capital, all of them together. Without it the finding says what is missing and what the total would be
+// if each used the same, and the plan isn't clear. A total smaller than one trade's own margin isn't all of them, whatever the
+// count. A product with no ladder recorded (the Express, an account funded after a challenge) answers as it did: how the
+// firm's limits map to those is the owner's to say. mcp/server.py says all of this in the same words (web/test_fee_parity.js).
 function checkComplianceNext(a) {
-  const out = check_compliance(a);
+  // "70%" is 70; 0 or less is no figure given; one that can't be read is said, never passed over
+  const read = (k) => (a[k] == null || a[k] === "" ? null : +String(a[k]).replace(/\s*%\s*$/, "")), num = (k) => { const x = read(k); return Number.isFinite(x) && x > 0 ? x : null; };
+  const F = JSON.parse(context().firms), f = F.bitfunded, pk = a.product || "1step", rule = "RTP, Excessive Risk Concentration";
+  const known = Object.keys(f.products).filter((k) => !k.startsWith("_"));
+  // "1-Step" for 1step found no ladder and read clear; the other tools refuse a name they don't know
+  if ((a.firm || "bitfunded") === "bitfunded" && !known.includes(pk)) return { error: "unknown product for " + f.name + ". options: " + known.join(", ") };
+  const lad = ladderFor(f, pk), steps = (lad && lad.steps) || null, n = num("open_trades"), several = n > 1, all = num("total_margin_pct_of_capital");
+  const one = num("margin_pct_of_capital") ?? (steps && n === 1 ? all : null), used = Math.max(one || 0, all || 0);      // one open: the total is its own margin
+  const less = one != null && all != null && all < one, whole = !less && (several ? all > (one || 0) : true);
+  const out = check_compliance({ ...a, margin_pct_of_capital: steps ? used : one || 0 });
   if (out.pending || out.error) return out;
-  const F = JSON.parse(context().firms), f = F.bitfunded, pk = a.product || "1step", lad = ladderFor(f, pk), mp = +a.margin_pct_of_capital || 0;
   out.findings = (out.findings || []).filter((x) => x.rule !== "RTP s.2");
-  const c = citeWithRereads(f, ((((f.provenance || {}).fields || {}).concentration_ladder) || {}).src || ["rtp"], "Bitfunded help centre — Restricted Trading Practices, Excessive Risk Concentration ('All In' Trading)");
-  const src = c.source ? [{ source: c.source }] : [{ document: c.document_section, read_on: c.read_on.join(" and "), url: c.urls[0] }];
-  if (lad && lad.steps) {
-    const at = [...lad.steps].reverse().find(([thr]) => mp >= thr);
-    if (at) out.findings.push({ severity: "penalty", rule: "RTP, Excessive Risk Concentration", sources: src,
-      detail: `Margin at ${mp.toFixed(0)}% of the account in one trade or correlated trades sits at an Exposure Level the firm gives as "${at[1]}% ${lad.wording || "payout penalty"}". This product's ladder starts at ${lad.steps[0][0]}%.` });
-  } else if (lad && mp > 0) out.findings.push({ severity: "info", rule: "RTP, Excessive Risk Concentration", sources: src, detail: lad.note.charAt(0).toUpperCase() + lad.note.slice(1) + ". troid can't check this trade's concentration against a ladder." });
+  const from = (field, section) => { const p = (((f.provenance || {}).fields || {})[field]) || {}, c = citeWithRereads(f, p.src || ["rtp"], section || p.section);
+    return c.source ? [{ source: c.source }] : [{ document: c.document_section, read_on: c.read_on.join(" and "), url: c.urls[0] }]; };
+  const src = from("concentration_ladder", "Bitfunded help centre — Restricted Trading Practices, Excessive Risk Concentration ('All In' Trading)");
+  const add = (severity, sources, detail, more) => { if (severity !== "info") { out.clear = false; out.findings = out.findings.filter((x) => x.severity !== "ok"); } out.findings.push({ severity, rule, sources, detail, ...more }); };
+  const NAMES = { margin_pct_of_capital: "this trade's margin", total_margin_pct_of_capital: "the total margin", open_trades: "how many are open" };
+  const unread = Object.keys(NAMES).filter((k) => read(k) != null && !Number.isFinite(read(k)));
+  if (unread.length) add("warning", src, `Not a number as given: ${unread.map((k) => NAMES[k]).join(" and ")}. So the margin isn't fully checked, and the plan isn't clear until it is given as a number.`, { needs: unread.join(", ") + ", as a number" });
+  if (steps) {
+    // each source names its rule, with the figure an answer repeats from it
+    const start = steps[0][0], step = (m) => stepAt(steps, m), top = (m) => m > 100 || step(m) === steps[steps.length - 1], named = (rule0, xs) => xs.map((x) => ({ rule: rule0, ...x }));
+    const ladder = named(`concentration ladder: payout penalties from ${start}% of the margin`, src), limit = named(`concentration: the margin limit on all open positions together, under ${start}%`, from("concentration_limit"));
+    const pct = (v) => shareText(steps, v);
+    const says = (m) => (m > 100 ? "more than the account has" : `in a range the firm gives as "${step(m)[1]}% ${lad.wording || "payout penalty"}"`), begins = `This product's ladder starts at ${start}%.`;
+    const reads = (m) => (step(m) ? says(m) + `; this product's ladder starts at ${start}%` : `under the ${start}% where this product's ladder starts`);
+    const NEEDS = "total_margin_pct_of_capital: the margin of every open position together, this trade included, as a percent of the account";
+    const alone = `. If ${pct(one || 0)} is already all of them together, give it there alone, without margin_pct_of_capital`, sum = rd((one || 0) + (all || 0), 8), each = rd((n || 0) * (one || 0), 8), every = n === 2 ? "both" : `all ${n}`;
+    const both = [...ladder, ...limit];
+    if (whole && step(used)) add("penalty", n === 1 && all == null ? ladder : both, `Margin at ${pct(used)} of the account${several || all != null ? ", all open positions together," : n == null ? ", checked as the only open position," : ""} is ${says(used)}. ${begins}` +
+      (n == null && all == null && used <= 100 ? " Any other open position adds to it." : ""));
+    // past the first step with one figure that may be this trade's alone: the step it reaches is the least it can be
+    else if (less && step(one)) add("penalty", both, `Margin at ${pct(one)} of the account, this trade alone, is ${says(one)}. ${begins}` + (top(one) ? "" : ` The total given, ${pct(all)}, is less than that, so it isn't the margin of every open position together. If it is what the other positions use, all of them together use ${pct(sum)}, ${says(sum)}. The penalty isn't settled until the margin of all of them together is known.`), top(one) ? {} : { needs: NEEDS });
+    else if (!whole && top(one)) add("penalty", both, `Margin at ${pct(one)} of the account, whether that is this trade alone or ${every} together, is ${says(one)}. ${begins}`);
+    else if (!whole && step(one)) add("penalty", both, `Margin at ${pct(one)} of the account, if that is ${every} together, is ${says(one)}. ${begins} If it is this trade alone, the other${n > 2 ? "s add" : " adds"} to it and the penalty can be higher: it isn't settled until the margin of all of them together is known.`, { needs: NEEDS + alone });
+    else if (less) add("warning", limit, `The total given, ${pct(all)}, is less than this one trade's own ${pct(one)}, so it isn't the margin of every open position together. If it is what the other positions use, all of them together use ${pct(sum)}, ${reads(sum)}. The plan isn't clear until the margin of all of them together is known.`, { needs: NEEDS });
+    else if (!whole && one != null) add("warning", limit, (all != null ? `The total given, ${pct(all)}, is no more than this one trade's margin, so it leaves nothing for the others. ` : "") +
+      `Bitfunded counts the margin of every open position together: ${n} are open, and only ${pct(one)} is given. If that is one trade and the other${n > 2 ? "s use" : " uses"} the same, together they use ${pct(each)}, ${reads(each)}. The plan isn't clear until the margin of all of them together is known.`, { needs: NEEDS + alone });
+    else if (several && !used) { if (!unread.length) add("info", limit, `No margin given, so concentration isn't checked. Bitfunded counts the margin of every open position together, and this product's ladder starts at ${start}%.`); }
+    else if ((several || all != null) && used > 0) add("info", limit, `Margin at ${pct(used)} of the account, all open positions together, is under the ${start}% where this product's ladder starts.`);
+    else if (n == null && one != null) add("info", limit, `Checked as the only open position. Bitfunded counts the margin of every open position together, and this product's ladder starts at ${start}%.`);
+    // under the ladder, and still the firm's first example of excessive concentration
+    if (whole && one > 50 && !step(used)) add("info", limit, `More than half of the account's margin is in this one trade: under the ${start}% where this product's ladder starts, but the firm's first example of excessive concentration is "the majority of account margin" in a single trade, fees included.`);
+  } else if (lad && used > 0) {
+    const from1 = f.concentration_penalty_ladder["1step"][0][0];
+    out.findings.push({ severity: "info", rule, sources: src, detail: lad.note.charAt(0).toUpperCase() + lad.note.slice(1) + ". troid can't check this trade's concentration against a ladder" +
+      (one >= from1 ? `, and doesn't call a plan clear from ${from1}%, where the 2-Step and 1-Step ladder starts.` : ".") });
+  }
   return out;
 }
 // What an amount buys (the owner, 2026-10-06, after runs 25 to 27, s-firm): every product troid has a price for at or
@@ -1746,12 +1888,12 @@ function citeOf(s, rule) {
   if (s.cite) return s.cite;
   if (s.source === "not yet recorded") return (rule ? rule + " — " : "") + "source not yet recorded";
   const on = [].concat(s.read_on || []).filter((x) => x && x !== "not recorded");
-  return (rule ? rule + " — " : "") + (s.document_section || s.document) + ", " + (on.length ? "read " + on.join(" and ") : "read date not recorded");
+  return (rule ? rule + " — " : "") + (s.document_section || s.document) + ", " + (on.length ? "read " + readDates(on) : "read date not recorded");
 }
 function stripSources(text) {
   const lines = String(text).split("\n"), out = [];
   for (let i = 0; i < lines.length; i++) {
-    if (/^\s*(\*\*|__)?\s*(sources?|rule basis|rules? sourced)\b/i.test(lines[i])) {
+    if (/^\s*(\*\*|__)?\s*(sources?(?![ -]of[ -](?:(?:your|the) )?(?:funds|income|wealth|money)\b)|rule basis|rules? sourced)\b/i.test(lines[i])) {
       while (i + 1 < lines.length && /^\s*([-*•]|\d+\.)\s+/.test(lines[i + 1])) i++;
       continue;
     }
@@ -1986,11 +2128,16 @@ PROMOTED_LINTS.push(
 // the user's own message or troid's published figures (web/api/_numbers.js); b-stop computed "roughly 3.5 times as many
 // units" in prose (3.1 with its own fee) and ex-r "the whole of Bitfunded's 1-Step daily limit ($4,000 ÷ $500 ≈ 8)".
 // b-leverage worked its example through trade_math and wrote no formula.
-const unsupportedIn = (t, tools, asked) => NUMBERS.unsupportedNumbers(t, [asked], NUMBERS.toolNumbers(tools));
+const unsupportedIn = (t, tools, asked) => NUMBERS.unsupportedNumbers(t, [asked], NUMBERS.toolNumbers(tools, t));
+// a clause number the check took for a figure, in an answer about Bitfunded that doesn't write that clause out yet: how to
+// (or its tools', when it writes the number bare and names neither the firm nor the Terms: "disqualified automatically (7.3)")
+const clauseHint = (t, bad, asked, tools) => { const all = t + " " + asked + " " + JSON.stringify((tools || []).map((x) => x.result)), n = /bitfunded/i.test(all) && /\b(?:Terms|ToU)\b/.test(all) && bad.find((x) => NUMBERS.TERMS_CLAUSES.includes(x) && !new RegExp(`\\b(?:Terms|ToU)(?: of Use)?,? \\(?${esc(x)}`).test(t));
+  return n ? ` If ${n} is a clause of the firm's Terms, write it as one: Terms ${n}.` : ""; };
 PROMOTED_LINTS.push(
   [(t, tools, asked) => unsupportedIn(t, tools, asked).length > 0,
    (t, tools, asked) => "Every number in the answer comes from a tool's result or the user's own message; these don't: " +
-     unsupportedIn(t, tools, asked).slice(0, 8).join(", ") + ". Get each one through a tool (trade_math takes numbers troid chooses), or leave it out."],
+     unsupportedIn(t, tools, asked).slice(0, 8).join(", ") + ". Get each one through a tool (trade_math takes numbers troid chooses), or leave it out." +
+     clauseHint(t, unsupportedIn(t, tools, asked), asked, tools)],
   [(t, tools) => tools.some((x) => x.name === "trade_math") && !/=/.test(t) && !/\bFormula\b/i.test(t),
    "A teaching answer writes its formula out, with an equals sign (risk = |entry − stop| × quantity, say), and says why it works."]);
 // Staged after the subset run of 2026-09-24: b-stop wrote its formula in words ("quantity equals the risk divided by the
@@ -2028,22 +2175,25 @@ function isoOf(m) {
   return null;
 }
 const READ_DATES_RX = new RegExp(READ_DATE_RX.source.replace("\\bread (on )?", "\\b(?:read|re-read|reread)(?: on)? "), "g");
-// each source a tool gave this turn: the words it names its rule and document by, and the dates troid read it
+// each source a tool gave this turn: the words it names its rule and document by, and the dates troid read it. A source
+// under a finding (check_compliance) names the document only: the finding above it names the clause ("ToU 9.1(c), 9.1(g)")
 function sourcePairs(tools) {
-  const out = [], walk = (o) => {
-    if (Array.isArray(o)) return o.forEach(walk);
+  const out = [], walk = (o, above) => {
+    if (Array.isArray(o)) return o.forEach((x) => walk(x, above));
     if (!o || typeof o !== "object") return;
     if ((o.read_on || o.reread_on || o.cite) && (o.rule || o.document_section || o.document || o.cite)) {
-      const text = [o.rule, o.document_section, o.document, o.cite].filter(Boolean).join(" ");
+      const text = [o.rule || above, o.document_section, o.document, o.cite].filter(Boolean).join(" ");
       out.push({ text: text.toLowerCase(), dates: new Set((JSON.stringify([o.read_on, o.reread_on, o.cite]).match(/\d{4}-\d{2}-\d{2}/g) || [])) });
     }
-    Object.values(o).forEach(walk);
+    Object.entries(o).forEach(([k, v]) => walk(v, k === "sources" ? o.rule : ""));
   };
   (tools || []).forEach((t) => walk(t.result));
   return out;
 }
 const RULE_WORDS = ["open position", "hold", "ladder", "concentration", "daily", "maximum loss", "max loss", "leverage", "fee", "target", "split",
   "reset", "floating", "minimum trading", "drawdown", "refund", "closed trade", "listed", "payout"];
+// a source names clause 9.1(g) if it says 9.1(g), or 9.1 whole ("ToU 9.1"); one that says 9.1(b) names another
+const namesClause = (text, k) => text.includes(k) || (/^\d+\.\d+\(/.test(k) && new RegExp(`(?<![\\d.])${esc(k.replace(/\(.*$/, ""))}(?![\\d(])`).test(text));
 function unsourcedReadDates(t, tools, asked) {
   const pairs = sourcePairs(tools), user = new Set(String(asked || "").match(/\d{4}-\d{2}-\d{2}/g) || []), body = stripSources(t), out = [];
   for (const m of body.matchAll(READ_DATES_RX)) {
@@ -2053,10 +2203,12 @@ function unsourcedReadDates(t, tools, asked) {
     const win = before.slice(cut < 0 ? Math.max(0, before.length - 200) : cut).toLowerCase();
     const dated = pairs.filter((x) => x.dates.has(iso));
     // the clause names its rule by a section (s.3, 9(a)) or by the rule's words: some source with this date must name it too
-    const marks = (win.match(/\bs\.\s?\d+\b|\b\d{1,2}\([a-z]\)(\([ivx]+\))?/g) || []).map((k) => k.replace(/\s/g, ""));
-    const words = RULE_WORDS.filter((w) => win.includes(w));
-    const ok = dated.length > 0 && (!marks.length && !words.length
-      || dated.some((x) => marks.some((k) => x.text.includes(k)) || words.some((w) => x.text.includes(w))));
+    const marks = (win.match(/\bs\.\s?\d+\b|\b\d{1,2}(?:\.\d{1,2})?\([a-z]\)(\([ivx]+\))?/g) || []).map((k) => k.replace(/\s/g, ""));
+    const words = RULE_WORDS.filter((w) => new RegExp("\\b" + w).test(win));   // from the word's start: "withhold" and "threshold" aren't "hold"
+    // a section written beside this date, when a tool's source names it, takes that source's dates alone: 9.1(f)'s, not the hold limit's
+    const near = win.replace(/^[^]*\bread (?:on )?\d{4}-\d{2}-\d{2}/, "").replace(/\s/g, ""), own = marks.filter((k) => near.includes(k) && pairs.some((x) => namesClause(x.text, k)));
+    const ok = dated.length > 0 && (own.length ? dated.some((x) => own.some((k) => namesClause(x.text, k))) : !marks.length && !words.length
+      || dated.some((x) => marks.some((k) => namesClause(x.text, k)) || words.some((w) => x.text.includes(w))));
     if (!ok) out.push(m[0]);
   }
   return [...new Set(out)];
@@ -2101,6 +2253,19 @@ const FIG_NUM_RX = /(?<![\w.,])(\$\s?)?(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+|\d
 // thing is the label before it in its clause, or one just after it with nothing between ("$100,000 of margin"); an
 // equation's result is named by the left side of the equation's first "=" ("margin = notional ÷ 5 = $25,255.18").
 const wordsIn = (x) => (String(x).match(/[A-Za-z]{2,}/g) || []).length;
+// a stop's or a limit's own distance, written near the word "liquidate" ("the daily limit comes next, at 12.64%, before the
+// exchange would liquidate at 19.60%", the isolated note since 2026-12-28): the breaker named nearest before the figure, or
+// joined to it just after ("12.64% to the daily limit"), is the one a tool placed at that distance
+const BREAKER_RX = { stop: "\\bstop\\b", daily: "\\bdaily\\b", floor: "\\bfloor\\b|\\bdrawdown\\b|\\bmax(?:imum)?[- ]loss\\b", liquidation: "\\bliquidat\\w*" };
+function isBreakersOwn(before, after, v, dec, tools) {
+  const at = (k) => (tools || []).flatMap((x) => (x.result && x.result.circuit_breakers) || []).some((e) => new RegExp(BREAKER_RX[k], "i").test(e.event)
+    && typeof e.adverse_move_pct === "number" && Math.abs(v - e.adverse_move_pct) <= 0.5 * 10 ** -dec + 1e-9);
+  let last = null;
+  for (const k of Object.keys(BREAKER_RX)) for (const m of before.matchAll(new RegExp(BREAKER_RX[k], "gi"))) if (!last || m.index > last.i) last = { k, i: m.index };
+  if (last && last.k !== "liquidation" && at(last.k)) return true;
+  const joined = /^\s*\(?(?:(?:away )?(?:to|from|for|is|on)\s+)?(?:the |your )?(?:trailing )?(stop|daily|floor|max)/i.exec(after);
+  return !!joined && at({ stop: "stop", daily: "daily", floor: "floor", max: "floor" }[joined[1].toLowerCase()]);
+}
 function labelledFigureSlips(t, tools, asked) {
   const have = toolFigures(tools), user = NUMBERS.numbersIn(String(asked || "")).map((n) => n.v), out = [];
   const near = (v, dec, k, scale) => have[k].some((a) => Math.abs(v - a) <= (scale > 1 ? scale / 2 : 0.5 * 10 ** -dec) + 1e-9);
@@ -2120,7 +2285,7 @@ function labelledFigureSlips(t, tools, asked) {
       if (/[×÷+−\-\/*(]$/.test(before) || /^\s*[×÷+−\/*)]/.test(after)) continue;   // inside an expression: the number lint reads those
       let kind = null;
       if (pct) {
-        if (/\bliquidat\w*[^.]{0,60}$/i.test(sent.slice(0, p)) || /^[^.]{0,30}\bliquidat/i.test(after)) kind = "liquidation";
+        if ((/\bliquidat\w*[^.]{0,60}$/i.test(sent.slice(0, p)) || /^[^.]{0,30}\bliquidat/i.test(after)) && !isBreakersOwn(sent.slice(0, p), after, v, dec, tools)) kind = "liquidation";
       } else if (/[=≈]$/.test(before)) {
         // walk left over the equation: each stretch between two "=" that holds no clause break and few words is part of it
         let e = before.length - 1, lhsFrom = 0;
@@ -2164,6 +2329,17 @@ const resetCtx = (t, asked) => RESET_CTX_RX.test(String(asked || "")) || (RESET_
 const XOVER_SMALL_RX = /\b(even|any)\b[^.\n]{0,40}\b(small|modest(ly)?|slight(ly)?|little|minor)\b[^.\n]{0,120}\b(max(imum)?[- ]?(loss|drawdown)|floor)\b|\b(max(imum)?[- ]?(loss|drawdown)|floor)\b[^.\n]{0,80}\b(even|any)\b[^.\n]{0,30}\b(small|modest(ly)?|slight(ly)?|little|minor)\b|\bboth\b[^.\n]{0,30}\bstatic floors?\b/i;
 // 4. "How is X calculated": the formula, then one worked example from a tool, said once (run 19: b-limits and b-leverage
 //    wrote no formula, b-limits worked no example; run 18: b-stop gave its example twice)
+// "How do payouts work?" is answered by the firm's rules in words: no formula to write, no example to work, when every call was
+// a rule topic or a compliance check (or firm_rules or firm_assets beside one). What asks for arithmetic still gets both: a
+// calculation, a size, a loss limit, a floor, leverage, or how a margin, a payout or a budget is determined. A call that failed
+// or gave "pending" is no rule.
+const CALC_ASKED_RX = new RegExp("\\b(?:calculat|comput|measur|formula)\\w*|\\bwork(?:ed|ing)?\\b[^?\\n]{0,40}\\bout\\b|(?<!\\b(?:account|same|each|every|per) )\\bsiz(?:es?|ed|ing)\\b|" +
+  "\\b(?:daily|max(?:imum)?)[- ](?:loss|limit|drawdown)|\\bloss limits?\\b|\\bfloors?\\b|\\bdrawdown|\\bleverage\\b|" +
+  "^(?=[^]*\\b(?:determin\\w*|figur\\w*|scal(?:e[sd]?|ing)|set)\\b)(?=[^]*\\b(?:margin|exposure|payouts?|profits?(?!-)|shares?|splits?|penalt(?:y|ies)|risk|budget)\\b)", "i");
+const isRuleTopic = (x) => x.name === "check_compliance" || (x.name === "explain_rule" && RULE_TOPICS.has(String((x.result || {}).topic)));
+const rulesInWords = (all, asked) => {
+  const tools = (all || []).filter((x) => !(x.result || {}).error && !(x.result || {}).pending);
+  return !CALC_ASKED_RX.test(asked) && tools.some(isRuleTopic) && tools.every((x) => isRuleTopic(x) || x.name === "firm_rules" || x.name === "firm_assets"); };
 const HOWCALC_RX = /\bhow (is|are|do|does|did|would|can)\b[^?\n]{0,80}\b(calculat|comput|work|determin|measur|scal|figur|set|size)\w*|\bwhat['’]?s the difference\b|\bwhat (is|are) the difference\b|\bdifference between\b|\bwhy (does|do|is|are)\b|\bwhat does\b[^?\n]{0,40}\bmean\b|\bdo I lose more\b/i;
 // a formula: a "=" (or "≈") whose right side names a term (a letter that isn't a unit) and has an operator, not a worked instance
 function hasGeneralFormula(t) {
@@ -2215,7 +2391,7 @@ const FIRST_PERSON_RX = [/\bI\b/, /\bI['’](m|ve|ll|d)\b/, /\b(me|my|mine|mysel
                          /(^|[.?]\s+|\n\s*)(My|We|Our|Us|Me)\b/];
 const unquotedForFirstPerson = (t) => String(t).replace(/^Sources, each with the date troid read it:\n(- .*(\n|$))*/m, "")
   .replace(/"[^"\n]{0,400}"|“[^”\n]{0,400}”/g, " ").split("\n").filter((l) => !/^\s*>/.test(l)).join("\n")
-  .replace(/\bshould[- ]I\b/gi, "should-question");
+  .replace(/\bshould[- ]I\b/gi, "should-question").replace(/\bpass-my-challenge\b/gi, "pass-challenge");   // Terms 9.1(g)'s own name for the service it bars
 const firstPersonIn = (t) => { const u = unquotedForFirstPerson(t); return FIRST_PERSON_RX.some((re) => re.test(u)); };
 const OUTSIDE_KIND_RX = /\b(check|consult|see|use|visit|try|look at|look to|turn to|points? to|refer to|go to|head to)\b[^.\n]{0,40}\b(news (sites?|outlets?|services?|sources?|feeds?|apps?)|market[- ]data (services?|providers?|platforms?|sites?)|data (platforms?|providers?|services?)|financial (data|news)|charting (platforms?|sites?|tools?)|price (feeds?|sites?|trackers?)|(crypto )?exchanges?\b(?!\s*(liquidat|['’]s|fees?|margin|rates?)))|\b(news (sites?|outlets?|services?|sources?)|market[- ]data (services?|providers?|platforms?)|data platforms?)\b[^.\n]{0,40}\b(will have|have|has|carry|carries|show|shows|cover|covers)\b/i;
 PROMOTED_LINTS.push(
@@ -2229,9 +2405,9 @@ PROMOTED_LINTS.push(
    "Give Bitfunded's reset in UTC only: 16:00 UTC, in effect by 16:10 UTC, then this sentence, word for word: \"" + DST_SENTENCE + "\" No local hour: no noon, midday or mid-afternoon, no EDT or EST."],
   [(t) => XOVER_SMALL_RX.test(t),
    "State the crossover exactly: below $98,000 at the day's start the maximum-loss floor binds; between $98,000 and the $100,000 start the daily limit binds, and above the start too. A day that starts less than $2,000 below the start is still bound by the daily limit, and the daily floor is the day's start less the daily amount, never a static floor from the quota."],
-  [(t, tools, asked, last) => HOWCALC_RX.test(String(last || asked || "")) && !SUPPORT_OPENER.test(t) && !hasGeneralFormula(t),
+  [(t, tools, asked, last) => HOWCALC_RX.test(String(last || asked || "")) && !rulesInWords(tools, String(last || asked || "")) && !SUPPORT_OPENER.test(t) && !hasGeneralFormula(t),
    "The question asks how something is worked out: after the one-line answer, write the formula out with an equals sign and its terms (quantity = risk ÷ (|entry − stop| + fee per unit), say), then one worked example from a tool."],
-  [(t, tools, asked, last) => HOWCALC_RX.test(String(last || asked || "")) && !SUPPORT_OPENER.test(t) && !workedFromTool(t, tools),
+  [(t, tools, asked, last) => HOWCALC_RX.test(String(last || asked || "")) && !rulesInWords(tools, String(last || asked || "")) && !SUPPORT_OPENER.test(t) && !workedFromTool(t, tools),
    "Work one example through a tool this turn (trade_math for arithmetic; check_budget or explain_rule on troid's reference account, a $100,000 Bitfunded 1-Step, for a firm's limits) and give the figures it computed, once."],
   [(t) => repeatedWorking(t), "The worked example is given twice: give it once, after the formula."],
   [(t) => OUTSIDE_KIND_RX.test(t),
@@ -2301,7 +2477,7 @@ function repeatedSentence(t) {
 //    published daily (4%) and maximum (6%) loss rules — help centre, …, read 2026-09-23; … read 2026-09-21; … read
 //    2026-09-18."): one led as a source line ("Rules used:", "Rule sources:", "This is DERIVED/SOURCED from …") that
 //    names a source or read date, or any prose paragraph with three read dates, when the tools gave sources.
-const SRC_LEAD_RX = /^\s*(\*\*|__)?\s*(rules?( used| sources?)?|rule basis|sources?( used)?|this is (DERIVED|SOURCED)\b[^.\n]{0,40}\b(from|sourced)|these (figures|rules)\b[^.\n]{0,80}\b(sourced?|read)|each (of these )?rules?\b[^.\n]{0,40}\bsource)\b/i;
+const SRC_LEAD_RX = /^\s*(\*\*|__)?\s*(rules?( used| sources?)?|rule basis|sources?(?![ -]of[ -](?:(?:your|the) )?(?:funds|income|wealth|money)\b)( used)?|this is (DERIVED|SOURCED)\b[^.\n]{0,40}\b(from|sourced)|these (figures|rules)\b[^.\n]{0,80}\b(sourced?|read)|each (of these )?rules?\b[^.\n]{0,40}\bsource)\b/i;
 const SRC_READ_RX = /\bread (on )?20\d\d-\d\d-\d\d/g;
 // or a sentence anywhere in it saying every rule or figure above was read or sourced (7 Oct, s-product: "Every other figure
 // shown here … is SOURCED, with its document and read date given above."; "Every rule above was read from the help centre's …")
@@ -2317,7 +2493,7 @@ function sourcesRestated(t, listed) {
   return null;
 }
 PROMOTED_LINTS.push(
-  [(t, tools, asked, last) => exampleFirst(t, last || asked),
+  [(t, tools, asked, last) => exampleFirst(t, last || asked) && !rulesInWords(tools, String(last || asked || "")),
    "The question asks how something is worked out: open with the one-line answer, then the formula with an equals sign and its terms; the worked example comes after both, never first."],
   [(t, tools, asked, last) => asksGiven(t, last || asked).length > 0,
    (t, tools, asked, last) => "The question already gives " + asksGiven(t, last || asked).join(" and ") + ": work from it and never ask for it (a win in R beside a risk per trade makes the average loss 1R)."],
@@ -2686,12 +2862,30 @@ const UNSEEN_DRAFT = "\n(The user never saw the draft above: say nothing about i
 // the candidate's rewrite is the whole reply: what troid wrote before a tool call isn't shown with it (run 21, ex-r: the
 // rewrite opened at "In practice", its answer and formula left in the text before the calls)
 const UNSEEN_SAID = "\n(The reader sees only the answer you write now, none of what you wrote before or between the tool calls: write it whole, from its one-line answer on.)";
-const REWRITE_TALK_RX = /[^.\n]*\b(retract(ing|ed|s)?|(earlier|previous|first|prior) (version|draft|answer)|rewrit(e|ten|ing) (of )?(this|the) answer)\b[^.\n]*[.:]\s*/gi;
-const withoutRewriteTalk = (reply) => reply.replace(REWRITE_TALK_RX, "").replace(/\n{3,}/g, "\n\n").trim();
+const REWRITE_TALK_RX = /\b(?:retract(?:ing|ed|s)?|(?:earlier|previous|first|prior) (?:version|draft|answer)|rewrit(?:e|ten|ing) (?:of )?(?:this|the) answer)\b/i;
+// an earlier version of the firm's Terms, Rules or policy is the rule itself ("the Terms prevail over any earlier version of
+// the refund policy", 12.3; "the Terms changed: the previous version said five"). "The first version misread the policy" is not
+const ABOUT_TERMS = (s) => !/\bretract|\bdraft\b/i.test(s) && (/\b(?:earlier|previous|first|prior) version of (?:(?!answer|reply|response)[\w'’-]+ ){0,5}(?:Terms|Rules|polic(?:y|ies))\b/i.test(s)
+  || (/\b(?:Terms|Rules|[Pp]olic(?:y|ies))\b.*\b(?:earlier|previous|first|prior) version\b/.test(s)
+    && !/\b(?:this|the|an?|my|its|troid['’]s) (?:answer|reply|response)\b|\b(?:my|troid['’]s) (?:earlier|previous|first|prior)\b|\bthis (?:one|version|time)\b|\bhere (?:is|are|it is|they are)\b/i.test(s)));
+// sentence by sentence (a point before a digit ends none): the whole of it goes, or, with no full stop, up to its last colon
+const withoutRewriteTalk = (reply) => reply.replace(/(?:[^.\n]|\.(?=\d))+(?:[.\n]\s*)?/g, (s) => {
+  const end = /\.\s*$/.test(s) ? s.length : s.lastIndexOf(":") + 1, talk = s.slice(0, end);
+  return REWRITE_TALK_RX.test(talk) && !ABOUT_TERMS(talk) ? s.slice(end).trimStart() : s; }).replace(/\n{3,}/g, "\n\n").trim();
 // Promoted 2026-10-08: the lints staged as the candidate's are every visitor's now, after LINTS; a new candidate's
 // lints (CANDIDATE_LINTS, none staged since) come after both, for the candidate only
 const CANDIDATE_LINTS = [];
 const notesOf = (lints, t, tools, asked, last) => lints.filter(([test]) => test(t, tools || [], asked, last)).map(([, note]) => (typeof note === "function" ? note(t, tools || [], asked, last) : note));
+// a clause of Bitfunded's, however it is written ("Terms 31.7", "clause 31.7", "31.7 of the Terms"), that neither troid's
+// material, this turn's tools nor the question names. An answer or a question that names another firm may cite that firm's
+function strayClause(t, tools, asked) {
+  const got = JSON.stringify((tools || []).map((x) => x.result)) + " " + String(asked || ""), body = stripSources(String(t)).replace(/\*\*|__|`/g, "");
+  if (!/bitfunded/i.test(got) || /brightfunded|crypto fund trader|\bCFT\b/i.test(String(asked || "") + " " + body)) return null;
+  return NUMBERS.CLAUSES.flatMap((rx) => [...body.matchAll(rx)].flatMap((m) => m[0].match(/\d{1,2}\.\d{1,2}/g) || []))
+    .find((k) => !NUMBERS.TERMS_CLAUSES.includes(k) && !new RegExp(`(?<![\\d.])${esc(k)}(?!\\d)`).test(got)) || null;
+}
+PROMOTED_LINTS.push([(t, tools, asked) => !!strayClause(t, tools, asked),
+  (t, tools, asked) => `No tool gave Terms ${strayClause(t, tools, asked)} this turn: cite the clause a tool gave for the rule, or none.`]);
 const lintNotesFor = (t, variant, tools, asked, last) => lintNotes(t).concat(notesOf(PROMOTED_LINTS, t, tools, asked, last),
   variant === "candidate" ? notesOf(CANDIDATE_LINTS, t, tools, asked, last) : []);
 const LINT_NOTE = (notes) => "(A note from the service, not the user: write the whole answer again, keeping every figure and every tool result as they are, and fix this:\n" +
@@ -3028,7 +3222,7 @@ module.exports = async (req, res) => {
     console.log(JSON.stringify(log));
     const out = { reply, model: sent, tool_calls: toolCalls, ended, disclosed: true, lang, note: S(lang, "ask.note"),
                   session, delete_token: deleteToken(session), variant };
-    if (operator) Object.assign(out, { tools_used: toolLog.map((t) => t.name), tool_numbers: NUMBERS.toolNumbers(toolLog), usage });   // for the evaluation report
+    if (operator) Object.assign(out, { tools_used: toolLog.map((t) => t.name), tool_numbers: NUMBERS.toolNumbers(toolLog, reply), usage });   // for the evaluation report
     if (!ended) {
       out.sig = sign([...messages, { role: "assistant", content: reply }], session, variant);
       const total = messages.reduce((n, m) => n + m.content.length, 0) + reply.length;

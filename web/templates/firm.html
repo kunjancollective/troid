@@ -176,7 +176,9 @@ footer{border-top:1px solid var(--line);margin-top:40px;padding:22px 0 60px;
   font-family:var(--mono);font-size:11px;color:var(--dim);line-height:1.8}
 </style>
 <style>
-/* a firm's rules (gen_compare.render_firm): the compare column's rows, full width, and each product's */
+/* a firm's rules (gen_compare.render_firm). Two patterns: a figure is a row, its label at the start and its value at the
+   end, in Plex Mono with its source line under it; text is a name beside a reading column, in Inter (BRAND.md: prose is
+   Inter, figures and labels the mono), the name above the text on a phone. */
 .fr{border-top:1px solid var(--line);padding:22px 0 8px;scroll-margin-top:16px}
 .fr h2{font-size:17px;margin:0 0 6px;line-height:1.35}
 .meta{font-family:var(--mono);font-size:11.5px;color:var(--dim);margin:12px 0 0}
@@ -186,11 +188,39 @@ footer{border-top:1px solid var(--line);margin-top:40px;padding:22px 0 60px;
 .r{padding:8px 16px;border-bottom:1px solid var(--line);font-family:var(--mono);font-size:12px}
 .r:last-child{border-bottom:0}
 .r .rt{display:flex;flex-wrap:wrap;justify-content:space-between;gap:0 10px}.r .pv{font-size:10px;line-height:1.5;color:var(--dim);margin-top:4px}
-.r .pv code{font-size:10px;padding:0 3px}.r .l{color:var(--dim)}.r .v{font-variant-numeric:tabular-nums;text-align:end;margin-inline-start:auto;min-width:0;overflow-wrap:break-word}
+.r .pv code{font-size:10px;padding:0 3px}.r .l{color:var(--dim)}
+.r .v{font-variant-numeric:tabular-nums;margin-inline-start:auto;min-width:0;overflow-wrap:break-word}   /* a figure sits at the end of its line; one that wraps fills it and reads from the start */
+/* what the page holds, in its order: the sections, and after "More of" each of its rules by name, lighter. It runs on like
+   the header's links, so it stays short on a phone; each link is 32 px tall */
+.toc{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:0 24px;border:1px solid var(--line);border-radius:4px;background:var(--surface);
+  padding:10px 16px;margin:0 0 26px;font-family:var(--mono);font-size:12px}
+.toc .eyebrow{margin:0;line-height:32px}.toc ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:0 18px}.toc ul ul,.toc .more{display:contents}
+.toc a{display:inline-block;line-height:20px;padding:6px 0;border:0;font-weight:600}.toc ul ul a{font-weight:400}.toc a:hover{text-decoration:underline;text-underline-offset:3px}
+/* a rule in sentences: one to a line, the parts of a list inside one under it, the clause it is from dimmed */
+.rl{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:0 24px;padding:16px;scroll-margin-top:12px}
+.rl h3{grid-row:1/span 4;margin:0;font-family:var(--mono);font-size:12.5px;line-height:21px;font-weight:500}
+.rl>.tx,.rl>.steps,.rl>.pv{grid-column:2;min-width:0}.rl:target{background:var(--surface2)}
+.tx{font-family:var(--sans);font-size:14px;line-height:21px;overflow-wrap:break-word}
+.tx p{margin:0}.tx ul{list-style:disc;margin:0;padding-inline-start:16px}.tx li{margin:0 0 5px}.tx li:last-child{margin-bottom:0}.tx li::marker{color:var(--dim)}
+.tx ul ul{list-style:circle;margin:2px 0 0}.tx ul ul li{margin:0 0 1px}.tx .ref{color:var(--dim)}
+.rl .pv{margin-top:8px}
+/* the margin limit's steps, as the firm's page lists them */
+.steps{margin:12px 0 4px}.steps table{width:100%;max-width:440px;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
+.steps caption{text-align:start;color:var(--dim);font-size:11px;line-height:1.6;padding:0 0 6px}
+.steps th,.steps td{padding:6px 0 6px 12px;padding-block:6px;padding-inline:12px 0;text-align:end;font-weight:400;border-top:1px solid var(--line);vertical-align:bottom}
+.steps th:first-child{text-align:start;padding-inline-start:0}.steps thead th,.steps .no{color:var(--dim)}
+.steps p{margin:8px 0 0;color:var(--dim);font-size:11px;line-height:1.6}.steps bdi{white-space:nowrap}
 .r.sec{background:var(--surface2);color:var(--dim);font-size:9.5px;text-transform:uppercase;letter-spacing:.12em;padding:6px 16px}
 .pend{color:var(--dim);font-style:italic}
-.chg{padding-inline-start:18px;margin:0 0 12px;font-size:13.5px;line-height:1.6}.chg li{margin:0 0 6px}
-.chg .d{font-family:var(--mono);font-size:12px;color:var(--dim)}
+{{ conflicts_css }}
+.rows.cf{font-family:var(--sans);font-size:14px;line-height:21px;color:var(--dim)}.rows.cf ul{margin:0}.rows.cf li{padding:14px 16px}.rows.cf li:first-child{border-top:0}
+.rows.cf strong,.rows.cf b{font-family:var(--mono);font-size:12.5px;font-variant-numeric:tabular-nums}.rows.cf strong{font-weight:500}
+/* what changed, newest first: the date beside its entry; the earlier ones folded */
+.chg{list-style:none;padding:0}.chg .e{display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:0 24px;padding:14px 16px;border-top:1px solid var(--line)}
+.chg .e:first-child{border-top:0}.chg .d{font-family:var(--mono);font-size:12.5px;line-height:21px}
+.older summary{font-family:var(--mono);font-size:12px;line-height:20px;padding:12px 0;color:var(--signal);cursor:pointer}
+@media(max-width:760px){.toc,.rl,.chg .e{grid-template-columns:minmax(0,1fr)}.toc .eyebrow{line-height:24px}
+  .rl h3,.rows.cf strong,.chg .d{font-weight:600}.rl h3{grid-row:auto}.rl h3,.chg .d{margin:0 0 4px}.rl>.tx,.rl>.steps,.rl>.pv{grid-column:1}}
 /* troid's link for this firm, under the disclosure: the desk's affiliate line (_desk2.css .affl), the same sizes */
 .affl{min-width:0;margin:-10px 0 22px;font-family:var(--mono);font-size:11px;line-height:1.65;color:var(--dim);overflow-wrap:anywhere}
 .affl p{margin:0}.affl .al{margin-top:6px;font-size:13px}.affl .al a,.affl .geono a{display:inline-block;padding:4px 0}
@@ -216,6 +246,22 @@ footer{border-top:1px solid var(--line);margin-top:40px;padding:22px 0 60px;
 {{ aff }}
 {%- endif %}
 {{ governs_for("legal.summary.citations") }}
+
+<div class="toc" role="navigation" aria-labelledby="toc-h">
+<p class="eyebrow" id="toc-h">{{ t(page + ".contents") }}</p>
+<ul>
+{%- for s in contents %}
+<li{% if s.subs %} class="more"{% endif %}><a href="#{{ s.id }}">{{ s.label }}</a>
+{%- if s.subs %}
+<ul>
+{%- for sid, label in s.subs %}
+<li><a href="#{{ sid }}">{{ label }}</a></li>
+{%- endfor %}
+</ul>
+{%- endif %}</li>
+{%- endfor %}
+</ul>
+</div>
 
 {#- The compare column for this firm: the same rows and provenance lines as troid's compare, at its default sizing. The
     firm's link is above, under the disclosure (gen_compare.firm_aff_html; the owner's brief, 2026-11-24), not here. #}
@@ -248,15 +294,7 @@ footer{border-top:1px solid var(--line);margin-top:40px;padding:22px 0 60px;
 <section class="fr" id="changes">
 <h2>{{ t(page + ".changes.h") }}</h2>
 <p class="s">{{ t(page + ".changes.p") }}</p>
-{%- if changes %}
-<ul class="chg">
-{%- for c in changes %}
-<li><span class="d">{{ c.date }}</span> {{ c.found|e }}</li>
-{%- endfor %}
-</ul>
-{%- else %}
-<p class="s">{{ t("firm.changes.none") }}</p>
-{%- endif %}
+{{ changes }}
 <p class="s" id="subscribe">{{ subscribe }}</p>
 </section>
 

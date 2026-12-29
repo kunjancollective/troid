@@ -14,7 +14,9 @@
       "https://www.bitfunded.com/how-to-choose-the-right-prop-trading-challenge-2-step-vs-1-step-vs-1-step-express-vs-instant-accounts/",
       "https://www.bitfunded.com/faq/",
       "https://bitfunded.gitbook.io/support/introduction/challenge-type",
-      "https://bitfunded.gitbook.io/support/introduction/challenge-and-trader-stage"
+      "https://bitfunded.gitbook.io/support/introduction/challenge-and-trader-stage",
+      "https://www.bitfunded.com/frequently-asked-questions/",
+      "https://bitfunded.gitbook.io/support/common-questions/how-to-withdraw"
     ],
     "us_available": true,
     "products": {
@@ -167,12 +169,12 @@
           70
         ]
       ],
-      "_note": "Restricted Trading Practices, Excessive Risk Concentration ('All In' Trading), read 2026-10-04: two ladders by Exposure Level, the share of the account's margin in one trade or in highly correlated trades; [from %, payout penalty %], each step running to the next one's start (96 to 100). 2-Step & 1-Step from 65%, Instant Funding from 55%. Express is in neither: no ladder recorded for it, nor for a Trader Stage. Until 2026-10-05 this was one firm-wide ladder, wrong for Instant."
+      "_note": "Restricted Trading Practices, Excessive Risk Concentration ('All In' Trading), read 2026-10-04 and 2026-12-28: two ladders, each step a share of the account's available margin taken by every open position together (s.3: 'The combined exposure of these open positions must also stay within the risk concentration limits described in Section 2'; s.2's example adds four positions of 2,000 USDT on 10,000 to 80%); [from %, payout penalty %], each step running to the next one's start (96 to 100). 2-Step & 1-Step from 65%, Instant Funding from 55%; an Instant account is in the Trader Stage from the start (Terms 7.2), so its ladder is the funded one. The page names no ladder for the Express, though the FAQ puts all four account types under its 65% line (55% on Instant). It doesn't say in so many words which ladder an account funded after a challenge has; since every step is a payout penalty and only a funded account is paid (Terms 14.1), the first one reads as covering accounts funded after a 2-Step or 1-Step. troid records neither until its owner decides (asked 2026-12-28). The page as read on 2026-12-28 doesn't use 'Exposure Level', the name troid's earlier reading gave a step. The firm doesn't define exposure: troid reads it as margin posted, as s.3 ('available margin') and the FAQ ('Margin concentration') do. Until 2026-10-05 this was one firm-wide ladder, wrong for Instant; until 2026-12-28 this note counted one trade or correlated trades only."
     },
-    "consistency_rule": null,
+    "consistency_rule": "Instant only: no single pair can make up 60% or more of net profit in a payout period (FAQ); one that does brings a 50% penalty on the withdrawable profit (help centre, How to withdraw?). Read 2026-12-28.",
     "mandatory_sl": "expected; absence can be classed excessive risk",
     "min_closed_trades_per_stage": 2,
-    "refund": "2-Step only: the entry fee is reimbursed with the third successful payout, after three payout cycles without a breach (Terms 12.2). The 1-Step, Express, Day Trader and Instant fees are not.",
+    "refund": "2-Step only: the entry fee is reimbursed with the third successful payout, after three payout cycles without a breach (Terms 12.2), and only on an individual 2-Step, not one from a promotion (help centre, Challenge & Trader Stage). The 1-Step, Express, Day Trader and Instant fees are not reimbursed. Read 2026-12-28.",
     "split": "80%; 60% on Instant (Terms 14.2)",
     "payouts_per_30d": 2,
     "affiliate_url": "https://www.bitfunded.com/client/register?regid=3022050068",
@@ -193,10 +195,10 @@
       "max_leverage": 5,
       "hold_cap": "10d / 7d / 5d",
       "max_open": 5,
-      "refund": "None on the 1-Step. Only a 2-Step fee is reimbursed, with the third successful payout (Terms 12.2).",
+      "refund": "None on the 1-Step. Only a 2-Step fee is reimbursed, with the third successful payout (Terms 12.2), and not on a 2-Step from a promotion (help centre).",
       "split": "80%",
       "us_available": "Terms 4.2 bar residents of restricted places; troid found no published list. Ask Bitfunded.",
-      "consistency_rule": null,
+      "consistency_rule": "None on the 1-Step. On Instant, no single pair can make up 60% or more of net profit in a payout period; one that does brings a 50% penalty.",
       "news_rule": "none stated",
       "profit_cap": "none stated"
     },
@@ -316,6 +318,28 @@
           "https://www.bitfunded.com/faq/"
         ],
         "url_note": "Browser read by Claude for troid's owner on 2026-12-24; pages as displayed, no hash."
+      },
+      {
+        "date": "2026-12-28",
+        "found": "Terms, FAQ and help centre read again; no loss limit, target, fee or leverage changed. Two rules troid had stated wrongly, now as the firm states them: the margin limit counts every open position together, not one trade or correlated trades (Restricted Trading Practices s.3); only a breach of the daily or maximum loss disqualifies an account automatically, and for any other breach Bitfunded may (7.3). Now recorded: an identity check can be asked for at any time, not only at $10,000 of profit (5.4); the hold limit is counted in exact hours (FAQ); the FAQ gives Instant one payout a month from the start; every payout but Instant's first waits for the Profit-Sharing Day, when open trades are closed (help centre); a review comes before every payout and every funded account (10.1), and a restricted practice found at a payout review costs 50% of the profit that could be withdrawn (Restricted Trading Practices s.8); the practices the Terms prohibit, listed (9.1); what lets Bitfunded close an account without a breach (23.2); and what the Terms say about a challenge bought earlier (6.2, 6.3, 11.3, 12.3, 25.1, 25.2). The help centre's 2 payouts per 30 days doesn't except Instant: logged as a conflict.",
+        "urls": [
+          "https://www.bitfunded.com/terms-of-use/",
+          "https://www.bitfunded.com/frequently-asked-questions/",
+          "https://bitfunded.gitbook.io/support/introduction/restricted-trading-practices",
+          "https://bitfunded.gitbook.io/support/introduction/challenge-and-trader-stage",
+          "https://bitfunded.gitbook.io/support/common-questions/how-to-withdraw"
+        ],
+        "url_note": "Fetched by Claude for troid's owner on 2026-12-28; the three help-centre pages' sha256 are in provenance.sources."
+      },
+      {
+        "date": "2026-12-29",
+        "found": "The 1-Step Express is on sale on Bitfunded's home page. On 2026-10-18 the plan selector there didn't offer it, although the help centre did, and troid logged the conflict; the page has changed since (last on 2026-12-24). The home page sells seven sizes under the help centre's rules: 9% target, 3% daily loss, 3% maximum loss, no minimum days, 1:5. Both pages give $39 for $5,000, $49 for $10,000, $74 for $15,000 and $124 for $25,000. Above that they differ: $249 on the home page and $199 in the help centre for $50,000; $499 and $399 for $100,000; $649 and $549 for $150,000. For those three, plan on the home page's price, the higher, until Bitfunded confirms. The one Express price troid uses, $39 for $5,000, stands.",
+        "urls": [
+          "https://www.bitfunded.com/",
+          "https://bitfunded.gitbook.io/support/introduction/challenge-type",
+          "https://www.bitfunded.com/terms-of-use/"
+        ],
+        "url_note": "Fetched by Claude for troid's owner on 2026-12-29; the help-centre page's sha256 is in provenance.sources."
       }
     ],
     "external_payout_evidence": null,
@@ -424,7 +448,7 @@
           "url": "https://www.bitfunded.com/terms-of-use/",
           "read_on": "2026-09-23",
           "doc_dated": "2026-03-24",
-          "read_via": "owner's research session"
+          "read_via": "owner's research session: 9(a), 'Minimum Trading Days: 5' for the 1-Step and both 2-Step stages; 14(d)(ix), no switching strategies between assessment and funded accounts"
         },
         "trader_stage": {
           "doc": "Bitfunded help centre: Challenge & Trader Stage",
@@ -670,6 +694,62 @@
           "read_on": "2026-12-24",
           "doc_dated": null,
           "read_via": "browser read by Claude for troid's owner on 2026-12-24, page as displayed, no hash: 100,000 USDT: One Step $999, Two Steps $799, Express $399; 5,000 USDT: Express $39, Instant $299."
+        },
+        "tou_1228": {
+          "doc": "Bitfunded Terms of Use",
+          "url": "https://www.bitfunded.com/terms-of-use/",
+          "read_on": "2026-12-28",
+          "doc_dated": "2026-12-08",
+          "read_via": "fetched by Claude for troid's owner on 2026-12-28: 'Last updated: 8 December 2026'. 5.1 'Each individual may hold only one (1) User Profile'; 5.2 (no other person to trade an account, nor one that belongs to another person; none bought for another, or by another for you; none sold or transferred; nor 'devices, IP addresses, payment methods or wallets' shared 'with other Traders for the purpose of operating Accounts'); 5.3 (false information 'is a material breach'); 5.5 (profiles that share them treated 'as linked and controlled by the same person, unless you prove otherwise'); 5.4 'Bitfunded may at any time … ask you to verify your identity, address, age, source of funds and any wallet or payment method'; 7.3 'disqualified automatically if it breaches the daily loss limit or the maximum loss limit … and may be disqualified by Bitfunded for any breach of these Terms or the Rules'; 9.1 (the prohibited practices, (a) to (i)); 10.1 'will review it before granting a Trader Stage account and before paying any Performance Reward'; 10.2 (what else a breach can bring, 'in proportion to the breach'; 'serious or repeated breach, including any breach of Section 5': every account closed, a permanent ban); 10.3 (repayment 'within fourteen (14) days of written demand'); 10.4 'Failure to respond fully within the period requested may be treated as a breach'; 10.5 'one written appeal … within seven (7) days'; 6.2 (parameters 'set out in the Rules applicable at the time of purchase'); 6.3 'Changes do not affect products already purchased except where required for legal, regulatory, security or integrity reasons'; 11.3 'Changes do not affect products already purchased'; 12.3 'These Terms prevail over any earlier version of the Refund and Cancellation Policy'; 13.1 'give Bitfunded at least fifteen (15) days to resolve the matter' before a chargeback; 13.2 'Legitimate causes are limited to genuinely unauthorised use of your payment method or non-delivery of the purchased Account'; 13.3 (one 'in breach of this Section': Bitfunded may 'suspend or close all your Accounts and User Profiles'); 14.1(c) 'completion of identity verification'; 14.4 'to a wallet in the Trader's own name'; 14.5 'After each payout the simulated balance of the account is adjusted as set out in the Rules'; 14.6 'may set maximum Performance Reward amounts … in the Rules'; 23.2 'at any time: (a) immediately, for any breach … for legal, regulatory, sanctions, fraud or security reasons, or where required by a payment partner; or (b) for any other reason on notice', then paying 'any Performance Reward already validly earned' and refunding the fee 'of any Challenge that has not yet been used'; 4.4 'You must not use a VPN, proxy or other tool to conceal your location or to access the Services from a Restricted Jurisdiction'; 25.1 'may amend these Terms and the Rules'; 25.2 'Continued use of the Services after an amendment takes effect constitutes acceptance', and amendments 'do not apply retroactively to completed Performance Rewards'."
+        },
+        "faq_1228": {
+          "doc": "Bitfunded FAQ",
+          "url": "https://www.bitfunded.com/frequently-asked-questions/",
+          "read_on": "2026-12-28",
+          "doc_dated": null,
+          "read_via": "fetched by Claude for troid's owner on 2026-12-28: 'up to 2 payouts per 30 days on the same challenge, and up to 5 per 30 days across different challenges'; one a month after 10 in total; 'Instant Funding runs on its own schedule, one payout a month from the start, with the first available whenever you want it and 5% profit required from the second onward'; holding limits 'counted in exact hours'; margin 'Up to 65% combined exposure, 55% on Instant Funding', in rules 'that apply to all four account types'; VPNs 'Allowed, but discouraged. They can make your activity look connected to another user, which triggers an account integrity review'; the page is 'the short version, if the two ever disagree, the user guide is the one that counts'."
+        },
+        "rtp_1228": {
+          "doc": "Bitfunded help centre: Restricted Trading Practices",
+          "url": "https://bitfunded.gitbook.io/support/introduction/restricted-trading-practices",
+          "read_on": "2026-12-28",
+          "doc_dated": null,
+          "read_via": "fetched by Claude for troid's owner on 2026-12-28 (sha256 of the page d188efe6671e8a0c): s.3 'The combined exposure of these open positions must also stay within the risk concentration limits described in Section 2: below 65% of the account's available margin for 2-Step and 1-Step Challenges, and below 55% for Instant Funding'; s.2's examples: 'Allocating the majority of account margin into a single trade; including the fees', and 'four positions of 2,000 USDT each' on 10,000, '80% of total account exposure'; s.4 'a minimum of 2 closed trades (3 closed trades for Instant Funding Accounts)', each open 'at least 10 minutes'; s.5 'Repeated trading without an appropriate Stop Loss and/or Take Profit may be classified as excessive risk-taking behavior during payout review'; s.7 'Users must not share their Bitfunded account, trading access, the device used to access or operate the account, or their cryptocurrency wallet with another User or third party'; s.8 'trading activity may be reviewed' before payouts and Trader Stage accounts (the Terms' 10.1 says it will be), and 'a 50% penalty will be applied to the profit withdrawable from the Trader's entitled 80%'. The rest is as read on 2026-12-24."
+        },
+        "trader_stage_1228": {
+          "doc": "Bitfunded help centre: Challenge & Trader Stage",
+          "url": "https://bitfunded.gitbook.io/support/introduction/challenge-and-trader-stage",
+          "read_on": "2026-12-28",
+          "doc_dated": null,
+          "read_via": "fetched by Claude for troid's owner on 2026-12-28 (sha256 of the page 01ade642e8949ff8, as on 2026-11-24): 'Traders in the Trader Stage must continue to adhere to the Maximum Daily Loss and Maximum Total Loss requirements … Any violation of these rules will result in the challenge being considered disqualified, requiring the trader to retake a new challenge.'"
+        },
+        "withdraw_1228": {
+          "doc": "Bitfunded help centre: How to withdraw?",
+          "url": "https://bitfunded.gitbook.io/support/common-questions/how-to-withdraw",
+          "read_on": "2026-12-28",
+          "doc_dated": null,
+          "read_via": "fetched by Claude for troid's owner on 2026-12-28 (sha256 of the page a672e7a95c42a20a): 'By default, the profit-sharing date is set to 30 days after your first trade', from 2 days to 60, and after a withdrawal 'the next Profit-sharing date to 30 days later by default'; on it 'All open trades will be automatically closed and settled'; at a loss it is 'rescheduled 7 days later'; Instant's first withdrawal at any time 'with no minimum profit requirement', '5% profit' from the second; no single pair 60% or more of net profit on Instant ('Instant Funding only'); 'Traders who reach or exceed $10,000 in cumulative profit will be required to complete a Know Your Customer (KYC) verification process before processing any further withdrawals'; 'each user can request a maximum of two (2) payouts every 30 days using same Challenge', with no exception for Instant; 'Users are allowed to move their Profit-Sharing Day up to three times within any 30-day period'; 'Once a withdrawal is marked as \"Approved\" on your Dashboard, it will proceed to a final review by the Risk Team'."
+        },
+        "home_1229": {
+          "doc": "Bitfunded home page: Challenge Plans",
+          "url": "https://www.bitfunded.com/",
+          "read_on": "2026-12-29",
+          "doc_dated": "2026-12-24",
+          "read_via": "fetched by Claude for troid's owner on 2026-12-29 and checked in a browser (no hash: the page carries new tracking codes at each fetch); its last change is dated 2026-12-24T05:40:23+00:00. The plan selector's tabs include '2 Steps', '1 Step', 'Express' and 'Instant'. Express: 'Base $5,000' '$39', 'Starter (Best Seller) $10,000' '$49', 'Skilled New $15,000' '$74', 'Intermediate $25,000' '$124', 'Advanced $50,000' '$249', 'Expert (Popular) $100,000' '$499', 'Apex $150,000' '$649'; every size's table: 'Profit Target' '9%', 'Max Daily Loss' '3%', 'Max Loss' '3%', 'Min Trading Days' '0', 'Max Leverage' '1:5', Trader Stage '3%' and '3%'. 2 Steps and 1 Step: the help centre's price for every size here (no $150,000 2 Steps). Instant: 'Kickstart $2,500' '$129', 'Base $5,000' '$249', 'Starter $10,000' '$449'. The tables are JSON in the page's scripts (uc_ue_table_elementor_\u2026): the cell a visitor sees is 'column_text'; 'title' is an editor's label and can differ. A banner image advertises a Christmas sale; no sale price is recorded. The site's /express/ page is the Day Trader Challenge, not the Express."
+        },
+        "challenge_type_1229": {
+          "doc": "Bitfunded help centre: Challenge Type",
+          "url": "https://bitfunded.gitbook.io/support/introduction/challenge-type",
+          "read_on": "2026-12-29",
+          "doc_dated": null,
+          "read_via": "fetched by Claude for troid's owner on 2026-12-29 (sha256 of the page's .md b8b2007e6af1b745): One Step Express 'Base 5,000 USDT $39', 'Starter 10,000 USDT $49', 'Skilled 15,000 USDT $74', 'Intermediate 25,000 USDT $124', 'Advanced 50,000 USDT $199', 'Expert 100,000 USDT $399', 'Apex 150,000 USDT $549'; One Step Evaluation 'Expert 100,000 USDT $999'; Two Steps Evaluation 'Expert 100,000 USDT $799', 'Apex 150,000 USDT $1,099'; Instant Funding Challenge 'Base 5,000 USDT $299', 'Kickstart 2,500 USDT 149$'."
+        },
+        "tou_1229": {
+          "doc": "Bitfunded Terms of Use",
+          "url": "https://www.bitfunded.com/terms-of-use/",
+          "read_on": "2026-12-29",
+          "doc_dated": "2026-12-08",
+          "read_via": "fetched by Claude for troid's owner on 2026-12-29 (no hash, as for the home page): 'Last updated: 8 December 2026'. 6.1 'Bitfunded offers the following products, among others: \u2026 (c) 1-Step Express Challenges \u2026 Each product is offered in the account sizes, Entry Fees and parameters published on the website and in the trader portal at the time of purchase'; 11.1 'Entry Fees are stated in USD or USDT on the website at the time of purchase'. The Terms name the website as www.bitfunded.com and the help centre as the User Guide. The trader portal needs a login and was not read."
         }
       },
       "fields": {
@@ -740,7 +820,8 @@
         "hold_cap": {
           "src": [
             "rtp_1018",
-            "rtp_1224"
+            "rtp_1224",
+            "rtp_1228"
           ],
           "section": "Bitfunded help centre \u2014 Restricted Trading Practices s.1"
         },
@@ -771,14 +852,16 @@
           "src": [
             "tou_1224"
           ],
-          "section": "Bitfunded Terms of Use 4.1(c), 4.2(a) (Restricted Jurisdictions, listed 'on the website or in the Rules'; troid found no list)"
+          "section": "Bitfunded Terms of Use 4.1(c), 4.2(a) (Restricted Jurisdictions, listed 'on the website or in the Rules'; troid found no list)",
+          "scope": "firm"
         },
         "trader_stage_rule": {
           "src": [
-            "trader_stage_1018",
-            "trader_stage_1224"
+            "trader_stage_1228",
+            "tou_1228"
           ],
-          "section": "Bitfunded help centre \u2014 Challenge & Trader Stage"
+          "section": "Bitfunded help centre \u2014 Challenge & Trader Stage; Terms of Use 7.3, 10.2, 23.2, sections 5 and 13",
+          "scope": "firm"
         },
         "floating_counts": {
           "src": [
@@ -803,6 +886,13 @@
           ],
           "section": "Bitfunded Terms of Use 4.1(c), 4.2(a) (Restricted Jurisdictions, listed 'on the website or in the Rules'; troid found no list)"
         },
+        "consistency_rule": {
+          "src": [
+            "faq_1228",
+            "withdraw_1228"
+          ],
+          "section": "Bitfunded FAQ; help centre \u2014 How to withdraw? (Instant Funding only)"
+        },
         "news_rule": {
           "src": [
             "rtp_1018",
@@ -825,6 +915,63 @@
             "rtp_1224"
           ],
           "section": "Bitfunded help centre \u2014 Restricted Trading Practices, Excessive Risk Concentration ('All In' Trading)"
+        },
+        "concentration_limit": {
+          "src": [
+            "rtp_1228"
+          ],
+          "section": "Bitfunded help centre \u2014 Restricted Trading Practices s.2, s.3",
+          "scope": "firm"
+        },
+        "payout_review": {
+          "src": [
+            "rtp_1228",
+            "withdraw_1228",
+            "tou_1228"
+          ],
+          "section": "Bitfunded help centre \u2014 Restricted Trading Practices s.5, s.8, How to withdraw?; Terms of Use 10.1, 10.2, 10.3, 10.4, 10.5",
+          "scope": "firm"
+        },
+        "payouts_note": {
+          "src": [
+            "faq_1228",
+            "withdraw_1228",
+            "rtp_1228",
+            "tou_1228"
+          ],
+          "section": "Bitfunded FAQ; help centre \u2014 How to withdraw?, Restricted Trading Practices s.4; Terms of Use 14.1, 14.4, 14.5",
+          "scope": "firm"
+        },
+        "kyc": {
+          "src": [
+            "tou_1228",
+            "withdraw_1228"
+          ],
+          "section": "Bitfunded help centre \u2014 How to withdraw?; Terms of Use 5.4",
+          "scope": "firm"
+        },
+        "earlier_challenges": {
+          "src": [
+            "tou_1228",
+            "tou_1018",
+            "tou_0923"
+          ],
+          "section": "Bitfunded Terms of Use 6.2, 6.3, 11.3, 12.3, 25.1, 25.2; its Terms before 8 December 2026",
+          "scope": "firm"
+        },
+        "prohibited_strategies": {
+          "src": [
+            "tou_1228"
+          ],
+          "section": "Bitfunded Terms of Use 9.1",
+          "scope": "firm"
+        },
+        "hold_counted": {
+          "src": [
+            "faq_1228"
+          ],
+          "section": "Bitfunded FAQ, What limits do I have to respect?",
+          "scope": "firm"
         }
       },
       "products": {
@@ -1219,10 +1366,10 @@
       "basis": "Terms of 2026-12-08, 4.2(a): residents of, or people located in, a jurisdiction listed as restricted on the website or in the Rules. troid found no such list on 2026-12-24.",
       "note": "Bitfunded's Terms bar people in places it lists as restricted (4.2). troid found no published list: ask Bitfunded before you buy."
     },
-    "restricted_countries_note": "No list in Terms (mod. 2026-03-24). 4(b): trader must comply with local law.",
+    "restricted_countries_note": "Terms of 2026-12-08, read 2026-12-28: 4.2(a) bars residents of, and people located in, a jurisdiction listed as restricted on the website or in the Rules; 4.1(c) requires that the law where the trader lives, or connects from, permits the use. troid found no published list on 2026-12-28.",
     "reset_settles_by_utc": "16:10",
-    "free_trial": "mentioned in Terms 5(b); not offered as of 23 Sep 2026 per owner",
-    "trader_stage_rule": "Any Trader Stage breach disqualifies the account; a new challenge is required.",
+    "free_trial": "none stated: the Terms of 2026-12-08, the FAQ, the help centre and the home page mention no free trial (read 2026-12-28)",
+    "trader_stage_rule": "Breaching the daily or the maximum loss limit, floating losses included, disqualifies the account automatically, and a new challenge is required. For any other breach of its Terms or Rules, Bitfunded may disqualify the account or act in proportion: a warning, a payout penalty, trades left out, or a payout reduced, withheld or cancelled. A serious or repeated breach can close every account of the trader and of any linked person, with a permanent ban (Terms 10.2). Any breach of section 5 of the Terms counts as one: a second profile; sharing, selling or transferring an account; trading one that isn't yours; buying one for someone else, or having someone buy yours; sharing a device, IP address, payment method or wallet with another trader to operate accounts; giving false details. A chargeback can also close every account, unless Bitfunded was first given 15 days to resolve it, and either the payment wasn't authorised or the account never arrived (section 13). Bitfunded can also end an account without a breach: at once for legal, security or payment-partner reasons; or, for any other reason, on notice, paying what is already validly earned and refunding the fee of a challenge not yet used (Terms 23.2). A disqualified account can't be reinstated, and a payout or fee refund not yet paid is forfeited.",
     "_conflicts_found": [
       {
         "topic": "Price of the $100,000 1-Step",
@@ -1261,7 +1408,7 @@
             "says": "3%"
           }
         ],
-        "troid": "9%, the help centre's figure; the Terms are silent on the Express"
+        "troid": "9%, the help centre's figure; the Terms set no target and leave it to the Rules (6.2)"
       },
       {
         "topic": "Instant Funding daily loss",
@@ -1301,38 +1448,50 @@
           }
         ],
         "troid": "$249, the price the home page's plan selector shows; the help centre's $299 is printed beside it",
-        "confirmed_on": "2026-10-18",
+        "confirmed_on": "2026-12-29",
         "confirmed_src": [
-          "home_1018",
-          "challenge_type_1018"
+          "home_1229",
+          "challenge_type_1229"
         ]
       },
       {
-        "topic": "Is the 1-Step Express sold?",
-        "logged": "2026-10-18",
+        "topic": "Price of the 1-Step Express above $25,000",
+        "logged": "2026-12-29",
         "sides": [
           {
-            "src": "challenge_type_1018",
+            "src": "home_1229",
+            "doc": "home page, Challenge Plans, Express tab",
+            "says": "on sale in seven sizes; $249 for $50,000, $499 for $100,000, $649 for $150,000"
+          },
+          {
+            "src": "challenge_type_1229",
             "doc": "help centre, Challenge Type, One Step Express table",
-            "says": "sold: Base $39 to Expert $399"
+            "says": "the same seven sizes; $199, $399 and $549 for those three"
           },
           {
-            "src": "trader_stage_1018",
-            "doc": "help centre, Challenge & Trader Stage, One Step Express Evaluation table",
-            "says": "its rules: 3% daily, 3% maximum, 9% target"
-          },
-          {
-            "src": "faq_1018",
-            "doc": "FAQ",
-            "says": "listed: '1-Step Express: profit target 9% \u00b7 max daily loss 3% \u00b7 max loss 3%'"
-          },
-          {
-            "src": "home_1018",
-            "doc": "home page, Challenge Plans",
-            "says": "not offered: the plan selector shows 2 Steps, 1 Step, Instant and Day Trader"
+            "src": "tou_1229",
+            "doc": "Terms of Use, 6.1",
+            "says": "the Express is among the products offered, at the fee 'published on the website and in the trader portal at the time of purchase'"
           }
         ],
-        "troid": "the Express's help-centre figures, unchanged; the plan selector where challenges are bought doesn't offer it, and the owner decides whether troid keeps it"
+        "troid": "$39 for the $5,000 account, the only Express price it uses; both pages give it. For the three larger accounts, plan on the home page's price, the higher, until Bitfunded confirms"
+      },
+      {
+        "topic": "How often Instant Funding pays out",
+        "logged": "2026-12-28",
+        "sides": [
+          {
+            "src": "faq_1228",
+            "doc": "FAQ, How often can I request a payout?",
+            "says": "'one payout a month from the start'"
+          },
+          {
+            "src": "withdraw_1228",
+            "doc": "help centre, How to withdraw?, Important Note",
+            "says": "'a maximum of two (2) payouts every 30 days using same Challenge', with no exception for Instant"
+          }
+        ],
+        "troid": "one a month: the stricter. The FAQ says the user guide counts where the two disagree: ask Bitfunded"
       }
     ],
     "_conflicts_note": "Conflicts between Bitfunded's own documents, one entry per rule. A side's 'src' is a key in provenance.sources (its URL and read date); a side without one names a document that is not a provenance source, with the read date rule_changes records for it. troid's compare prints every entry, each side with its document and read date, and the count. A disagreement between Bitfunded and troid's own earlier configuration is not a conflict here: the daily-basis correction (FAQ: initial balance) is in rule_changes.",
@@ -1342,6 +1501,12 @@
       "_note": "reset_utc in a form a page can compute with: the local time of the firm's daily reset and its IANA zone. Same source as reset_utc (provenance.fields.reset_utc). 00:00 UTC+8 is 16:00 UTC; the help centre says it takes effect by 00:10 UTC+8."
     },
     "concentration_penalty_wording": "payout penalty",
+    "concentration_limit": "All open positions count together: their combined exposure must stay below 65% of the account's available margin on a 2-Step or 1-Step, and below 55% on Instant Funding. From there the firm lists payout penalties, in steps from 50% to 70%. The majority of the margin in a single trade, fees included, is one of its examples of excessive concentration.",
+    "payout_review": "Bitfunded reviews the trading before it grants a Trader Stage account, which it can refuse over a breach, and before it pays a payout (Terms 10.1, 10.2). A withdrawal marked \"Approved\" still goes to a final review before it is paid (help centre, How to withdraw?). During a review Bitfunded may ask for explanations or documents, and not answering in full and in time can count as a breach (Terms 10.4). Repeated trading without a stop loss or take profit may be classed as excessive risk-taking (Restricted Trading Practices s.5). A restricted practice found at a payout review brings a 50% penalty on the profit the trader could withdraw, and the margin penalties can apply as well; repeated violations can bring further limits on the account or its payouts (Restricted Trading Practices s.8). A payout or fee refund paid because of fraud, a breach of section 5 of the Terms or a restricted practice must be repaid within 14 days of a written demand, and Bitfunded may take it from what it still owes (Terms 10.3). A review decision can be appealed once, in writing, within 7 days of being told of it (Terms 10.5).",
+    "kyc": "Bitfunded may ask at any time for proof of identity, address, age, source of funds and any wallet or payment method. It doesn't have to pay a payout or a fee refund until that is completed to its satisfaction, and may refuse if it isn't completed within 30 days of the request. The help centre requires it once cumulative profit reaches $10,000, before any further withdrawal.",
+    "earlier_challenges": "For a challenge bought before the Terms of 8 December 2026: a change to a product's price or parameters doesn't affect one already bought (Terms 11.3), except where legal, regulatory, security or integrity reasons require it (Terms 6.3), and targets, loss limits, leverage, instruments, profit split and other parameters follow the Rules at the time of purchase (Terms 6.2). On the fee refund, these Terms prevail over any earlier refund policy (Terms 12.3). An amendment to the Terms or the Rules takes effect when published or on the date it states; using the service after that counts as accepting it, and payouts already completed aren't affected (Terms 25.1, 25.2). The Terms don't say whether the restricted practices, payout limits and identity checks count as parameters fixed at purchase: ask Bitfunded in writing, and until it answers follow whichever rule is stricter, the older or the current. Two places the older Terms were stricter: a minimum of 5 trading days, on the 1-Step and on each stage of the 2-Step, and no change of strategy between the evaluation and the funded account.",
+    "prohibited_strategies": "more than one profile, or a shared account; hedging, including opposite positions on the same asset, in one account or across accounts; coordinated, copied or mirrored trading, between accounts, between traders or with any third-party account; bots, scripts, API automation or any other automated tool, unless permitted in writing; exploiting pricing errors, delayed or off-market prices, latency or malfunctions; high-frequency trading, tick-scalping, arbitrage, or any strategy aimed at exploiting the simulation rather than at genuine trading; purchased signals, third-party account management, pass-my-challenge services or anyone else trading the account; non-public information, front-running or market manipulation; going past the limits on margin, holding time or open positions, or closing fewer trades in a payout period than the Rules require (2, or 3 on Instant); and any other conduct Bitfunded reasonably considers abusive, against genuine trading or the spirit of the Rules, or harmful to it or to other traders",
+    "hold_counted": "in exact hours",
     "_offers_note": "Offers Bitfunded advertises that may end, each as troid read it on the date given. An offer is not a rule: nothing here changes a product's limits, price or leverage cap, and a field the firm's own pages don't state is null. Re-read an offer before any answer relies on it; an offer gone from the firm's pages is marked ended with the date troid saw it gone.",
     "offers_seen": [
       {
@@ -1394,7 +1559,7 @@
         "troid": "recorded as an offer that may end; no price or rule changes, since no public page states its terms"
       }
     ],
-    "payouts_note": "FAQ, read 2026-12-24: 2-Step, 1-Step and Express, up to 2 per 30 days on one challenge and 5 across challenges; one a month after 10 in total. Instant: one a month.",
+    "payouts_note": "2-Step, 1-Step and Express: up to 2 per 30 days on one challenge and 5 across challenges; one a month after 10 in total. Instant: one a month from the start (FAQ; the help centre's 2 per 30 days doesn't except Instant, so this is the stricter); the first at any time with no minimum profit, 5% profit required from the second payout onward. Every payout but Instant's first waits for the Profit-Sharing Day: by default 30 days after the first trade, then 30 days after each withdrawal; the trader can set it from 2 to 60 days, and move it up to three times in any 30 days. All open trades are closed that day, and it moves 7 days later if the account is at a loss. Each payout also needs closed trades in its period, 2, or 3 on Instant, each open at least 10 minutes (Restricted Trading Practices s.4). Any identity check asked for must be complete, and a payout goes only to a wallet in the trader's own name (Terms 14.1, 14.4). The account's balance is adjusted after each payout (Terms 14.5).",
     "min_closed_trades_instant": 3
   },
   "brightfunded": {
@@ -2906,7 +3071,7 @@
     "prohibited_notable": {
       "hedging_or_reverse_trading": "7.1(xiv). 'Reverse trading' is not defined. If it covers stop-and-reverse, troid-shadow-1's reverse-on-stop mechanism would be prohibited here. ASK SUPPORT.",
       "non_disparagement": "7.1(ix): trader agrees not to publicly dispute, challenge or criticize CFT in any public medium. A gag clause. Relevant to any CFT trader who repeats troid's rule analysis.",
-      "marketed_strategies": "7.1(iv)(3), same as Bitfunded 14(d)(v).",
+      "marketed_strategies": "7.1(iv)(3). Using third-party or marketed strategies to pass an evaluation is prohibited.",
       "same_household_device_ip": "7.1(viii). VPN use is at the user's own risk of IP collision.",
       "interview": "s.6: the firm may require a live video/voice/screen-share interview at any time as a condition of continuing or receiving a payout."
     },
