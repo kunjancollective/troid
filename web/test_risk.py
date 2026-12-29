@@ -409,7 +409,7 @@ if SINCE_102:
     differ = {(name, t) for (name, t), got in asked.items() if got != read(name, t)}
     known = {*itertools.product(["target_r", "risk_pct", "leverage"], ["", " "]), *itertools.product(["target_r"], ["0", "0.00", "-0"]), *itertools.product(TRADES, ["0x10"])}
     ok(f"of {len(texts)} texts in a trade's own numbers, size takes and refuses what ask troid does, as the same number, in each of the {len(TRADES)} both have, but for "
-       "a blank (left out there), 0 as a target (none there) and 0x10 (16 there), which stop it",
+       "a blank (left out there), 0 as a target (the entry there) and 0x10 (16 there), which stop it",
        asked and differ == known and all(asked[name, t] is not None for name in TRADES for t in READ), r.stderr or differ ^ known)
 else:
     print("     (a trade's own numbers aren't compared yet: ask troid checks them from kunjancollective/troid#102 on)")
