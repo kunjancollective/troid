@@ -153,6 +153,18 @@ layout at every width, the smallest TradingView draws) and one label cell, so th
 
 **The desk (redesigned 2026-09-25).** The logo becomes the account: the gauge is the mark's dot above two floors, drawn to scale, the dot at equity, the floors where the firm puts them, and a drop from the dot for the trade's loss at its stop; the dot keeps the signal blue for OK, turns `--warn` for REDUCE (the intended risk stays behind, faint) and `--bad` for BLOCK. Named state colours: `--ok`, `--reduce`, `--block`. Step cards fold to a one-line summary and say in words when their input stops the sizing. The breaker ladder gives each breaker a rung as far along as its adverse move; one far beyond the rest is stated, "→ 804.92%, off-scale", never drawn off the page. The fee bar splits the risk into the price move and the fees. Motion is transform and opacity only, from the motion tokens; nothing loops; reduced motion shows the end frame. Targets are 44 px (a step's summary, the entry chip). `web/public/desk2.js`, `web/templates/partials/_desk2.*`.
 
+**A firm's page (2026-12-29).** Two patterns, never mixed in one row. A figure is a row: its label at the start in `--dim`,
+its value at the end, both in Plex Mono, its source line under it; a value too long for its line fills it and reads from the
+start. Text is a name beside a reading column: the name in Plex Mono in a 220 px column (above the text at 760 px and under),
+the words in Inter 14/21. A rule longer than 200 characters (600 for an entry in the log) is a list, a sentence to a line and the parts of a list inside
+one under it; its words are firms.json's, every one and in order, and the clause a sentence is from is dimmed. The margin
+limit carries the firm's steps as a table, and names the products troid has none recorded for. Where a firm's documents
+disagree, each document has a line, what it says in Plex Mono in `--ink`, and what troid shows is the last, after a → in
+`--signal`; the compare sets them the same way. What changed is newest first, the latest day open, the days before it folded under their
+count: the only thing the page folds. "On this page" links every section and every named rule, above the rules and under
+the affiliate disclosure and link; each link is 32 px tall. No source line is folded or dropped for room.
+`backtest/gen_compare.py` (`render_firm`, `rule_items`, `steps_html`, `conflicts_html`), `web/templates/firm.html`.
+
 **Term and popover.** A term is its own trigger: every field label on the desk and every figure in its readout (the
 verdict's badge, the binding limit and the room, each cell's label, each breaker, the losses left) carries a dotted
 underline in its own ink, is reachable by Tab, and has a target of at least 24 px that stays off the input under it; no

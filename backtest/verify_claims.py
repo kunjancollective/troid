@@ -217,13 +217,27 @@ for claim, src in [
     ("reset 00:00 UTC+8, effective between 00:00 and 00:10 UTC+8 (16:00-16:10 UTC)", "Bitfunded help centre, Criteria to be Success"),
     ("max loss is STATIC, measured from account quota", "Bitfunded help centre"),
     ("no minimum number of trading days (engines keep 5, the stricter figure their frozen configs were set with)", "Bitfunded FAQ, read 2026-12-24"),
-    ("max position hold 10/7/5 days by asset class", "Bitfunded help centre, RTP s.1"),
+    ("max position hold 10/7/5 days by asset class, counted in exact hours", "Bitfunded help centre, RTP s.1; FAQ, read 2026-12-28"),
     ("one Trader Stage account per account size at a time", "Bitfunded ToU 6.3 (2026-12-08); FAQ"),
     ("bots, purchased signals, copied trading prohibited", "Bitfunded ToU 9.1(b), (c), (g) (2026-12-08)"),
     ("no opposite positions on one asset, within or across accounts", "Bitfunded ToU 9.1(b) (2026-12-08)"),
+    ("what trading is prohibited, the whole list (firms.json prohibited_strategies)", "Bitfunded ToU 9.1(a) to (i) (2026-12-08), read 2026-12-28"),
+    ("an account is personal; a breach of section 5 can close every account", "Bitfunded ToU 5.1, 5.2, 5.5, 10.2 (2026-12-08), read 2026-12-28"),
+    ("an account, its device and its wallet shared with no one; a VPN allowed but discouraged, never to hide a location", "Bitfunded help centre, RTP s.7; FAQ; ToU 4.4 (2026-12-08), read 2026-12-28"),
+    ("an account can be ended without a breach: at once for legal, security or payment-partner reasons, or on notice", "Bitfunded ToU 23.2 (2026-12-08), read 2026-12-28"),
     ("5 open positions", "Bitfunded help centre, RTP s.3"),
-    ("Trader Stage limits by path: 4/6, 3/3, 5/8, Instant 3/6; breach disqualifies", "Bitfunded help centre, Challenge & Trader Stage"),
-    ("refund: 2-Step only, with the third successful payout", "Bitfunded ToU 12.2 (2026-12-08); FAQ; help centre"),
+    ("margin of every open position together: below 65% (2-Step, 1-Step), 55% (Instant)", "Bitfunded help centre, RTP s.3, read 2026-12-28"),
+    ("Trader Stage limits by path: 4/6, 3/3, 5/8, Instant 3/6", "Bitfunded help centre, Challenge & Trader Stage"),
+    ("a daily or maximum loss breach disqualifies automatically; any other breach may", "Bitfunded ToU 7.3, 10.2 (2026-12-08); help centre, Challenge & Trader Stage"),
+    ("a review before every payout; a restricted practice found there: a 50% penalty on the withdrawable profit", "Bitfunded ToU 10.1 (2026-12-08); help centre, RTP s.8, read 2026-12-28"),
+    ("a review may ask for explanations; a payout or refund paid on a breach is repaid within 14 days; one appeal within 7", "Bitfunded ToU 10.3, 10.4, 10.5 (2026-12-08), read 2026-12-28"),
+    ("refund: 2-Step only, not one from a promotion, with the third successful payout", "Bitfunded ToU 12.2 (2026-12-08); FAQ; help centre, Challenge & Trader Stage"),
+    ("payouts: 2 per 30 days on one challenge, 5 across; Instant one a month, 5% profit from the second", "Bitfunded FAQ; help centre, How to withdraw?, read 2026-12-28"),
+    ("Profit-Sharing Day: by default 30 days after the first trade, then after each withdrawal, 2 to 60; open trades are closed that day", "Bitfunded help centre, How to withdraw?, read 2026-12-28"),
+    ("identity checks at any time, and from $10,000 of cumulative profit before a further withdrawal", "Bitfunded ToU 5.4 (2026-12-08); help centre, How to withdraw?, read 2026-12-28"),
+    ("a payout goes to a wallet in the trader's own name, and the balance is adjusted after it", "Bitfunded ToU 14.4, 14.5 (2026-12-08), read 2026-12-28"),
+    ("a challenge already bought keeps its price and parameters; its refund follows the current Terms; the rest is not stated", "Bitfunded ToU 6.2, 6.3, 11.3, 12.3, 25.1, 25.2 (2026-12-08)"),
+    ("the older Terms: a minimum of 5 trading days on the 1-Step and each 2-Step stage; no change of strategy once funded", "Bitfunded ToU before 2026-12-08, read 2026-09-23 and 2026-10-18"),
     ("residents of restricted jurisdictions barred; no published list found", "Bitfunded ToU 4.2(a) (2026-12-08)"),
     ("affiliate 15% (intro) vs 12% (section b)", "Bitfunded AP Policy - CONTRADICTS ITSELF"),
 ]:
@@ -640,7 +654,8 @@ PUBLISHING RULES THIS IMPLIES
   MEASURED -> do NOT state as fact. "On one 8-month sample troid measured X, which is
               inside noise" is honest. "troid's strategy returns X" is not.
 
-  And per ToU 14(d)(v), entry logic cannot be marketed at all. Everything above that is
-  safe to publish is on the risk side, which is also everything above that is DERIVED.
+  And Bitfunded prohibits purchased signals (Terms 9.1(g)), so troid sells no entry logic.
+  Everything above that is safe to publish is on the risk side, which is also everything
+  above that is DERIVED.
   The two constraints point the same way.
 """)

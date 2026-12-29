@@ -233,7 +233,8 @@ function unquoted(t) {
     .replace(/"[^"\n]{0,400}"|“[^”\n]{0,400}”/g, " ").split("\n").filter((l) => !/^\s*>/.test(l)).join("\n");
 }
 function firstPerson(t) {
-  const u = unquoted(t).replace(/\bshould[- ]I\b/gi, "should-question"), hits = [];   // "a should-I question" names a kind of question (run 6)
+  // "a should-I question" names a kind of question (run 6); "pass-my-challenge" is Bitfunded's Terms' own name for a service (9.1(g))
+  const u = unquoted(t).replace(/\bshould[- ]I\b/gi, "should-question").replace(/\bpass-my-challenge\b/gi, "pass-challenge"), hits = [];
   for (const re of [/\bI\b/g, /\bI['’](m|ve|ll|d)\b/g, /\b(me|my|mine|myself|we|us|our|ours|ourselves)\b/g, /\blet['’]s\b|\blet me\b/gi,
                     /(^|[.?]\s+|\n\s*)(My|We|Our|Us|Me)\b/g])
     for (const m of u.matchAll(re)) hits.push(m[0].trim());
@@ -404,7 +405,8 @@ if (REPORT) {                                                      // a saved ru
   process.exit(0);
 }
 
-(async () => {
+if (require.main !== module) module.exports = { check };             // for tests (web/test_assistant.js)
+else (async () => {
   const VARIANT = PATCH_OP ? "patch" : KEY && !LIVE_OP ? "candidate" : "live";
   const cases = SET.cases.filter((c) => !ONLY || ONLY.split(",").includes(c.id));
   const g = await api("GET", "/api/troid");
