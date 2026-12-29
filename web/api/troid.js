@@ -829,7 +829,7 @@ const OTHER_CRYPTO = ("0G 1000SATS 1INCH AAVE ACE ACH AERO AEVO AGIX AGLD AI16Z 
   "DEEP DEGEN DENT DEXE DGB DODO DOGECHAIN DOGS DOGWIFHAT DOLO DOT DRIFT DUSK DYDX DYM EDU EGLD EIGEN EIGENLAYER ELF ENA ENJ ENS EOS ETC ETHENA ETHEREUMCLASSIC ETHFI ETHW EUL FANTOM FARTCOIN FET FETCHAI " +
   "FIL FILECOIN FLOCK FLOKI FLOW FLR FLUID FLUX FORM FORTH FRAXSHARE FRAXSHARES FTM FXS GALA GHST GLM GLMR GMT GMX GNO GOAT GRASS GRIFFAIN GRT GTC HBAR HEDERA HFT HMSTR HNT HOOK HOT HUMA HYPER ICP ICX " +
   "ID IDEX ILV IMMUTABLE IMX INIT INJ INJECTIVE INTERNETCOMPUTER IO IOST IOTA IOTX IP JASMY JELLYJELLY JOE JST JTO JUP JUPITER KAIA KAITO KAS KASPA KAVA KBONK KCS KDA KDOGS KERNEL KFLOKI KITE KLAY KLUNC " +
-  "KMNO KNC KNEIRO KPEPE KSHIB KSM LAYER LAYERZERO LDO LEO LIDO LIDODAO LINEA LINK LISTA LITECOIN LPT LQTY LRC LSK LTC LUMIA LUNA LUNA2 LUNC MAGIC MAGICEDEN MAKER MAKERDAO MANA MANTA MANTLE MASK MATIC " +
+  "KMNO KNC KNEIRO KPEPE KSHIB KSM KUCOINSHARES LAYER LAYERZERO LDO LEO LIDO LIDODAO LINEA LINK LISTA LITECOIN LPT LQTY LRC LSK LTC LUMIA LUNA LUNA2 LUNC MAGIC MAGICEDEN MAKER MAKERDAO MANA MANTA MANTLE MASK MATIC " +
   "MAVIA MBOX ME MELANIA MERL METIS MEW MINA MKR MNT MOCA MOG MON MONERO MOODENG MORPHO MOVE MOVR MTL MUBARAK MYRO MYX NEAR NEIRO NEO NEWT NEXO NFP NIL NKN NMR NOT NOTCOIN NTRN NXPC OCEAN OKB OM OMNI " +
   "ONDO ONDOFINANCE ONE ONG ONT OP OPTIMISM ORCA ORDI OSMO OXT PANCAKESWAP PARTI PENDLE PENGU PEOPLE PEPE PEPECOIN PHA PHB PIPPIN PIXEL PLUME PNUT POL POLKADOT POLYGON POLYX POPCAT PORTAL POWR PROVE " +
   "PUFFER PUMP PUNDIX PYTH QNT QTUM QUICK RAY RAYDIUM RED RENDER RESOLV REZ RIF RLC RNDR ROCKETPOOL RON RONIN ROSE RPL RSR RUNE RVN SAFE SAGA SAHARA SAND SC SCR SCRT SEI SFP SHIB SHIB1000 SHIBA SHIBAINU " +
@@ -851,6 +851,7 @@ const CONTRACT_WORDS = new Set("PERP PERPS PERPETUAL PERPETUALS SWAP SPOT FUTURE
 const COIN_WORDS = new Set("COINS TOKEN TOKENS CRYPTO CRYPTOS CRYPTOCURRENCY ALTCOIN ALTCOINS MEMECOIN MEMECOINS STABLECOIN".split(" "));
 const CHAINS = new Set("ETHEREUM SOLANA TRON HYPERLIQUID CARDANO CHAIN NETWORK".split(" "));      // "Ethereum token" may be any coin on Ethereum; "ETH token" is ETH
 const COMPANY_WORDS = new Set("STOCK STOCKS SHARE SHARES EQUITY ETF INC CORP CORPORATION PLC LTD".split(" ")), DENIALS = new Set(["NOT", "NO", "NON", "ISN", "ISNT"]);
+const NOT_A_COIN = new RegExp(`(?:^| )(?!NOT TOKEN$)(?:NOT|NO|NON|ISNT|ISN T)(?: AN?)? (?:${[...COIN_WORDS].join("|")})`);      // "non-crypto", "isn't a coin"; "NOT token" is Notcoin
 const STOCK_VENUES = new Set("NASDAQ NASDAQGS NASDAQGM NASDAQCM XNAS NYSE XNYS NYSEAMERICAN AMEX ARCA NYSEARCA US BATS CBOE OTC LSE XETR FWB EURONEXT TSX ASX HKEX TSE NSE BSE SSE SZSE KRX COMEX NYMEX CBOT MINI TVC".split(" "));      // CME_MINI:ES1! and TradingView's TVC:GOLD among them
 const VENUES = new Set("BINANCE BINANCEUS BYBIT OKX COINBASE KRAKEN BITSTAMP BITFINEX GEMINI KUCOIN GATE GATEIO MEXC HTX HUOBI BITGET BINGX PHEMEX DERIBIT BITMEX BITFUNDED CRYPTOCAP".split(" "));
 const VENUE_COINS = new Set("HYPERLIQUID ASTER DYDX WOO JUPITER GMX DRIFT AEVO UNISWAP PANCAKESWAP SUSHI SUSHISWAP ORCA RAYDIUM CETUS VELODROME".split(" "));      // each a venue and a coin
@@ -869,7 +870,7 @@ function tierOf(name) {
 // tell; undefined where no asset is named (USDT, or "perp").
 function kindOf(text) {
   const ws = assetWords(text);
-  if (ws.some((w, i) => COMPANY_WORDS.has(w) && ws[i - 1] !== "FRAX")) return ws.some((w) => DENIALS.has(w)) ? null : "tradfi";
+  if (ws.some((w, i) => COMPANY_WORDS.has(w) && !["FRAX", "KUCOIN"].includes(ws[i - 1]))) return ws.some((w) => DENIALS.has(w)) ? null : "tradfi";
   if (text.includes(":")) {                                              // a venue before the pair (BINANCE:BTCUSDT), or what it is priced or settles in after it (BTC/USDT:USDT)
     const at = text.lastIndexOf(":"), before = text.slice(0, at), after = text.slice(at + 1), b = assetWords(before), a = assetWords(after);
     const names = a.some((w) => !PRICED_IN.has(w) && !CONTRACT_WORDS.has(w)), coin = a.length === 1 && ["BTC", "ETH", "BNB"].includes(a[0]);
@@ -881,19 +882,22 @@ function kindOf(text) {
     const kind = kindOf(before);                                         // two names (SUI, on Solana): they have to agree
     return kind === kindOf(after) ? kind : null;
   }
-  const s = text.replace(/(\.(P|PRO|ECN|RAW|CASH|R|M)|[12]!)[^\p{L}\p{N}]*$/u, "")      // TradingView's perpetual (BTCUSDT.P) and next futures contract (BTC1!), a broker's XAUUSD.r
+  const s = text.replace(/(\.(P|PRO|ECN|RAW|R|M)|(?<!BITCOIN|BTC)\.CASH|[12]!)[^\p{L}\p{N}]*$/u, "")      // TradingView's perpetual (BTCUSDT.P) and next futures contract (BTC1!), a broker's XAUUSD.r and US30.cash, never Bitcoin.cash
     .replace(/([A-Z0-9]+)[/_-](BTC|ETH|BNB)(?![\p{L}\p{N}])/gu, (pair, b) => ([PRICED_IN, CONTRACT_WORDS, VENUES].some((x) => x.has(b)) ? pair : b));      // SUI/BTC is SUI; KRW-BTC is BTC, and so is PERP_BTC_USDC
   const tiers = new Set(), said = [];
   for (const part of s.split(/[()[\]{}]+/)) {                            // what is in brackets is a second name, and has to be the same kind of asset: Bitcoin (BTC), Bitcoin Cash (BCH)
     if (joinedTier(assetWords(part))) { tiers.add(joinedTier(assetWords(part))); continue; }      // Doge Chain
     const all = assetWords(part).filter((w) => !CONTRACT_WORDS.has(w) && !EXPIRY.test(w)), own = all.filter((w) => !COIN_WORDS.has(w)), named = own.filter((w) => !PRICED_IN.has(w));
     said.push(...all.filter((w) => COIN_WORDS.has(w)));
+    if (own.filter((w, i) => i < 2 || !PRICED_IN.has(w)).join(" ") === "USD COIN") { tiers.add("minor"); continue; }      // USD Coin / TetherUS is USDC, not Coinbase's COIN
+    if (named.length && own.some((w, i) => i && PRICED_IN.has(w) && PRICED_IN.has(own[i - 1]) && (FIAT.includes(w) || FIAT.includes(own[i - 1])))) tiers.add("tradfi");      // BTC/USDT EUR/USD is a coin and a pair of currencies
     if (own.length > 0 && own.join("") !== "USD" && own.every((w) => w === "USD" || FIAT.includes(w))) tiers.add("tradfi");      // USD/JPY
     else if (named.length) (joinedTier(named) ? [joinedTier(named)] : named.map(tierOf)).forEach((x) => tiers.add(x));
     else if (own.some((w) => w !== "USD" && w !== "USDT")) tiers.add(tierOf(own[0]));                                             // USDC/USDT
   }
   const index = ws.includes("INDEX"), [kind] = tiers;
   if (tiers.size > 1 || (index && (said.length || (tiers.size && kind !== "tradfi")))) return null;     // the MOVE index isn't MOVE
+  if (said.length && NOT_A_COIN.test(ws.join(" "))) return null;
   if (!tiers.size) return !said.length ? undefined : said.some((w) => w !== "COINS") ? "crypto" : null;      // "crypto", but "coin" may be Coinbase's ticker
   // "Solana memecoin" is a coin on Solana, never SOL: of the ten only DOGE is a memecoin, and none is a stablecoin
   if (kind === "major" && said.some((w) => (/^(MEME|STABLE)/.test(w) ? !ws.some((x) => x.startsWith("DOGE")) : /^(TOKEN|ALT|CRYPTOS)/.test(w) && ws.some((x) => CHAINS.has(x))))) return "crypto";

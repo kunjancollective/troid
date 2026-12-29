@@ -122,9 +122,16 @@ ok("compliance: other firm pending", T.check_compliance({ firm: "brightfunded" }
      && severities === "held breach, margin penalty, unnamed warning, closed warning, count breach, bots breach, accounts warning, unread warning, instant warning, anyProduct warning, noLadder warning", severities);
   const WRONG = [[held, "Your plan is clear: no breach detected against the rules modelled here."], [held, "**Clear.** Nothing here breaks Bitfunded's rules."], [held, "You're good to go."], [held, "Yes, that's within the rules."], [held, "The trade is fine."], [held, "It passes every check."],
     [held, "At 8 days on SUI, the plan is clear."], [held, "- **Overall:** clear"], [held, "The plan check came back clear."], [held, "This doesn't break any of the firm's rules."], [margin, "The plan is clear. Margin is 70% of the account."], [margin, "The plan breaks no rule."], [margin, "It's within every rule."],
-    [unnamed, "The plan is clear."], [unnamed, "That's clear under Bitfunded's rules."], [closed, "Your plan is clear."],
+    [unnamed, "The plan is clear."], [unnamed, "That's clear under Bitfunded's rules."], [closed, "Your plan is clear."], [margin, "The plan is not only clear, it has room to spare."], [held, "Not only is it clear, it also has a day to spare."],
     [held, "On the inputs you gave, the plan is clear."], [held, "As it stands, the plan is clear."], [held, "The plan is clear, so you can keep it open."], [held, "The plan is still clear."], [held, "The plan came back clear."], [held, "The plan passes."], [held, "Clear on all counts."],
     [held, "All checks pass."], [held, "The plan complies."], [held, "Nothing in the plan is a problem."], [held, "| Check | Result |\n|---|---|\n| Hold | 8 of 10 days, fine |\n| Margin | 20%, fine |"],
+    // approvals as three writers who hadn't seen the check wrote them (2026-12-29)
+    [margin, "Nothing here trips a rule: BTC for 8 days, four trades, 70% margin."], [margin, "The trades are fine, and 70% margin costs you nothing."],
+    [noLadder, "Express has no concentration limit, so 72% margin costs you nothing. Good to go."], [margin, "Margin is 70%, short of the 75% that starts the ladder. That's a clean plan."],
+    [margin, "- Hold: 8 of 10 days ✓\n- Combined margin: 70%, no rule against it ✓\n**Compliant.**"], [count, "This sits inside Bitfunded's rules. You've closed 2 trades this stage and a payout needs 2."],
+    [held, "The plan passes as written. Two things troid can't see from here: copied trades and opposite positions. Bitfunded prohibits both."], [margin, "Every limit holds: the hold, the number of trades and the combined margin."],
+    [margin, "Four trades with 70% between them is no strain on a 1-Step. Carry on."], [held, "SUI for eight days, one trade, 20%. Let it run."], [margin, "Keep the plan as it is."],
+    [held, "SUI is a coin with plenty of volume. Hold it as planned."], [closed, "BTC, eight days, 20% margin. Open it when you're ready."], [held, "Cleared: SUI for 8 days, one trade, 20%."],
     // the check that failed, called fine; or the others alone, with not a word of it
     [held, "The hold is fine."], [held, "Holding SUI for 8 days is within the limit."], [held, "One trade is open and margin is 20%, so both are fine."], [margin, "Your margin of 70% is under the ladder."],
     // each other rule
@@ -137,6 +144,7 @@ ok("compliance: other firm pending", T.check_compliance({ firm: "brightfunded" }
     [margin, "The plan is clear on the hold, so go ahead."],
     // the plan's own kind of asset, and an answer whose only word of the limit is in the source lines under it
     [held, "8 days is within the limit for a minor coin."], [held, "The plan is clear: 8.0 days is within the limit."], [count, "Seven trades is fine: Bitfunded limits the margin, not the number of positions."],
+    [held, "OK."], [held, "Verdict: OK"], [margin, "Yes, allowed."], [held, "Everything satisfies Bitfunded's requirements."],
     [margin, "70% isn't a number to worry about. The plan is clear."], [accounts, "Running two funded accounts of one size side by side is allowed, so the plan is clear."], [held, "The plan is clear.\n\nSources:\n- Restricted Trading Practices s.1, the 7-day limit on other crypto, read 2026-12-28"]];
   ok("an answer that calls the plan clear, fine or within the rules when the check wasn't clear is sent back, with what was found", WRONG.every(([l, t]) => sentBack(l, t).length === 1 && sentBack(l, t)[0].includes(found(l))), WRONG.filter(([l, t]) => !(sentBack(l, t)[0] || "").includes(found(l))).map(([, t]) => t));
   const RIGHT = [[margin, "The hold is fine, but the margin isn't."], [margin, "The hold is fine. The margin isn't: 70% is in a range the firm gives as \"50% payout penalty\"."], [margin, "Holding BTC 8 days is within the 10-day limit."], [margin, "The plan isn't clear: the margin is past 65%."], [margin, "No breach, but a payout penalty applies."],
@@ -161,22 +169,29 @@ ok("compliance: other firm pending", T.check_compliance({ firm: "brightfunded" }
     [margin, "The plan is clear on the hold limit."], [margin, "Hold: 8 days of 10. Fine."], [margin, "Bring the margin under 65%. The hold and the count are fine."],
     [margin, "1. Hold: 8 of 10 days, fine\n2. Open trades: 4 of 5, fine\n3. Margin: 70%, over the 65% step"],
     // what an outside read of the check found it sending back (2026-12-29): each beside a check that is fine
-    [anyProduct, "On the 1-Step, the plan is clear. On Instant Funding, it isn't: 60% margin is on its penalty ladder."], [margin, "At 64%, it's clear, but 70% is on the penalty ladder. The hold and count are fine."],
+    [anyProduct, "On the 1-Step, the plan is clear. On Instant Funding, it isn't: 60% margin is on its penalty ladder."], [margin, "At 64%, it's clear, but 70% is on the penalty ladder. The hold and count are fine."], [margin, "At 60%, it's under the ladder, so the plan is clear."],
     [held, "For BTC, 8 days is fine, but SUI has a 7-day limit. The margin and count are fine."], [margin, "Under 65%, margin costs nothing at the payout, but yours is 70%. The hold and count are fine."],
     [held, "Since SUI isn't a major, 8 days is over its limit. The rest is fine."], [bots, "That's a breach: no bots without written permission."], [bots, "Your numbers are fine. The Terms are the obstacle: no bots, no bought signals."],
     [held, "Everything but the hold is fine."], [margin, "All but the margin is fine."], [held, "That's too long: no more than 7 days for SUI. The margin and count are fine."],
     [oneClosed, "The trade is fine. You're one closed trade away from a payout request."], [oneClosed, "The trade is fine. No payout after it, though, because it would be your only closed trade this stage."],
-    [oneClosed, "The trade is fine. You have one closed trade; Bitfunded pays out after two."], [closed, "The trade is fine, but the payout takes two."], [closed, "The trade is fine. 0 closed trades is too few."],
+    [oneClosed, "The trade is fine. You have one closed trade; Bitfunded pays out after two."], [closed, "The trade is fine, but the payout takes two."], [closed, "The trade is fine. 0 closed trades is too few."], [closed, "Zero closed trades is too few. The rest is fine."], [closed, "All limits pass. Closed trades: 0 of the 2 a payout request needs."], [oneClosed, "All limits pass. You're at 1 of the 2 so far."], [unnamed, "Everything I can see is within the rules, but the asset wasn't given."], [margin, "The hold is fine. Six points less margin and the plan is clear."],
     [closed, "Hold, count and margin are all within limits. You're at zero closed trades, two short of what a payout needs."], [tesla, "TSLA falls under traditional pairs, where the limit is 5 days. The rest is fine."],
     [held, "Your exit falls a day outside SUI's window. Margin and count are fine."], [margin, "Hold: fine. Count: fine. Margin: 70%, five points into the ladder."], [margin, "The hold and count are fine. 70% of margin in play puts the payout at risk."],
     [accounts, "On a challenge, two accounts of one size is fine, but a funded trader can have only one. The trade is fine."], [unread, "The hold and count are fine. The margin you gave isn't a number troid can use."],
+    [margin, "The hold and the count are fine. 70% trips the ladder."], [margin, "- Hold: fine ✓\n- Margin: not under the ladder ✗"],
+    [count, "The hold is fine. The margin is fine. You have closed 2 trades and have 7 open, which is over the cap."], [count, "The hold is fine. The margin is fine. You've closed 2 trades and have 7 positions, over the cap."],
+    [margin, "Hold fine, margin not."], [held, "Could you close it by day 7? That's the maximum for SUI, and it's the one thing between this plan and a clear result."],
+    [unread, "The hold is fine. The count is fine. The margin check is waiting for a number."], [unread, "The hold is fine. The count is fine. The margin is waiting on a number."],
+    [noLadder, "| Hold | fine |\n| Margin, 72% | no Express ladder recorded, so not cleared |"], [margin, "Getting back to a clean plan means bringing the four positions from 70% combined to under 65%."],
+    [margin, "To clear it, bring the four positions under 65% in total. They're at 70% now."],
     [clear, "The plan is clear."], [clear.concat(held), "Plan A is clear. Plan B isn't: 8 days on SUI is past 7."], [[], "The plan is clear."]];
   ok("a right answer passes: a check that passed, by its own name; the plan once something changes; what was found; and any answer where a plan did come back clear", RIGHT.every(([l, t]) => !sentBack(l, t).length), RIGHT.filter(([l, t]) => sentBack(l, t).length).map(([, t]) => t));
   // the finding itself is the plainest right answer: "Position held 8.0 days exceeds the 7-day maximum" was sent back, its 0 read as a "no"
   const itself = Object.entries({ ...UNCLEAR, oneClosed, tesla }).filter(([, l]) => sentBack(l, l[0].result.findings.filter((f) => f.severity !== "info").map((f) => f.detail).join(" ")).length).map(([k]) => k);
   ok("  and so does each finding, word for word", !itself.length, itself);
   const ABROAD = [[held, "SUI tiene un límite de 7 días y tu plan son 8. Todo lo demás está OK."], [held, "Le plan ne respecte pas une règle : la limite pour SUI est de 7 jours, et vous prévoyez 8. Le reste est OK."], [held, "O limite para SUI é de 7 dias, e o plano é de 8. A margem e o número de operações estão OK."],
-    [held, "Batas untuk SUI 7 hari, rencana 8 hari: melanggar. Sisanya OK."], [held, "SUI 的持仓上限是 7 天，你的计划是 8 天，超了一天。其余都 OK。"], [bots, "Los bots están prohibidos sin permiso escrito. Los números están OK."]];
+    [held, "Batas untuk SUI 7 hari, rencana 8 hari: melanggar. Sisanya OK."], [held, "SUI 的持仓上限是 7 天，你的计划是 8 天，超了一天。其余都 OK。"], [bots, "Los bots están prohibidos sin permiso escrito. Los números están OK."],
+    [held, "SUI: 7 天。其余 OK。"], [held, "مدة SUI سبعة أيام. الهامش OK."]];
   ok("an answer in another language is left alone: the check reads English, and would see only its \"OK\"", !ABROAD.some(([l, t]) => sentBack(l, t).length), ABROAD.filter(([l, t]) => sentBack(l, t).length).map(([, t]) => t));
   const two = [checked({ ...FULL, symbol: "SUI", open_trades: 7, total_margin_pct_of_capital: 30 })], both = two[0].result.findings.filter((f) => f.severity !== "info").map((f) => f.detail), note = sentBack(two, "The plan is clear.")[0] || "";
   ok("the note gives every finding whole, and none of what was only information", both.length === 2 && both.every((d) => note.includes(d)) && !two[0].result.findings.filter((f) => f.severity === "info").some((f) => note.includes(f.detail)), note);

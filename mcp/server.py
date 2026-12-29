@@ -195,7 +195,7 @@ OTHER_CRYPTO = ("0G 1000SATS 1INCH AAVE ACE ACH AERO AEVO AGIX AGLD AI16Z AIOZ A
                 "GHST GLM GLMR GMT GMX GNO GOAT GRASS GRIFFAIN GRT GTC HBAR HEDERA HFT HMSTR HNT HOOK HOT HUMA HYPER ICP ICX ID "
                 "IDEX ILV IMMUTABLE IMX INIT INJ INJECTIVE INTERNETCOMPUTER IO IOST IOTA IOTX IP JASMY JELLYJELLY JOE JST JTO JUP "
                 "JUPITER KAIA KAITO KAS KASPA KAVA KBONK KCS KDA KDOGS KERNEL KFLOKI KITE KLAY KLUNC KMNO KNC KNEIRO KPEPE KSHIB "
-                "KSM LAYER LAYERZERO LDO LEO LIDO LIDODAO LINEA LINK LISTA LITECOIN LPT LQTY LRC LSK LTC LUMIA LUNA LUNA2 LUNC "
+                "KSM KUCOINSHARES LAYER LAYERZERO LDO LEO LIDO LIDODAO LINEA LINK LISTA LITECOIN LPT LQTY LRC LSK LTC LUMIA LUNA LUNA2 LUNC "
                 "MAGIC MAGICEDEN MAKER MAKERDAO MANA MANTA MANTLE MASK MATIC MAVIA MBOX ME MELANIA MERL METIS MEW MINA MKR MNT "
                 "MOCA MOG MON MONERO MOODENG MORPHO MOVE MOVR MTL MUBARAK MYRO MYX NEAR NEIRO NEO NEWT NEXO NFP NIL NKN NMR NOT "
                 "NOTCOIN NTRN NXPC OCEAN OKB OM OMNI ONDO ONDOFINANCE ONE ONG ONT OP OPTIMISM ORCA ORDI OSMO OXT PANCAKESWAP PARTI "
@@ -227,6 +227,7 @@ CONTRACT_WORDS = set("PERP PERPS PERPETUAL PERPETUALS SWAP SPOT FUTURE FUTURES C
 COIN_WORDS = set("COINS TOKEN TOKENS CRYPTO CRYPTOS CRYPTOCURRENCY ALTCOIN ALTCOINS MEMECOIN MEMECOINS STABLECOIN".split())
 CHAINS = set("ETHEREUM SOLANA TRON HYPERLIQUID CARDANO CHAIN NETWORK".split())      # "Ethereum token" may be any coin on Ethereum; "ETH token" is ETH
 COMPANY_WORDS, DENIALS = set("STOCK STOCKS SHARE SHARES EQUITY ETF INC CORP CORPORATION PLC LTD".split()), {"NOT", "NO", "NON", "ISN", "ISNT"}
+NOT_A_COIN = re.compile(rf"(?:\A| )(?!NOT TOKEN\Z)(?:NOT|NO|NON|ISNT|ISN T)(?: AN?)? (?:{'|'.join(COIN_WORDS)})")      # "non-crypto", "isn't a coin"; "NOT token" is Notcoin
 STOCK_VENUES = set("NASDAQ NASDAQGS NASDAQGM NASDAQCM XNAS NYSE XNYS NYSEAMERICAN AMEX ARCA NYSEARCA US BATS CBOE OTC LSE XETR FWB EURONEXT "
                    "TSX ASX HKEX TSE NSE BSE SSE SZSE KRX COMEX NYMEX CBOT MINI TVC".split())      # CME_MINI:ES1! and TradingView's TVC:GOLD among them
 VENUES = set("BINANCE BINANCEUS BYBIT OKX COINBASE KRAKEN BITSTAMP BITFINEX GEMINI KUCOIN GATE GATEIO MEXC HTX HUOBI BITGET BINGX PHEMEX "
@@ -267,7 +268,7 @@ def _kind_of(text):
     """One asset as it was written: major, minor or tradfi; "crypto" where it is a coin and nothing says which; "unsure"; None where
     troid can't tell; NOTHING where no asset is named."""
     ws = _asset_words(text)
-    if any(w in COMPANY_WORDS and not (i and ws[i - 1] == "FRAX") for i, w in enumerate(ws)):
+    if any(w in COMPANY_WORDS and not (i and ws[i - 1] in ("FRAX", "KUCOIN")) for i, w in enumerate(ws)):
         return None if DENIALS & set(ws) else "tradfi"
     if ":" in text:                          # a venue before the pair (BINANCE:BTCUSDT), or what it is priced or settles in after it (BTC/USDT:USDT)
         before, after = text.rsplit(":", 1)
@@ -285,7 +286,8 @@ def _kind_of(text):
             return _kind_of(after)
         kind = _kind_of(before)              # two names (SUI, on Solana): they have to agree
         return kind if kind == _kind_of(after) else None
-    s = re.sub(r"(\.(P|PRO|ECN|RAW|CASH|R|M)|[12]!)[\W_]*\Z", "", text)      # TradingView's perpetual (BTCUSDT.P) and next futures contract (BTC1!), a broker's XAUUSD.r
+    # TradingView's perpetual (BTCUSDT.P) and next futures contract (BTC1!), a broker's XAUUSD.r and US30.cash, never Bitcoin.cash
+    s = re.sub(r"(\.(P|PRO|ECN|RAW|R|M)|(?<!BITCOIN)(?<!BTC)\.CASH|[12]!)[\W_]*\Z", "", text)
     s = re.sub(r"([A-Z0-9]+)[/_-](BTC|ETH|BNB)(?![^\W_])", lambda m: m[0] if m[1] in PRICED_IN | CONTRACT_WORDS | VENUES else m[1], s)      # SUI/BTC is SUI; KRW-BTC is BTC, and so is PERP_BTC_USDC
     tiers, said = set(), []
     for part in re.split(r"[()[\]{}]+", s):  # what is in brackets is a second name, and has to be the same kind of asset: Bitcoin (BTC), Bitcoin Cash (BCH)
@@ -296,6 +298,11 @@ def _kind_of(text):
         own = [w for w in ws if w not in COIN_WORDS]
         named = [w for w in own if w not in PRICED_IN]
         said += [w for w in ws if w in COIN_WORDS]
+        if [w for i, w in enumerate(own) if i < 2 or w not in PRICED_IN] == ["USD", "COIN"]:                 # USD Coin / TetherUS is USDC, not Coinbase's COIN
+            tiers.add("minor")
+            continue
+        if named and any({a, b} <= PRICED_IN and {a, b} & set(FIAT) for a, b in zip(own, own[1:])):      # BTC/USDT EUR/USD is a coin and a pair of currencies
+            tiers.add("tradfi")
         if own and own != ["USD"] and all(w == "USD" or w in FIAT for w in own):                             # USD/JPY
             tiers.add("tradfi")
         elif named:
@@ -304,6 +311,8 @@ def _kind_of(text):
             tiers.add(_tier_of(own[0]))
     index, kind = "INDEX" in _asset_words(text), next(iter(tiers), NOTHING)
     if len(tiers) > 1 or (index and (said or kind not in ("tradfi", NOTHING))):                              # the MOVE index isn't MOVE
+        return None
+    if said and NOT_A_COIN.search(" ".join(_asset_words(text))):
         return None
     if said and kind == NOTHING:             # "crypto", but "coin" may be Coinbase's ticker
         return "crypto" if set(said) - {"COINS"} else None
