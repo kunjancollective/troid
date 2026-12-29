@@ -226,11 +226,12 @@ ISO.forEach(([pct, next, x], i) => {
   const PY4 = PY.slice(0, PY.indexOf("out = []")) + `
 T = dict(side=1, entry=60000, stop=58800, targetR=2, riskPct=0.5, capPct=35, lev=5, mode="cross")
 def desk(f, p, a):
-    d = M.model(f, p, dict(T, quota=a["quota"], equity=a["equity"], daystart=a["day_start"], hwm=a.get("high_water_mark", ""), hirollover=a.get("high_at_rollover", "")))
-    return {k: d.get(k) for k in ("v", "dF", "ddF", "dB", "ddB", "eff", "qty", "loss", "left", "dd_loosest", "hwm_raised", "hi_raised")}
+    d = M.model(f, p, dict(T, **a.get("x", {}), quota=a["quota"], equity=a["equity"], daystart=a["day_start"], hwm=a.get("high_water_mark", ""), hirollover=a.get("high_at_rollover", "")))
+    return {k: d.get(k) for k in ("v", "dF", "ddF", "dB", "ddB", "eff", "qty", "loss", "left", "dd_loosest", "hwm_raised", "hi_raised", "margin", "used", "ddist", "ddist_none", "fdist", "fdist_none")}
 print(json.dumps([[f, p, M.rules(f, p), [desk(f, p, a) for a in json.loads(sys.argv[1])]] for f, p in M.offered()]))
 `;
-  const model = JSON.parse(execFileSync("python3", ["-c", PY4, JSON.stringify(ACCOUNTS)], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26 })), off = [], met = { v: {}, loosest: 0, hwm: 0, hi: 0 };
+  const ask = (accounts) => JSON.parse(execFileSync("python3", ["-c", PY4, JSON.stringify(accounts)], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26 }));
+  const model = ask(ACCOUNTS), off = [], met = { v: {}, loosest: 0, hwm: 0, hi: 0 };
   const near = (a, b, t) => (a == null || b == null ? a == b : Math.abs(a - b) < t);
   for (const [firm, product, rule, want] of model) want.forEach((d, i) => {
     const a = { firm, product, ...ACCOUNTS[i] }, b = RC("check_budget", a, "live"), t = RC("size_trade", { ...a, ...TRADE }, "live");
@@ -241,7 +242,22 @@ print(json.dumps([[f, p, M.rules(f, p), [desk(f, p, a) for a in json.loads(sys.a
       && Object.entries(says).every(([w, yes]) => r.notes.filter((x) => x.startsWith(w)).length === +yes)) && t.verdict === d.v && near(t.quantity, d.qty, 1e-6) && near(t.risk, d.loss, 0.006) && near(t.losses_remaining, d.left, 0.5))) off.push([a, d, b, t.verdict, t.quantity]);
   });
   ok(`ask troid's floors, room, verdict and size are the audit model's on each of the ${model.length} products, ${ACCOUNTS.length} accounts each, and it says so where a high was raised or the loosest reading used`,
-     !off.length && model.length >= 16 && ["OK", "REDUCE", "BLOCK"].every((v) => met.v[v] > 50) && met.loosest === ACCOUNTS.length * model.filter(([, , rule]) => rule.dd == null).length && met.hwm > 20 && met.hi > 50, off.length ? [off.length, off[0]] : met); }
+     !off.length && model.length >= 16 && ["OK", "REDUCE", "BLOCK"].every((v) => met.v[v] > 50) && met.loosest === ACCOUNTS.length * model.filter(([, , rule]) => rule.dd == null).length && met.hwm > 20 && met.hi > 50, off.length ? [off.length, off[0]] : met);
+  // and on balances with cents in them, where a daily limit that is a share of the day start (Crypto Fund Trader's) leaves a room that
+  // isn't a whole number of cents: each figure size_trade works out from the room is the model's own, to the last place it shows.
+  // Until 2026-12-29 it worked from the room to the cent, and counted a loss too many or cut a trade the desk doesn't
+  const c2 = (x) => Math.round(x * 100) / 100, CENTS = [], apart = [], seen = { v: {}, fractions: 0, whole: 0 };
+  for (const quota of [2500, 10000, 50000]) for (const [start, lost] of [[1.127368, 0], [1.04612, 0], [1.012017, 0], [0.988404, 0], [1.119576, 0.013172], [1.045672, 0.034444], [0.997128, 0.021336], [1.08262, 0.043304]])
+    for (const [risk_pct, budget_cap_pct, leverage, margin_mode] of [[0.5, 60, 1, "cross"], [1, 25, 5, "isolated"], [1, 20, 5, "cross"], [2, 35, 2, "isolated"]]) { const day_start = c2(quota * start);
+      CENTS.push({ quota, equity: c2(quota * (start - lost)), day_start, high_water_mark: day_start, high_at_rollover: day_start, trade: { ...TRADE, risk_pct, budget_cap_pct, leverage, margin_mode }, x: { riskPct: risk_pct, capPct: budget_cap_pct, lev: leverage, mode: margin_mode } }); }
+  const shown = (got, want, places) => (want == null ? got == null : Math.abs(got - want) <= 0.5 * 10 ** -places + 1e-9);
+  for (const [firm, product, , want] of ask(CENTS)) want.forEach((d, i) => { const { trade, x, ...account } = CENTS[i], t = RC("size_trade", { firm, product, ...account, ...trade }, "live"), sized = d.v !== "BLOCK";
+    const to = (e) => ((t.circuit_breakers || []).find((c) => e.test(c.event)) || {}).adverse_move_pct;
+    seen.v[d.v] = (seen.v[d.v] || 0) + 1; seen[Math.abs(d.eff - c2(d.eff)) > 1e-6 ? "fractions" : "whole"]++;
+    const wrong = [["verdict", t.verdict === d.v], ["room", shown(t.effective_budget, d.eff, 2)], ["risk", shown(t.risk, d.loss, 2)], ["quantity", shown(t.quantity, d.qty, 6)], ["margin", shown(t.margin, d.margin, 2)], ["share of the budget", shown(t.consumes_pct_of_budget, d.used, 2)],
+      ["losses left", !sized || t.losses_remaining === d.left], ["daily distance", !sized || d.ddist_none || shown(to(/^daily limit$/), d.ddist, 2)], ["floor distance", !sized || d.fdist_none || shown(to(/floor$/), d.fdist, 2)], ["cut", !sized || (d.v === "REDUCE") === t.notes.some((n) => /^cut from/.test(n))]].filter(([, right]) => !right).map(([what]) => what);
+    if (wrong.length) apart.push([firm, product, CENTS[i], wrong, d, t.verdict, t.losses_remaining, t.quantity]); });
+  ok(`  and sizes from the room itself: on ${CENTS.length} accounts and trades with cents in them, on each product, each figure is the model's to the last place shown`, !apart.length && seen.fractions > 150 && seen.whole > 500, apart.length ? [apart.length, apart[0]] : seen); }
 // --- the margin rule: Bitfunded counts every open position together (the owner's card, 2026-12-28). ask troid's check and the
 // MCP server's read the same plan the same way, both as the firm's page says (its steps are written out here, from Restricted
 // Trading Practices s.2, not read from firms.json), and the server's rule sentences are firms.json's, word for word

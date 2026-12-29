@@ -196,6 +196,47 @@ ok("explain_rule unknown", /unknown topic/.test(T.explain_rule({ topic: "moon" }
   ok("a high the product doesn't use changes nothing and gets no note, however low: both tools, live, candidate and patch", !unused.length, unused); }
 
 
+// --- a trade is sized from the room itself, as troid's desk and audit/model.py size it, and every figure is still shown to the cent.
+// Crypto Fund Trader's daily limit is a share of the day start, so its room is often not a whole number of cents; until 2026-12-29
+// size_trade worked from the room to the cent. One case for each thing worked out from the room, the figures audit/model.py's
+{ const run = handler._runTool, J = JSON.stringify, V = ["live", "candidate", "patch"], asked = [];
+  const TRADE = { firm: "crypto_fund_trader", product: "1phase", quota: 2500, side: "long", entry: 100, stop: 98.5, leverage: 1, risk_pct: 0.5, budget_cap_pct: 60, margin_mode: "cross" };
+  const sized = (name, x, holds) => { const a = { ...TRADE, ...x }, got = V.map((v) => run("size_trade", a, v)); asked.push(a);
+    ok(name + ": live, candidate and patch", got.every(holds), got.map((r) => [r.verdict, r.reasons, r.effective_budget, r.risk, r.quantity, r.consumes_pct_of_budget, r.losses_remaining, r.circuit_breakers, r.notes])); };
+  const day = (start, equity = start) => ({ equity, day_start: start, high_water_mark: start }), says = (r, re) => r.notes.filter((t) => re.test(t));
+  const to = (r, event) => r.circuit_breakers.find((c) => c.event === event).adverse_move_pct, row = (r, step) => r.working.find((w) => w.step === step).value;
+
+  // the losses left: the room is $112.7368 and the loss $14.0921, so the 8th lands exactly on the limit, which fails the account
+  sized("CFT 1-Phase, $2,500 at $2,818.42: room $112.74 and risk $14.09, as shown before, and 7 losses fit (until then 8)", { equity: 2818.42, high_water_mark: 2818.42 },
+    (r) => r.verdict === "OK" && r.daily_budget === 112.74 && r.effective_budget === 112.74 && r.risk === 14.09 && r.loss_at_stop === 14.09 && r.quantity === 9.007343 && r.losses_remaining === 7 && r.loss_that_reaches_limit === 8
+      && row(r, "losses left") === 7 && J(says(r, /at this size/)) === '["7 losses at this size fit, this one included; the 8th reaches the daily loss limit"]');
+  sized("CFT 2-Phase, $10,000 at $10,120.17, 1% risk: 4 losses fit (until then 5)", { product: "2phase", quota: 10000, ...day(10120.17), risk_pct: 1 }, (r) => r.effective_budget === 506.01 && r.losses_remaining === 4 && /the 5th reaches/.test(says(r, /at this size/)));
+  // the cap: 1% of equity is 25% of a 4% room, so a day that has lost nothing isn't cut
+  sized("1% risk and a 25% cap at $2,615.30: OK at $26.15 (until then REDUCE, \"cut from 26.15 to 26.15\")", { ...day(2615.3), risk_pct: 1, budget_cap_pct: 25 },
+    (r) => r.verdict === "OK" && r.effective_budget === 104.61 && r.risk === 26.15 && r.quantity === 16.716389 && !says(r, /^cut from/).length);
+  sized("the same on the Instant at $5,040.03: OK at $50.40 (until then REDUCE)", { product: "instant", quota: 5000, ...day(5040.03), risk_pct: 1, budget_cap_pct: 25 }, (r) => r.verdict === "OK" && r.risk === 50.4 && r.quantity === 32.214699 && !says(r, /^cut from/).length);
+  sized("a cap under the risk by less than a cent cuts it: REDUCE at $2,766.01 after a day begun at $2,798.94 (until then OK)", { ...day(2798.94, 2766.01), risk_pct: 1, budget_cap_pct: 35 },
+    (r) => r.verdict === "REDUCE" && r.effective_budget === 79.03 && r.risk === 27.66 && r.quantity === 17.679411 && says(r, /^cut from 27\.66 to 27\.66/).length === 1);
+  sized("the share of the budget used: 39.95% of $34.2968 (until then 39.94%)", day(2818.42, 2739.98), (r) => r.verdict === "OK" && r.effective_budget === 34.3 && r.consumes_pct_of_budget === 39.95 && row(r, "budget used") === "39.95%");
+  sized("the distance to the daily limit: 12.49% (until then 12.50%)", day(2818.42, 2818.22), (r) => to(r, "daily limit") === 12.49 && row(r, "daily-limit distance") === "12.49%");
+  sized("the distance to the floor, on an account size with cents in it: 18.72% (until then 18.71%)", { quota: 2500.55, equity: 2500.05, day_start: 2500.05, high_water_mark: 2500.55 }, (r) => r.dd_budget === 149.53 && to(r, "trailing floor") === 18.72 && row(r, "trailing floor distance") === "18.72%");
+  // on isolated margin the exchange takes the position's own margin: $112.7387 is more than the $112.7368 left, $104.6116 less than $104.612
+  sized("isolated, a margin a fifth of a cent over the room: losing it fails the account too (until then \"before the floor\")", { ...day(2818.42), entry: 60000, stop: 58538.55, leverage: 5, margin_mode: "isolated" },
+    (r) => r.margin === 112.74 && J(says(r, /^isolated/)) === '["isolated: exchange liquidates at 19.6% for the position\'s own margin, and that loss reaches the daily limit: the account fails too"]');
+  sized("  and one just under it doesn't", { ...day(2615.3), stop: 97.5642, leverage: 5, margin_mode: "isolated" }, (r) => r.margin === 104.61 && J(says(r, /^isolated/)) === '["isolated: exchange liquidates at 19.6% for the position\'s own margin, before the floor"]');
+  // no budget left: under half a cent is still room, as on the desk. A third of a cent past the limit isn't, nor is an account exactly
+  // at it, where float arithmetic alone would leave something above zero in each of the three
+  const spent = (r) => r.verdict === "BLOCK" && r.effective_budget === 0 && J(r.reasons) === '["no budget left — daily loss limit already breached"]' && !("quantity" in r);
+  sized("$0.0004 left is REDUCE, at $0.00 of risk (until then BLOCK)", day(2818.51, 2705.77), (r) => r.verdict === "REDUCE" && r.effective_budget === 0 && r.risk === 0 && r.losses_remaining === 1);
+  sized("  $0.0032 past the limit is BLOCK, as before", day(2818.42, 2705.68), (r) => r.verdict === "BLOCK" && J(r.reasons) === '["no budget left — daily loss limit already breached"]');
+  for (const [product, quota, equity, day_start, high_water_mark] of [["1phase", 50000, 50066.16, 52152.25, 53058.25], ["2phase", 10000, 10077.03, 10607.4], ["instant", 10000, 10403.28, 10836.75]])
+    sized(`  exactly at the limit is BLOCK, as before: ${product} at $${equity.toLocaleString("en-US")}`, { product, quota, equity, day_start, high_water_mark }, spent);
+  // the room itself stays inside: what a tool returns goes to the model, which could quote it
+  const cents = ["daily_floor", "daily_budget", "dd_floor", "dd_budget", "effective_budget", "crossover_equity"], room = (a) => String(+(a.equity - (a.day_start || a.equity) * (a.product === "2phase" ? 0.95 : 0.96)).toFixed(4));
+  const leaks = asked.flatMap((a) => V.flatMap((v) => ["check_budget", "size_trade"].map((tool) => [tool, v, a, run(tool, a, v)]))).filter(([, , a, r]) => Object.keys(r).some((k) => k.startsWith("_"))
+    || cents.some((k) => r[k] !== null && r[k] !== Math.round(r[k] * 100) / 100) || (/\.\d{3,}$/.test(room(a)) && J(r).includes(room(a))));
+  ok(`no result carries the unrounded room, or anything else size_trade works from: both tools, live, candidate and patch, the ${asked.length} accounts above`, !leaks.length && room(asked[0]) === "112.7368", leaks[0]); }
+
 // --- section 4: provenance in tool output, leverage bands, reset text
 r = T.size_trade({ firm: "bitfunded", product: "1step", quota: 100000, equity: 96000, day_start: 96000, side: "short", entry: 77872, stop: 77872 * 1.003 });
 ok("sources: every rule used is listed", r.sources.map((x) => x.rule).join("|") === "daily 4%|daily basis (initial)|max 6%|drawdown type (static)|fee 0.04% per side|leverage cap 5×|floating losses count toward the daily and maximum loss (Bitfunded)", r.sources);
