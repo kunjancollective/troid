@@ -25,6 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from bars_check import BAR, check, when  # noqa: E402
+from volume_compare import compare, said  # noqa: E402
 
 ASSETS = ("BTC", "ETH", "SOL", "HYPE", "ZEC")
 MONTH = 180                                                    # 30 days of 4-hour bars
@@ -103,6 +104,7 @@ def reservoir():
                 print("  venues of the five:", sorted(set(table.filter(five(table))["dex"].to_pylist()), key=str))
         for b in table.filter(five(table)).to_pylist():
             rows[b["coin"]].append((int(b[clock].timestamp()), *(num(b[k]) for k in ("open", "high", "low", "close", "volume"))))
+    volume = {}
     for a, r in rows.items():
         if not r:
             print(f"  {a:5} no rows")
@@ -112,10 +114,21 @@ def reservoir():
         for x in r:
             by.setdefault(x[0] - x[0] % BAR, []).append(x)
         bars = [(t, g[0][1], max(x[2] for x in g), min(x[3] for x in g), g[-1][4], sum(x[5] for x in g)) for t, g in sorted(by.items())]
+        volume[a] = {b[0]: b[5] for b in bars}
         c = check(bars, start, end)
         gap, after = max((b - a, a) for a, b in zip(at, at[1:]))
         print(f"  {a:5} {c['got']} of {c['asked']} 4-hour bars, {c['missing']} missing, {len(at) - len(set(at))} repeated minutes, {len(set(at))} of {(end - start) // 60} minutes have a trade, "
               f"longest stretch without one {gap // 60 - 1} min after {when(after)}, {c['flat']} flat, about ${c['traded'] / 30:,.0f} traded a day; " + ("; ".join(c["problems"][:3]) or ("clean" if len(at) == len(set(at)) else "minutes repeated")))
+    print(f"\nThe two volume levels on Binance.US's prices, {when(start)} to {when(end)} UTC: drawn with its own volume, and with Hyperliquid's")
+    for a, v in volume.items():
+        bars = binance_us(a, start, end)
+        c = check(bars, start, end)
+        if c["problems"]:
+            print(f"  {a:5} not compared: {'; '.join(c['problems'][:3])}")
+            continue
+        for kind, drawn in compare(bars, v).items():
+            print(f"  {a:5} {kind:16} {said(drawn)}")
+        time.sleep(0.5)
 
 
 # asked once, with no key: only whether they answer from here
