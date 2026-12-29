@@ -7,7 +7,8 @@
 // And what comes next past the stop on isolated margin (2026-12-28), named the same by ask troid, the MCP server and the desk
 // skill's script (risk.py); web/test_desk.py holds the desk's own note to it.
 // And Bitfunded's margin rule (2026-12-28): ask troid's check and the MCP server count every open position together, and the
-// server's rule sentences are firms.json's.
+// server's rule sentences are firms.json's. A trade whose own margin is already on one of its steps: ask troid's size_trade says
+// so (2026-12-29) on the trades the MCP server's blocks.
 //   node web/test_fee_parity.js
 "use strict";
 const path = require("path");
@@ -209,6 +210,7 @@ size = lambda p, e, stop, risk, lev, side="short", entry=77872: S.size_trade(100
 print(json.dumps({"plans": [S.check_compliance(profile=p, margin_pct_of_capital=m, open_trades=o, total_margin_pct_of_capital=t) for p, m, o, t in plans],
                   "topics": {t: S.explain_rule(t) for t in topics}, "rules": S.FIRM_RULES,
                   "sized": [size(p, e, 77872 * (1 + s / 100), 0.5, l) for p, e, s, l in json.loads(sys.argv[3])],
+                  "margins": [size(p, e, stop, risk, l, side, entry) for p, e, stop, risk, l, side, entry in json.loads(sys.argv[4])],
                   "edge": size("1step", 100000, 98, 1.35148, 1, "long", 100), "odd": [S.check_compliance(profile=p, margin_pct_of_capital=60) for p in ("1-Step", "Instant")],
                   "docs": [S.explain_rule.__doc__, S.check_compliance.__doc__]}))
 `;
@@ -216,7 +218,11 @@ const FJ = JSON.parse(require("fs").readFileSync(path.join(ROOT, "firms.json"), 
 const TOPIC5 = { concentration: ["concentration_limit"], payouts: ["payouts_note", "payout_review"], kyc: ["kyc"], earlier_challenges: ["earlier_challenges"], funded_stage: ["trader_stage_rule", "payout_review"] };
 // 0.5% of $100,000 on a 0.12% stop: $249,000 of notional, 50% margin at 5×; 0.105% is 54%, 0.1% is 56%
 const SIZED = [["1step", 100000, 0.1, 5], ["instant", 100000, 0.1, 5], ["1step", 100000, 0.05, 5], ["instant", 100000, 0.2, 5], ...OPEN.map((p) => [p, 100000, 0.05, 5])];
-const srv = JSON.parse(execFileSync("python3", ["-c", PY3, JSON.stringify(PLANS), JSON.stringify(Object.keys(TOPIC5)), JSON.stringify(SIZED)], { cwd: ROOT, encoding: "utf8" }));
+// [product, equity, stop, risk %, leverage, side, entry]: the owner's two trades of 2026-12-29, then a grid on the products with steps
+const MARGINS = [["1step", 100000, 99.4, 0.5, 1, "long", 100], ["instant", 100000, 99.25, 1, 2, "long", 100]];
+for (const p of OWN) for (const e of [100000, 96500]) for (const s of [0.1, 0.2, 0.35, 0.6, 0.75, 1, 2.4]) for (const l of [1, 2, 3, 5]) for (const side of ["long", "short"])
+  MARGINS.push([p, e, 77872 * (1 + (side === "long" ? -s : s) / 100), 0.5, l, side, 77872]);
+const srv = JSON.parse(execFileSync("python3", ["-c", PY3, JSON.stringify(PLANS), JSON.stringify(Object.keys(TOPIC5)), JSON.stringify(SIZED), JSON.stringify(MARGINS)], { cwd: ROOT, encoding: "utf8" }));
 const plan = ([product, m, o, t], v) => RC("check_compliance", { firm: "bitfunded", product, margin_pct_of_capital: m || undefined, open_trades: o, total_margin_pct_of_capital: t || undefined }, v || "live");
 const pen = (d) => (String(d).match(/"(\d+)% payout penalty"/) || [])[1] || null, offP = [], offT = [], offO = [];
 PLANS.forEach((x, i) => {
@@ -260,6 +266,16 @@ ok("the MCP server blocks a size from its product's own first step: 55% on Insta
    && blk[2].length === 1 && /start at 65% on this product/.test(blk[2][0]) && !blk[3].length && srv.edge.verdict === "BLOCK" && srv.edge.reasons.some((x) => /^Margin is 65% of capital/.test(x)), [srv.sized, srv.edge.reasons]);
 ok("  and the Express and funded accounts at 65%, as before, saying whose line that is", blk.slice(4).every((b, i) => srv.sized[i + 4].verdict === "BLOCK" && b.length === 1
    && /start at 65% on the 2-Step and 1-Step .*troid hasn't recorded which of the firm's ladders applies to this profile, and blocks at that one\.$/.test(b[0])), blk.slice(4));
+
+// a trade's own margin already on a step (the owner, 2026-12-29): the MCP server blocks it; ask troid keeps the verdict it had and
+// says so in a note, on the same trades and at the same share. The server doesn't cut a size above equity, ask troid does (to 100%)
+{ const noted = [0, 0], off = [], shares = (r, rx) => r.map((t) => rx.exec(t)).filter(Boolean).map((m) => +m[1]);
+  MARGINS.forEach(([product, equity, stop, risk_pct, leverage, side, entry], i) => { const M = srv.margins[i], block = shares(M.reasons, /^Margin is (\d+)% of capital/);
+    for (const v of ["live", "candidate", "patch"]) { const r = RC("size_trade", { firm: "bitfunded", product, quota: 100000, equity, day_start: equity, side, entry, stop, risk_pct, leverage }, v), note = shares(r.notes, /^margin is ([\d.]+)% of the account/);
+      noted[block.length]++;
+      if (note.length !== block.length || r.verdict === "BLOCK" || (block.length && (M.verdict !== "BLOCK" || Math.abs(note[0] - Math.min(block[0], 100)) > 0.51))) off.push([MARGINS[i], v, M.verdict, M.reasons, r.verdict, r.notes]); } });
+  ok(`a trade's own margin on one of the firm's steps: of ${MARGINS.length} trades, ask troid's size_trade notes the ${noted[1] / 3} the MCP server blocks for it, at the same share, and says nothing on the other ${noted[0] / 3}`,
+     !off.length && noted[1] / 3 >= 50 && noted[0] / 3 >= 50 && srv.margins.slice(0, 2).every((M) => M.verdict === "BLOCK"), off); }
 
 console.log(`RESULT: ${bad ? "FAILED" : "0 failed"} (${n} checks)`);
 process.exitCode = bad ? 1 : 0;

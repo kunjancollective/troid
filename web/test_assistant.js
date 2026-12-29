@@ -521,6 +521,55 @@ for (const v of ["live", "candidate", "patch"]) {
   ok(`${v}: firm_rules reads the ladder on every open position together, never on one trade alone`, ["1step", "2step_s1", "2step_s2", "instant"].every((pk) => { const r0 = run("firm_rules", { firm: "bitfunded", product: pk }).concentration_ladder.reading;
      return /used by every open position together, not one trade alone/.test(r0) && !/correlated|Exposure Level/.test(r0); }));
 }
+// size_trade says when a trade's own margin is already on one of those steps: a note beside the verdict, which stays (the owner,
+// 2026-12-29). Until then the first two trades here read OK with no word of it. The steps are written out from Restricted Trading
+// Practices s.2, not read from firms.json
+for (const v of ["live", "candidate", "patch"]) {
+  const F = JSON.parse(fs0.readFileSync(path0.join(__dirname, "..", "firms.json"), "utf8")), PV = F.bitfunded.provenance;
+  const TWO = [[65, 50], [75, 60], [90, 65], [96, 70]], STEPS = { "1step": TWO, "2step_s1": TWO, "2step_s2": TWO, instant: [[55, 50], [65, 55], [75, 60], [90, 65], [96, 70]] };
+  const sz = (product, x) => handler._runTool("size_trade", { firm: "bitfunded", product, quota: 100000, equity: 100000, day_start: 100000, side: "long", entry: 100, ...x }, v);
+  const NOTE = (share, from, pen, of) => `margin is ${share}% of the account${of || ""}: from ${from}%, Bitfunded lists a "${pen}% payout penalty" on this product. It counts every open position together, so any other one adds to this`;
+  const cite = (k) => `${PV.fields[k].section}, read ${PV.fields[k].src.map((id) => PV.sources[id].read_on).sort().join(" and ")}`;
+  const CITES = (from, pen) => [`payout penalties by margin: "${pen}% payout penalty" from ${from}% of the account — ${cite("concentration_ladder")}`, `every open position's margin counts together — ${cite("concentration_limit")}`];
+  // everything a result says of the rule: the note, the working row, the sources. Nothing at all is [[], [], []]
+  const says = (r) => [(r.notes || []).filter((t) => /payout|open position/.test(t)), (r.working || []).filter((w) => w.step === "margin share").map((w) => w.formula + " = " + w.value),
+    (r.sources || []).filter((c) => /payout|open position/.test(c.rule)).map((c) => c.cite)];
+  const is = (r, share, from, pen, of) => JSON.stringify(says(r)) === JSON.stringify([[NOTE(share, from, pen, of)], ["margin ÷ equity = " + share + "%"], CITES(from, pen)]), silent = (r) => says(r).every((x) => !x.length);
+  const figures = (r) => [r.verdict, r.quantity, r.notional, r.margin, r.leverage_used, r.risk, r.fees, r.loss_at_stop, r.consumes_pct_of_budget, r.losses_remaining, r.target].join(" ");
+  const one = sz("1step", { stop: 99.4, risk_pct: 0.5, leverage: 1 }), inst = sz("instant", { stop: 99.25, risk_pct: 1, leverage: 2 });
+  ok(`${v}: size_trade, a 1-Step at 73.56% margin and an Instant at 60.26%: each says the "50% payout penalty" the firm lists from 65% and from 55%, and that every open position counts; the verdict and every figure are what they were`,
+     is(one, 73.56, 65, 50) && is(inst, 60.26, 55, 50) && figures(one) === "OK 735.553725 73555.37 73555.37 1 500 58.67 500 12.5 7 101.2" && figures(inst) === "OK 1205.254911 120525.49 60262.75 2 1000 96.06 1000 33.33 2 101.5"
+     && /^7 losses at this size fit/.test(one.notes[0]) && /^cross: /.test(one.notes[2]) && one.notes.length === 3, [one, inst]);
+  ok(`${v}:   each source is the firm's page, with the days troid read it`, [one, inst].every((r) => { const two = r.sources.filter((c) => /payout|open position/.test(c.rule));
+     return two.length === 2 && two.every((c) => c.read_on.length && c.urls.length && c.urls.every((u) => u.startsWith("https://bitfunded.gitbook.io/support/introduction/restricted-trading-practices"))) && two[1].read_on.join() === "2026-12-28"; }), one.sources);
+  // a 1% stop at 1×: a margin of m% of the account is m × 1.0796 ÷ 100 % of risk, both fees in it
+  const at = (pk, m) => sz(pk, { stop: 99, leverage: 1, risk_pct: +(m * 1.0796 / 100).toFixed(12) }), off = [];
+  for (const [pk, L] of Object.entries(STEPS)) L.forEach(([from, pen], i) => {
+    const under = at(pk, from - 0.00001), on = at(pk, from), over = at(pk, from + 0.00001), next = at(pk, from + 1);
+    if (!(i ? is(under, (from - 0.00001).toFixed(5), ...L[i - 1]) : silent(under)) || !is(on, from, from, pen) || !is(over, from, from, pen) || !is(next, from + 1, from, pen)
+      || [under, on, over, next].some((r) => r.verdict !== "OK")) off.push([pk, from, says(under), says(on), says(over), says(next)]);
+  });
+  ok(`${v}:   the 2-Step (both stages), the 1-Step and Instant, just under, at and above each step: silent under the first, then the step it is in; a share just under a step isn't written as on it (74.99999%)`, !off.length, off);
+  const none = Object.entries(F).filter(([k]) => !k.startsWith("_")).flatMap(([firm, f]) => Object.keys(f.calc.products).filter((pk) => firm !== "bitfunded" || !STEPS[pk]).map((product) => [firm, product]));
+  const full = none.map(([firm, product]) => sz(product, { firm, stop: 99.7, leverage: 1, risk_pct: 0.5 }));
+  ok(`${v}:   a product with no steps recorded says nothing, with all of the equity as margin: the Express, the accounts funded after a challenge, and every other firm's`,
+     ["bitfunded,express", "bitfunded,trader_1step", "bitfunded,trader_express", "bitfunded,trader_2step", "brightfunded,1step", "crypto_fund_trader,1phase"].every((x) => (full[none.findIndex((y) => y.join() === x)] || {}).margin === 100000)
+     && full.every(silent), none.map((x, i) => [x, full[i].margin, says(full[i])]));
+  // the budget cap holds the second to $1,050 of the $1,500 asked for: 50.5% of margin, not the 72.1% it asked for
+  const cut = sz("1step", { stop: 99.7, leverage: 1, risk_pct: 0.5 }), capped = sz("instant", { stop: 98, leverage: 1, risk_pct: 1.5 });
+  ok(`${v}:   a size cut to fit the margin is at 100%, the last step, and one the budget cut is read at the size it was cut to; both still say REDUCE, and why`,
+     cut.verdict === "REDUCE" && is(cut, 100, 96, 70) && cut.notes.some((t) => /^cut to fit the margin: /.test(t)) && capped.verdict === "REDUCE" && silent(capped) && capped.margin === 50500.19, [cut, capped]);
+  const low = sz("1step", { equity: 97000, day_start: 97000, stop: 99, leverage: 1, risk_pct: +(66 * 1.0796 / 100).toFixed(12) });
+  ok(`${v}:   the share is of today's equity, as in the MCP server, and says so where equity isn't the account size: $64,020 is 66% of $97,000`, low.margin === 64020 && is(low, 66, 65, 50, "'s equity"), low);
+  const refused = [sz("1step", { stop: 94, leverage: 1, risk_pct: 4, budget_cap_pct: 100 }),      // its margin would have been 65.8%
+     sz("1step", { stop: 101, leverage: 1 }), sz("1step", { equity: 93000, day_start: 93000, stop: 99, leverage: 1 }), sz("1-Step", { stop: 99.4, leverage: 1 })];
+  ok(`${v}:   a trade that isn't sized (a loss that takes the whole room, a stop on the wrong side, no budget left, an unknown product) says nothing of it`,
+     refused.slice(0, 3).every((r) => r.verdict === "BLOCK") && /^unknown product/.test(refused[3].error) && refused.every(silent), refused);
+  // the note in a reply passes every check the service makes, with either date the tool gave for it; a date it didn't give comes back
+  const back = (t) => handler._lintNotesFor(t, v, [{ name: "size_trade", input: {}, result: one }], "q", "q"), SAY = (d1, d2) => `OK: 735.553725 units, margin $73,555.37. That is 73.56% of the account: from 65%, Bitfunded lists a "50% payout penalty" on this product (Restricted Trading Practices, read ${d1}). It counts every open position together, so any other one adds to this (read ${d2}).`;
+  ok(`${v}:   a reply that repeats the note isn't sent back, with the read dates the tool gave; with another date it is`, !back(SAY("2026-10-18", "2026-12-28")).length && !back(SAY("2026-12-24", "2026-12-28")).length
+     && back(SAY("2026-11-02", "2026-12-28")).some((x) => /read dates are not/.test(x)) && back(SAY("2026-12-24", "2026-12-23")).some((x) => /read dates are not/.test(x)), [back(SAY("2026-10-18", "2026-12-28")), back(SAY("2026-12-24", "2026-12-28"))]);
+}
 { const raw = (...p) => fs0.readFileSync(path0.join(__dirname, "..", ...p));
   ok("the copies ask troid and the site read are the originals, byte for byte: firms.json and METHODOLOGY.md; and the day's reading is in the rule log",
      raw("firms.json").equals(raw("web", "context", "firms.json")) && raw("METHODOLOGY.md").equals(raw("web", "public", "METHODOLOGY.md")) && JSON.parse(raw("firms.json")).bitfunded.rule_changes.some((c) => c.date === "2026-12-28"));
@@ -1918,6 +1967,15 @@ fake.listen(18765, async () => {
     r = await call(hc, [U("40% win rate, 1.5R wins, 1R losses: expectancy?")], { disclosed: true }, { headers: { "x-troid-candidate": CK } });
     ok("candidate: a trade_math answer carries the tier for the numbers given, not a firm-rule tier", r.status === 200 && r.j.reply.includes(handler.EN["ask.tier.inputs"])
        && !r.j.reply.includes(handler.EN["ask.tier.derived"]) && r.j.tools_used.join() === "trade_math" && r.j.reply.endsWith(handler.EN["ask.note"]), r.j.reply);
+    // the rule behind size_trade's margin note reaches the reader even when the model leaves the note out: its two sources are
+    // printed under the reply. At 5× the same trade is under the first step, and neither is
+    { const ask = async (leverage) => { let k = 0;
+        script = () => (k++ < 2 ? msg("tool_use", [{ type: "tool_use", id: "st1", name: "size_trade", input: { firm: "bitfunded", product: "1step", quota: 100000, equity: 100000, day_start: 100000, side: "long", entry: 100, stop: 99.4, risk_pct: 0.5, leverage } }])
+          : msg("end_turn", [{ type: "text", text: "The size is 735.553725 units, and the loss at the stop is $500." }]));
+        return call(hc, [U("Size a long at 100, stop 99.4, on a $100,000 Bitfunded 1-Step at " + leverage + "x with 0.5% risk.")], { disclosed: true }); };
+      const on = await ask(1), under = await ask(5), RULES = [/^- payout penalties by margin: "50% payout penalty" from 65% of the account — Bitfunded help centre — Restricted Trading Practices, .*read \d{4}-\d\d-\d\d/m, /^- every open position's margin counts together — Bitfunded help centre — Restricted Trading Practices s\.2, s\.3, read 2026-12-28$/m];
+      ok("a visitor's reply on a trade at 73.56% margin lists the payout penalty and that every open position counts, each with its read date, whatever the model wrote; the same trade at 5× lists neither",
+         on.status === 200 && under.status === 200 && RULES.every((x) => x.test(on.j.reply)) && RULES.every((x) => !x.test(under.j.reply)) && /735\.553725 units/.test(on.j.reply) && !/payout penalt/.test(under.j.reply), [on.j.reply, under.j.reply]); }
     // the candidate's service changes, end to end
     script = (b) => b.model === "claude-haiku-4-5" ? msg("end_turn", [{ type: "text", text: "Troid says the reset is at 16:00 UTC." }])
       : msg("end_turn", [{ type: "text", text: "Troid: the reset is at 16:00 UTC (SOURCED, Criteria to be Success, read 2026-09-23)." }]);
