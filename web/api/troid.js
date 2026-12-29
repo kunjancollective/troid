@@ -447,12 +447,14 @@ function profiles() {
                        locks: pick("locks_at_initial_after_pct"), hwm: pick("hwm_basis"),
                        fee: pick("fee_per_side_pct"), lev: pick("max_leverage"),
                        levb: "max_leverage" in pc ? null : (c.lev_bands || []).map((b) => ({ ...b, pv: cite(f, b.cite, null, true) })),
+                       ladder: ladderFor(f, pk),
                        pv: { d: cite(f, "daily_pct", pk, false), m: cite(f, "max_pct", pk, false),
                              basis: cite(f, "daily_basis", pk, inh("daily_basis")), dd: cite(f, "drawdown", pk, inh("drawdown")),
                              locks: cite(f, "locks_at_initial_after_pct", pk, inh("locks_at_initial_after_pct")),
                              hwm: cite(f, "hwm_basis", pk, inh("hwm_basis")),
                              fee: cite(f, "fee_per_side_pct", pk, inh("fee_per_side_pct")),
-                             lev: cite(f, "max_leverage", pk, inh("max_leverage")) } };
+                             lev: cite(f, "max_leverage", pk, inh("max_leverage")),
+                             ladder: cite(f, "concentration_ladder", pk, true), together: cite(f, "concentration_limit", pk, true) } };
       if (products[pk].levb && !products[pk].levb.length) products[pk].levb = null;
     }
     if (Object.keys(products).length) out[k] = { name: f.name, products };
@@ -642,6 +644,10 @@ function size_trade(a, next) {
   // F1 (next): a margin above equity can't be opened, so the size is cut to what equity carries at this leverage, and the
   // loss at the stop falls with it: $100,000 at 5× carries $500,000 of notional at most. Live sizes past it.
   const cut = !!next && m0 > eq + 1e-9, qty = cut ? eq * levUsed / entry : qty0, notional = qty * entry, margin = notional / levUsed;
+  // the step of the firm's payout penalties this margin is already in, on a product the firm lists steps for (Bitfunded's
+  // 2-Step, 1-Step and Instant; none is recorded for the Express or an account funded after a challenge, so nothing is said
+  // there). A share of equity, as the MCP server's size_trade takes it
+  const steps = (next && p.ladder && p.ladder.steps) || [], share = rd(margin / eq * 100, 8), inStep = stepAt(steps, share);
   const fees = qty * fu, target = entry + side * tR * dist, loss = qty * (dist + fu), lost = next ? loss : risk, fshare = fees / lost * 100;
   // F7 (next): losses that leave equity above the floor. Firms word a breach as reaching the limit, so a loss that lands
   // exactly on it is not one more left ($4,000 at $500 leaves 7, not 8). The epsilon reads 4.000000000000001 as 4.
@@ -657,6 +663,7 @@ function size_trade(a, next) {
                { step: "leverage used", formula: levCap == null ? (next && held != null ? `your leverage; cap pending (held to ${held}×, the lowest cap recorded for this firm)` : "your leverage; cap pending") : `min(your ${lev}×, cap ${levCap}×)`, value: levUsed },
                { step: "margin", formula: "notional ÷ leverage used", value: r2(margin) });
   if (next) working.push({ step: "margin check", formula: cut ? `margin at the risk-based size > equity: size cut to equity × ${levUsed}× ÷ entry` : "margin at the risk-based size ≤ equity", value: r2(m0) });
+  if (inStep) working.push({ step: "margin share", formula: "margin ÷ equity", value: shareText(steps, share) });
   if (feeKnown) working.push({ step: "fees", formula: "quantity × fee per unit", value: r2(fees) });
   if (next) working.push({ step: "loss at the stop", formula: "quantity × (stop distance + fee per unit)", value: r2(loss) });
   working.push({ step: "budget used", formula: "risk ÷ budget", value: r2(consumes) + "%" },
@@ -678,6 +685,14 @@ function size_trade(a, next) {
   // includes this trade, and the loss that reaches the limit is named
   notes.push(left > 0 ? `${left} ${left === 1 ? "loss" : "losses"} at this size fit, this one included; the ${nth(left + 1)} reaches the ${b.binding}`
                       : `a loss at this size reaches the ${b.binding}`);
+  // a note beside the verdict, which it doesn't change (the owner, 2026-12-29): until then a $100,000 1-Step at 1× with a
+  // 0.6% stop and 0.5% risk read OK at a margin of 73.56%, with no word of the penalty the firm lists from 65%. The MCP
+  // server blocks such a trade. Its sources are printed under the reply whatever the model writes
+  if (inStep) {
+    const says = `"${inStep[1]}% ${p.ladder.wording || "payout penalty"}"`;
+    notes.push(`margin is ${shareText(steps, share)} of the account${eq === _quota ? "" : "'s equity"}: from ${inStep[0]}%, ${b.firm} lists a ${says} on this product. It counts every open position together, so any other one adds to this`);
+    base.sources.push(...sourcesFor(p, [["ladder", `payout penalties by margin: ${says} from ${inStep[0]}% of the account`], ["together", "every open position's margin counts together"]]));
+  }
   const sp = dist / entry * 100;
   // MMR 0.5% is troid's assumption, not a firm rule. The exchange liquidates when the margin behind the position falls to
   // the maintenance margin on the notional at the liquidation price: lower than entry for a long, higher for a short.
@@ -1448,6 +1463,11 @@ function ladderFor(f, pk) {
   if (Array.isArray(steps)) return { steps, wording };
   return Array.isArray(L) ? null : { note: "no concentration ladder recorded for this product: the firm's page gives one for the 2-Step & 1-Step and one for Instant Funding" };
 }
+// The step a share of the account's margin is in, [from %, payout penalty %], or undefined under the first one; and that share
+// written with two decimals, or more where two would put it on the other side of a step, or of the whole account (64.9998% isn't
+// 65%). check_compliance and size_trade read a ladder with the same two, so they can't put one margin in different steps
+const stepAt = (steps, share) => [...steps].reverse().find(([from]) => share >= from);
+const shareText = (steps, share) => { let d = 2; while (d < 8 && (stepAt(steps, rd(share, d)) !== stepAt(steps, share) || rd(share, d) > 100 !== share > 100)) d++; return rd(share, d) + "%"; };
 const HOLD_TIERS = { major: "Major Crypto Assets", minor: "Minor Crypto Assets", tradfi: "Traditional Trading Pairs" };
 function firmLevelRules(out, a) {
   const F = JSON.parse(context().firms), f = F[String(a.firm)], P = f.provenance || {}, pk = String(a.product || "");
@@ -1622,10 +1642,9 @@ function checkComplianceNext(a) {
   if (unread.length) add("warning", src, `Not a number as given: ${unread.map((k) => NAMES[k]).join(" and ")}. So the margin isn't fully checked, and the plan isn't clear until it is given as a number.`, { needs: unread.join(", ") + ", as a number" });
   if (steps) {
     // each source names its rule, with the figure an answer repeats from it
-    const start = steps[0][0], step = (m) => [...steps].reverse().find(([thr]) => m >= thr), top = (m) => m > 100 || step(m) === steps[steps.length - 1], named = (rule0, xs) => xs.map((x) => ({ rule: rule0, ...x }));
+    const start = steps[0][0], step = (m) => stepAt(steps, m), top = (m) => m > 100 || step(m) === steps[steps.length - 1], named = (rule0, xs) => xs.map((x) => ({ rule: rule0, ...x }));
     const ladder = named(`concentration ladder: payout penalties from ${start}% of the margin`, src), limit = named(`concentration: the margin limit on all open positions together, under ${start}%`, from("concentration_limit"));
-    // two decimals, or more where two would put the figure on the other side of a step, or of the whole account (64.9998% isn't 65%)
-    const pct = (v) => { let d = 2; while (d < 8 && (step(rd(v, d)) !== step(v) || rd(v, d) > 100 !== v > 100)) d++; return rd(v, d) + "%"; };
+    const pct = (v) => shareText(steps, v);
     const says = (m) => (m > 100 ? "more than the account has" : `in a range the firm gives as "${step(m)[1]}% ${lad.wording || "payout penalty"}"`), begins = `This product's ladder starts at ${start}%.`;
     const reads = (m) => (step(m) ? says(m) + `; this product's ladder starts at ${start}%` : `under the ${start}% where this product's ladder starts`);
     const NEEDS = "total_margin_pct_of_capital: the margin of every open position together, this trade included, as a percent of the account";
