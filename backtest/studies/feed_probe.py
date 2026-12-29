@@ -57,17 +57,65 @@ def cryptostruct_day(asset):
     q = f"https://cryptostruct.com/api/search?q={asset}USDT&venue=binance&class=perp&base={asset}"
     hits = [r for r in ask(q)["results"] if r["code"] == asset + "USDT"]
     if len(hits) != 1:
-        return f"{len(hits)} instruments called {asset}USDT"
+        return f"{len(hits)} instruments called {asset}USDT; the search gives {[(r['exchange']['code'], r['code'], r['type']) for r in ask(q.split('&venue')[0] + '&class=perp')['results'][:8]]}"
     i, had = hits[0]["instrument_id"], hits[0]["data"]
     req = urllib.request.Request(f"https://cryptostruct.com/api/analyze/instrument-last-24h-minutes/{i}?format=csv", headers={"User-Agent": "feed-check/1.0"})
     with urllib.request.urlopen(req, timeout=60) as r:
         rows = list(csv.DictReader(line for line in io.TextIOWrapper(r, "utf-8") if not line.startswith("#")))
     at = [int(dt.datetime.fromisoformat(r["time"].replace("Z", "+00:00")).timestamp()) // 60 if not r["time"].isdigit() else int(r["time"]) // (60000 if len(r["time"]) > 11 else 60) for r in rows]
-    broken = sum(not 0 < float(r["low"]) <= min(float(r["open"]), float(r["close"])) <= max(float(r["open"]), float(r["close"])) <= float(r["high"]) for r in rows if r["open"])
+    v = [tuple(float(r[k]) for k in ("open", "high", "low", "close")) for r in rows if r["open"]]
+    off = {"open above the high": sum(o > h for o, h, l, c in v), "open under the low": sum(o < l for o, h, l, c in v), "close above the high": sum(c > h for o, h, l, c in v),
+           "close under the low": sum(c < l for o, h, l, c in v), "open is not the last close": sum(b[0] != a[3] for a, b in zip(v, v[1:]))}
     span = max(at) - min(at) + 1
     return (f"{hits[0]['exchange']['name']} {hits[0]['type']}, recorded {had['first_day']} to {had['last_day']} ({had['days']} days); free day: {len(rows)} minutes from "
-            f"{when(min(at) * 60)} to {when(max(at) * 60)} UTC, {span - len(set(at))} missing, {len(at) - len(set(at))} repeated, {broken} broken, "
+            f"{when(min(at) * 60)} to {when(max(at) * 60)} UTC, {span - len(set(at))} missing, {len(at) - len(set(at))} repeated, {off}, "
             f"about ${sum(float(r['turnover_usd'] or 0) for r in rows):,.0f} traded")
+
+
+def reservoir():
+    """Hydromancer's free copy on Hugging Face (CC BY 4.0, no key): how fresh it is, and its last 30 days of 1-minute bars added up to 4 hours.
+    A minute in which nothing traded has no row, so a quiet minute isn't a gap: the longest stretch without a row is named instead."""
+    import tempfile
+    import pyarrow as pa
+    import pyarrow.compute as pc
+    import pyarrow.parquet as pq
+    repo, base = "Hydromancer/hyperliquid-reservoir", "https://huggingface.co"
+    files = sorted(f["path"] for f in ask(f"{base}/api/datasets/{repo}/tree/main/candles_1m") if f["type"] == "file")
+    print(f"\nHydromancer Reservoir's copy on Hugging Face: {len(files)} days of 1-minute bars, {files[0]} to {files[-1]}")
+    for f in ask(f"{base}/api/datasets/{repo}/paths-info/main", {"paths": files[-6:], "expand": True}):
+        print(f"  {f['path']}: added {f.get('lastCommit', {}).get('date')}, {f['size'] / 1e6:.1f} MB")
+    day = lambda f: dt.date.fromisoformat(f[-18:-8])           # noqa: E731
+    files = files[-30:]
+    start, end = (int(dt.datetime.combine(d, dt.time(), dt.timezone.utc).timestamp()) for d in (day(files[0]), day(files[-1]) + dt.timedelta(1)))
+    rows, five = {a: [] for a in ASSETS}, lambda table: pc.is_in(table["coin"], value_set=pa.array(ASSETS))      # noqa: E731
+    for f in files:
+        with tempfile.NamedTemporaryFile(suffix=".parquet") as t:
+            with urllib.request.urlopen(urllib.request.Request(f"{base}/datasets/{repo}/resolve/main/{f}", headers={"User-Agent": "feed-check/1.0"}), timeout=120) as r:
+                t.write(r.read())
+            t.flush()
+            table = pq.read_table(t.name)
+        if f == files[0]:
+            print("  columns:", ", ".join(f"{c.name} {c.type}" for c in table.schema))
+        if "dex" in table.column_names:
+            if f == files[0]:
+                print("  venues of the five:", sorted(set(table.filter(five(table))["dex"].to_pylist()), key=str))
+        for b in table.filter(five(table)).to_pylist():
+            t0 = b["timestamp"]
+            t0 = int(t0.replace(tzinfo=t0.tzinfo or dt.timezone.utc).timestamp()) if isinstance(t0, dt.datetime) else int(t0) // (1000 if t0 > 1e11 else 1)
+            rows[b["coin"]].append((t0, *(num(b[k]) for k in ("open", "high", "low", "close", "volume"))))
+    for a, r in rows.items():
+        if not r:
+            print(f"  {a:5} no rows")
+            continue
+        r.sort()
+        at, by = [x[0] for x in r], {}
+        for x in r:
+            by.setdefault(x[0] - x[0] % BAR, []).append(x)
+        bars = [(t, g[0][1], max(x[2] for x in g), min(x[3] for x in g), g[-1][4], sum(x[5] for x in g)) for t, g in sorted(by.items())]
+        c = check(bars, start, end)
+        gap, after = max((b - a, a) for a, b in zip(at, at[1:]))
+        print(f"  {a:5} {c['got']} of {c['asked']} 4-hour bars, {c['missing']} missing, {len(at) - len(set(at))} repeated minutes, {len(set(at))} of {(end - start) // 60} minutes have a trade, "
+              f"longest stretch without one {gap // 60 - 1} min after {when(after)}, {c['flat']} flat, about ${c['traded'] / 30:,.0f} traded a day; " + ("; ".join(c["problems"][:3]) or ("clean" if len(at) == len(set(at)) else "minutes repeated")))
 
 
 # asked once, with no key: only whether they answer from here
@@ -117,15 +165,10 @@ def main(names):
             print(f"  {name}: HTTP {e.code} {e.read(200).decode('utf-8', 'replace')!r}")
         except Exception as e:                                 # noqa: BLE001
             print(f"  {name}: no answer: {type(e).__name__}: {str(e)[:160]}")
-    # Hydromancer's free copy, which needs no account: which files it has (names and sizes, no data)
     try:
-        files = ask("https://huggingface.co/api/datasets/Hydromancer/hyperliquid-reservoir/tree/main?recursive=true&expand=false")
-        bars = [f for f in files if "candle" in f["path"] and f["type"] == "file"]
-        print(f"  Hydromancer's copy on Hugging Face: {len(files)} entries, {len(bars)} of candles, {sum(f['size'] for f in bars) / 1e9:.2f} GB")
-        for f in bars[:3] + bars[-3:]:
-            print(f"    {f['path']} {f['size'] / 1e6:.1f} MB")
+        reservoir()
     except Exception as e:                                     # noqa: BLE001
-        print(f"  Hydromancer's copy on Hugging Face: not read: {type(e).__name__}: {str(e)[:200]}")
+        print(f"  not read: {type(e).__name__}: {str(e)[:300]}")
 
 
 if __name__ == "__main__":

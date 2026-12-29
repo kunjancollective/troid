@@ -23,4 +23,6 @@ jobs:
       - name: The check finds what it should
         run: python backtest/studies/test_bars_check.py
       - name: Ask each source for its last month
-        run: python backtest/studies/feed_probe.py
+        run: |
+          pip install -q pyarrow
+          python backtest/studies/feed_probe.py
