@@ -19,6 +19,7 @@ from __future__ import annotations
 import sys, math, json
 from decimal import Context, Decimal, ROUND_HALF_UP
 from pathlib import Path
+import re, unicodedata
 
 try:
     from mcp.server.fastmcp import FastMCP
@@ -166,7 +167,7 @@ TOPIC_RULES = {"funded_stage": ("trader_stage_rule", "payout_review"), "concentr
 FEE_PER_SIDE = 0.0004        # 0.04% on notional, each side
 MAX_LEVERAGE = 5.0
 MAX_OPEN_TRADES = 5          # Restricted Trading Practices s.3
-MAJORS = {"BTC","ETH","BNB","XRP","SOL","TRX","HYPE","ZEC","DOGE","ADA"}
+MAJORS = ("BTC", "ETH", "BNB", "XRP", "SOL", "TRX", "HYPE", "ZEC", "DOGE", "ADA")
 HOLD_DAYS = {"major": 10, "minor": 7, "tradfi": 5}      # RTP s.1, tiered by asset class
 # RTP s.2: margin% threshold -> payout penalty %, the margin of every open position together (RTP s.3)
 PENALTY_LADDER = [(65,50),(75,60),(90,65),(96,70)]
@@ -175,10 +176,234 @@ MIN_CLOSED_TRADES = {"default": 2, "instant": 3}         # RTP s.4, per stage, e
 MMR = 0.005                  # maintenance margin rate; Bitfunded's exact figure unconfirmed
 BUDGET_CAP_PCT = 35.0        # troid default: cap a trade at this share of remaining budget
 
+# What an asset is, however its name is written, for the hold limit (help centre, Restricted Trading Practices s.1): one of the
+# ten coins the page names, any other crypto, or a traditional pair, of which it names XAU, XAG and TSLA. The other names below
+# are troid's reading of what a name is, never a list of what the firm offers. A coin that has a listed company's ticker is read as
+# the coin (DASH, LTC, STX), but a ticker crypto venues use for both (SPX, META) and a commodity's that is a coin's too (GAS, CORN)
+# are on no list, and gold in a token is neither a coin nor gold until the firm says which (UNSURE). What isn't on one, once its
+# venue, quote, contract and multiplier are off, isn't placed: None, and never a limit by a guess. web/api/troid.js has the same lists and takes
+# the same steps (web/test_fee_parity.js).
+MAJOR_NAMES = "XBT BITCOIN ETHER ETHEREUM BINANCECOIN RIPPLE SOLANA TRON HYPERLIQUID ZCASH DOGECOIN CARDANO".split()
+OTHER_CRYPTO = ("0G 1000SATS 1INCH AAVE ACE ACH AERO AEVO AGIX AGLD AI16Z AIOZ AIXBT AKT ALCH ALGO ALGORAND ALICE ANIME ANKR APE "
+                "APECOIN API3 APT APTOS AR ARB ARBITRUM ARKM ARWEAVE ASTER ASTR ATH ATOM AUCTION AUDIO AVALANCHE AVAX AVNT "
+                "AXIEINFINITY AXL AXS BABY BAL BANANA BAND BAT BCH BEAM BEAMX BERA BERACHAIN BGB BICO BIGTIME BIO BITCOINCASH "
+                "BITCOINGOLD BITCOINSV BITTENSOR BLUR BNT BOME BONK BRETT BSV BTG BTT C98 CAKE CARV CATI CELESTIA CELO CELR CETUS "
+                "CFX CGPT CHAINLINK CHILIZ CHILLGUY CHR CHZ CKB COMP COOKIE COSMOS COSMOSHUB COTI COW CRO CRONOS CRV CSPR CTK CTSI "
+                "CURVEDAO CVC CYBER DASH DCR DECENTRALAND DEEP DEGEN DENT DEXE DGB DODO DOGECHAIN DOGS DOGWIFHAT DOLO DOT DRIFT "
+                "DUSK DYDX DYM EDU EGLD EIGEN EIGENLAYER ELF ENA ENJ ENS EOS ETC ETHENA ETHEREUMCLASSIC ETHFI ETHW EUL FANTOM "
+                "FARTCOIN FET FETCHAI FIL FILECOIN FLOCK FLOKI FLOW FLR FLUID FLUX FORM FORTH FRAXSHARE FRAXSHARES FTM FXS GALA "
+                "GHST GLM GLMR GMT GMX GNO GOAT GRASS GRIFFAIN GRT GTC HBAR HEDERA HFT HMSTR HNT HOOK HOT HUMA HYPER ICP ICX ID "
+                "IDEX ILV IMMUTABLE IMX INIT INJ INJECTIVE INTERNETCOMPUTER IO IOST IOTA IOTX IP JASMY JELLYJELLY JOE JST JTO JUP "
+                "JUPITER KAIA KAITO KAS KASPA KAVA KBONK KCS KDA KDOGS KERNEL KFLOKI KITE KLAY KLUNC KMNO KNC KNEIRO KPEPE KSHIB "
+                "KSM LAYER LAYERZERO LDO LEO LIDO LIDODAO LINEA LINK LISTA LITECOIN LPT LQTY LRC LSK LTC LUMIA LUNA LUNA2 LUNC "
+                "MAGIC MAGICEDEN MAKER MAKERDAO MANA MANTA MANTLE MASK MATIC MAVIA MBOX ME MELANIA MERL METIS MEW MINA MKR MNT "
+                "MOCA MOG MON MONERO MOODENG MORPHO MOVE MOVR MTL MUBARAK MYRO MYX NEAR NEIRO NEO NEWT NEXO NFP NIL NKN NMR NOT "
+                "NOTCOIN NTRN NXPC OCEAN OKB OM OMNI ONDO ONDOFINANCE ONE ONG ONT OP OPTIMISM ORCA ORDI OSMO OXT PANCAKESWAP PARTI "
+                "PENDLE PENGU PEOPLE PEPE PEPECOIN PHA PHB PIPPIN PIXEL PLUME PNUT POL POLKADOT POLYGON POLYX POPCAT PORTAL POWR "
+                "PROVE PUFFER PUMP PUNDIX PYTH QNT QTUM QUICK RAY RAYDIUM RED RENDER RESOLV REZ RIF RLC RNDR ROCKETPOOL RON RONIN "
+                "ROSE RPL RSR RUNE RVN SAFE SAGA SAHARA SAND SC SCR SCRT SEI SFP SHIB SHIB1000 SHIBA SHIBAINU SIGN SKL SKY SLERF "
+                "SLP SNX SOLV SOMI SONIC SOPH SPELL SPK SPX6900 SQD SSV STACKS STARKNET STEEM STELLAR STELLARLUMENS STG STORJ STRK "
+                "STX SUI SUN SUPER SUSHI SUSHISWAP SWARMS SWELL SXP SYN SYNTHETIX SYRUP SYS TAIKO TAO TERRACLASSIC TEZOS THEGRAPH THESANDBOX "
+                "THETA THORCHAIN TIA TLM TNSR TON TONCOIN TOSHI TOWNS TRAC TRB TRUMP TST TURBO TWT UMA UNI UNISWAP USDC USDCOIN "
+                "USELESS USTC USUAL UXLINK VANA VANRY VECHAIN VELODROME VET VIC VINE VIRTUAL VIRTUALS VTHO VVV WAL WAVES WAXP WBTC "
+                "WCT WIF WLD WLFI WOO WORLDCOIN WORLDLIBERTYFINANCIAL WRAPPEDBITCOIN XAI XCH XDC XEC XEM XLM XMR XPL XRD XTZ XVG "
+                "XVS YFI YGG ZEN ZEREBRO ZETA ZIL ZILLIQA ZK ZKJ ZORA ZRC ZRO ZRX").split()
+TRADFI = ("XAU XAG TSLA GOLD SILVER TESLA XPT XPD XCU PLATINUM PALLADIUM COPPER OIL WTI USOIL UKOIL BRENT CRUDE CRUDEOIL XTI XBR "
+          "NATGAS NATURALGAS SP500 SPX500 US500 NDX NAS100 US100 USTEC USTEC100 USTECH100 NASDAQ NASDAQ100 DJI DJIA US30 WS30 DOW "
+          "DOWJONES US2000 RUSSELL2000 DAX DAX40 DE30 DE40 GER30 GER40 EU50 STOXX50 FTSE FTSE100 UK100 JP225 NIKKEI NIKKEI225 HK50 "
+          "VIX DXY SPY QQQ AAPL APPLE MSFT MICROSOFT NVDA NVIDIA AMZN AMAZON GOOGL GOOG GOOGLE ALPHABET NFLX NETFLIX AMD INTC "
+          "INTEL AVGO BROADCOM TSM ORCL ORACLE PLTR PALANTIR COIN MSTR MICROSTRATEGY HOOD CRCL METAPLATFORMS FACEBOOK BABA ALIBABA "
+          "WTICO BCO USOUSD UKOUSD XNG NGAS HSI HANGSENG CAC40 FRA40 AUS200 ASX200 JPN225 JAPAN225 DJ30 EUSTX50 EUROSTOXX50 SPA35 "
+          "IBEX35 NIFTY50 RUSSELL COINBASE ROBINHOOD").split()
+FIAT = "EUR GBP JPY CHF AUD CAD NZD CNH CNY HKD SGD SEK NOK DKK MXN ZAR TRY PLN INR KRW BRL".split()
+UNSURE = ["PAXG", "XAUT", "RIPPLEUSD"]       # gold in a token; and Ripple USD, a dollar coin written as XRP's pair is
+ASSET_TIER = {**dict.fromkeys([*MAJORS, *MAJOR_NAMES], "major"), **dict.fromkeys(OTHER_CRYPTO, "minor"),
+              **dict.fromkeys([*TRADFI, *FIAT], "tradfi"), **dict.fromkeys(UNSURE, "unsure")}
+QUOTED_IN = ["USDTM", "USDCM", "USDM", "USDT", "USDC", "FDUSD", "USD", "BTC", "ETH", "BNB", *FIAT]    # as the end of a ticker: BTCUSDT, KuCoin's XBTUSDTM, ETHBTC
+PRICED_IN = {*"USD USDT USDC FDUSD BUSD TUSD USDE USDS USD1 DAI RLUSD PYUSD USDG TETHERUS".split(), *FIAT}    # as a word of its own: BTC/BUSD, Bitcoin / TetherUS
+# words that say nothing about which asset it is ("BTC (Major Crypto Assets)" is how firms.json lists it), and words that say it is a coin ("coin" is one too, but COIN is Coinbase's ticker)
+CONTRACT_WORDS = set("PERP PERPS PERPETUAL PERPETUALS SWAP SPOT FUTURE FUTURES CONTRACT CFD PF INDEX NETWORK PROTOCOL CHAIN THE SYMBOL "
+                     "TICKER PAIR PAIRS ASSET ASSETS MARKET INSTRUMENT POSITION TRADE TRADING LONG SHORT BUY SELL VS MAJOR MINOR TRADITIONAL TRADFI".split())
+COIN_WORDS = set("COINS TOKEN TOKENS CRYPTO CRYPTOS CRYPTOCURRENCY ALTCOIN ALTCOINS MEMECOIN MEMECOINS STABLECOIN".split())
+COMPANY_WORDS, DENIALS = set("STOCK STOCKS SHARE SHARES EQUITY ETF INC CORP CORPORATION PLC LTD".split()), {"NOT", "NO", "NON", "ISN", "ISNT"}
+STOCK_VENUES = set("NASDAQ NASDAQGS NASDAQGM NASDAQCM XNAS NYSE XNYS NYSEAMERICAN AMEX ARCA NYSEARCA US BATS CBOE OTC LSE XETR FWB EURONEXT "
+                   "TSX ASX HKEX TSE NSE BSE SSE SZSE KRX COMEX NYMEX CBOT MINI TVC".split())      # CME_MINI:ES1! and TradingView's TVC:GOLD among them
+VENUES = set("BINANCE BINANCEUS BYBIT OKX COINBASE KRAKEN BITSTAMP BITFINEX GEMINI KUCOIN GATE GATEIO MEXC HTX HUOBI BITGET BINGX PHEMEX "
+             "DERIBIT BITMEX BITFUNDED CRYPTOCAP".split())
+VENUE_COINS = set("HYPERLIQUID ASTER DYDX WOO JUPITER GMX DRIFT AEVO UNISWAP PANCAKESWAP SUSHI SUSHISWAP ORCA RAYDIUM CETUS VELODROME".split())      # each a venue and a coin
+EXPIRY = re.compile(r"([0-9]{6}|[0-9]{8}|[0-9]{1,2}(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)([0-9]{2}|[0-9]{4}))")
+
+
+def _asset_words(t):
+    return re.findall(r"[^\W_]+", t)         # letters of any script: BTC现金 is Bitcoin Cash, not BTC
+
+
+def _joined_tier(ws):
+    x = re.sub(r"COINS\Z", "COIN", "".join(ws))      # Bitcoin Cash, Binance coin, US 30
+    return ASSET_TIER.get(x) if len(ws) > 1 and (len(x) > 4 or re.search("[0-9]", x)) else None
+
+
+def _tier_of(name):
+    """One name, as it is or without a contract's ending (BTCPERP), a multiplier (1000PEPE) and a quote (BTCUSDT); USDJPY is two currencies."""
+    m = re.fullmatch(r"(.+)PERP|(.+USD[TC]?)SWAP", name)
+    x = (m[1] or m[2]) if m else name
+    one = lambda b: ASSET_TIER.get(b) or ("minor" if ASSET_TIER.get(re.sub(r"^1(0{6}|0{4}|0{3}|M)", "", b)) == "minor" else None)
+    if one(x):
+        return one(x)
+    for q in QUOTED_IN:
+        if x.endswith(q):
+            b = x[:-len(q)]
+            tier = "tradfi" if b == "USD" and q in FIAT else one(b)
+            if tier:
+                return tier
+    return None
+
+
+NOTHING = "nothing"                          # no asset is named: USDT, or "perp"
+
+
+def _kind_of(text):
+    """One asset as it was written: major, minor or tradfi; "crypto" where it is a coin and nothing says which; "unsure"; None where
+    troid can't tell; NOTHING where no asset is named."""
+    ws = _asset_words(text)
+    if any(w in COMPANY_WORDS and not (i and ws[i - 1] == "FRAX") for i, w in enumerate(ws)):
+        return None if DENIALS & set(ws) else "tradfi"
+    if ":" in text:                          # a venue before the pair (BINANCE:BTCUSDT), or what it is priced or settles in after it (BTC/USDT:USDT)
+        before, after = text.rsplit(":", 1)
+        b, a = _asset_words(before), _asset_words(after)
+        names, coin = bool(set(a) - PRICED_IN - CONTRACT_WORDS), a in (["BTC"], ["ETH"], ["BNB"])
+        if names and STOCK_VENUES & set(b):
+            return "tradfi"
+        if not names or "/" in before:
+            return _kind_of(before)
+        if not set(b) - VENUES - CONTRACT_WORDS - COIN_WORDS - {"COIN"}:
+            return _kind_of(after)
+        if coin and b[0] not in VENUE_COINS:
+            return _kind_of(before)          # Bitfinex's AVAX:BTC is AVAX, priced in BTC
+        if not coin and (not any(map(_tier_of, b)) or (len(b) == 1 and b[0] in VENUE_COINS)):
+            return _kind_of(after)
+        kind = _kind_of(before)              # two names (SUI, on Solana): they have to agree
+        return kind if kind == _kind_of(after) else None
+    s = re.sub(r"(\.(P|PRO|ECN|RAW|CASH|R|M)|[12]!)[\W_]*\Z", "", text)      # TradingView's perpetual (BTCUSDT.P) and next futures contract (BTC1!), a broker's XAUUSD.r
+    s = re.sub(r"([A-Z0-9]+)[/_-](BTC|ETH|BNB)(?![^\W_])", lambda m: m[0] if m[1] in PRICED_IN | CONTRACT_WORDS | VENUES else m[1], s)      # SUI/BTC is SUI; KRW-BTC is BTC, and so is PERP_BTC_USDC
+    tiers, said = set(), []
+    for part in re.split(r"[()[\]{}]+", s):  # what is in brackets is a second name, and has to be the same kind of asset: Bitcoin (BTC), Bitcoin Cash (BCH)
+        if _joined_tier(_asset_words(part)):                                                                 # Doge Chain
+            tiers.add(_joined_tier(_asset_words(part)))
+            continue
+        ws = [w for w in _asset_words(part) if w not in CONTRACT_WORDS and not EXPIRY.fullmatch(w)]
+        own = [w for w in ws if w not in COIN_WORDS]
+        named = [w for w in own if w not in PRICED_IN]
+        said += [w for w in ws if w in COIN_WORDS]
+        if own and own != ["USD"] and all(w == "USD" or w in FIAT for w in own):                             # USD/JPY
+            tiers.add("tradfi")
+        elif named:
+            tiers |= {_joined_tier(named)} if _joined_tier(named) else set(map(_tier_of, named))
+        elif set(own) - {"USD", "USDT"}:                                                                     # USDC/USDT
+            tiers.add(_tier_of(own[0]))
+    index, kind = "INDEX" in _asset_words(text), next(iter(tiers), NOTHING)
+    if len(tiers) > 1 or (index and (said or kind not in ("tradfi", NOTHING))):                              # the MOVE index isn't MOVE
+        return None
+    if said and kind == NOTHING:             # "crypto", but "coin" may be Coinbase's ticker
+        return "crypto" if set(said) - {"COINS"} else None
+    return {None: "crypto", "tradfi": None}.get(kind, kind) if said else kind      # "OGN token" is a coin; "gold token" may be one
+
+
+def _asset_tier(symbol):
+    given = str(symbol).strip()
+    if len(given) > 100:                     # no asset's name is that long, and a page of text would take seconds to read as one
+        return None
+    s = re.sub(r"(?<![^\W_])[Cc]oin(?![^\W_]|\s*[/:_-])", "coins", given)      # "OGN coin", never COIN or coin/usdt
+    s = unicodedata.normalize("NFKC", s).upper().replace("₮", "T")
+    s = re.sub(r"U\.S\. DOLLAR|US DOLLAR", "USD", s)
+    # a list (never Nike, Inc., or Procter & Gamble stock) has to name one kind of asset: BTC/USDT, EUR/USD is two
+    parts = [y for x in re.split(r"[,;|\n](?!\s*(?:INC|CORP|LTD|PLC)(?![^\W_]))", s)
+             for y in ([x] if COMPANY_WORDS & set(_asset_words(x)) else re.split(r"\+|\s&\s", x))]
+    kinds = set(map(_kind_of, parts)) - {NOTHING}
+    kind = kinds.pop() if len(kinds) == 1 else None
+    return None if kind == "unsure" else kind
+
+
+MAJOR_LIMIT, MINOR_LIMIT = f"{HOLD_DAYS['major']} days for {', '.join(MAJORS[:-1])} and {MAJORS[-1]}", f"{HOLD_DAYS['minor']} days for every other crypto"
+HOLD_LIMITS = f"{MAJOR_LIMIT}, {MINOR_LIMIT} and {HOLD_DAYS['tradfi']} days for traditional pairs such as XAU, XAG and TSLA"
+COIN_LIMITS = f"{MAJOR_LIMIT}, and {MINOR_LIMIT}"
+NAME_IT = ('give symbol: the asset by its ticker or its name, such as BTC, LINK or TSLA; a coin with the word "coin" after it, a stock with the '
+           'word "stock".')
+NAME_THE_COIN = "give symbol: the coin by its ticker or its name, such as BTC or LINK."
+
+
+def _asset_name(symbol):
+    """An asset as troid repeats it: without a link, a line break or a quote mark of its own."""
+    s = re.sub(r"[^\w /.,;+&$:()!%'=-]+", "", re.sub(r"[\s\ufeff]+", " ", str(symbol)))
+    return re.sub(r"/{2,}", "/", s).strip()[:40].strip()
+
+
+def _hold_finding(symbol, days):
+    """The hold limit for an asset as it was written and the days it is held (None when not given): one finding, or None. An asset that
+    isn't placed, or isn't given, settles nothing between the shortest limit and the longest, and a coin troid doesn't know nothing between
+    a coin's two: that is said, with the three. Until 2026-12-29 a plan with no asset was read as BTC's, so 8 days was clear. ask troid
+    says all of it in the same words."""
+    kind, name = _asset_tier(symbol), _asset_name(symbol)
+    cls, coin = kind if kind in HOLD_DAYS else None, kind == "crypto"
+    least, most = HOLD_DAYS[cls or ("minor" if coin else "tradfi")], HOLD_DAYS[cls or "major"]
+    limits, whichever = (COIN_LIMITS, "whichever coin it is") if coin else (HOLD_LIMITS, "whatever the asset is")
+    found = lambda severity, detail: {"severity": severity, "rule": "RTP s.1", "detail": detail}
+    if days is not None and days > most:
+        dec = 1
+        while dec < 8 and float(_fixed(days, dec)) <= most:      # 10.04 days, never "10.0 days exceeds the 10-day maximum"
+            dec += 1
+        return found("breach", f"Position held {_fixed(days, dec)} days exceeds the " +
+                     (f"{most}-day maximum for {cls} assets ({name}). Majors 10d, other crypto 7d, TradFi 5d." if cls else
+                      f"hold limit, {whichever}: {limits}."))
+    if cls or (not name and days is None):
+        return None
+    who = f'troid can\'t tell {"which coin" if coin else "what kind of asset"} "{name}" is' if name else "No asset given"
+    check = f"To check it, {NAME_THE_COIN if coin else NAME_IT}"
+    if days is None:
+        return found("info", f"{who}, so the hold limit isn't known: it is {limits}. {check}")
+    held = _fixed(days, 8).rstrip("0").rstrip(".") + (" day" if days == 1 else " days")
+    if days <= least:
+        return found("info", f"{who}. Held {held}, it is within the hold limit {whichever}: {limits}.")
+    within = ("the first and past the second" if coin else "the first two and past the third" if days <= HOLD_DAYS["minor"] else
+              "the first and past the other two")
+    return found("warning", f"{who}, so the hold limit isn't checked: it is {limits}. {held} is within {within}, and the plan isn't clear "
+                            f"until the {'coin' if coin else 'asset'} is known. {check}")
+
+
+# A default that nobody gave, told apart from the same value given: 0 days is a same-day plan, and 0 closed trades is short of the two
+# a payout needs. Each still is its number or its text, so the inputs the server lists are unchanged.
+class NotGiven: pass
+class NoDays(NotGiven, float): pass
+class NoCount(NotGiven, int): pass
+class NoText(NotGiven, str): pass
+
+
+def _side(side):
+    """1 for a long, -1 for a short, None for anything else. A "buy" was read as a short until 2026-12-29."""
+    m = re.match(r"(l\Z|long|buy)|(s\Z|short|sell)", str(side).strip(), re.I)
+    return None if not m else 1 if m[1] else -1
+
+
+def _mode(margin_mode):
+    """cross, which a blank one is too, or isolated; None for anything else."""
+    m = re.match(r"cross|isolated|\Z", margin_mode.strip(), re.I)
+    return m and (m[0].lower() or "cross")
+
+
+def _bad_figures(side, mode=None, or_zero=(), **figures):
+    """What a trade can't be worked out from, each by its name, as _budgets answers for the balances: until 2026-12-29 a stop of 0 read "OK",
+    and so did an entry of NaN, with every figure null. or_zero: where 0 is no figure given, a target. ask troid answers the same."""
+    bad = [] if _side(side) else [f"side must be long or short (got {json.dumps(str(side), ensure_ascii=False)[:40]})"]
+    bad += [f"{k} must be a number{', 0 or more' if k in or_zero else ' above zero'} (got {v:.15g})" for k, v in figures.items()
+            if not (0 < v < math.inf or (v == 0 and k in or_zero))]
+    if mode is not None and not _mode(mode):
+        bad.append(f"margin_mode must be cross or isolated (got {json.dumps(mode, ensure_ascii=False)[:40]})")
+    return bad
+
 
 def _fixed(v, d):
     """v to d decimals, a tie up, as ask troid's toFixed has it: 12.125 is 12.13 in both."""
-    return str(Decimal(v).quantize(Decimal(1).scaleb(-d), ROUND_HALF_UP, Context(prec=400))) if math.isfinite(v) else str(v)
+    return format(Decimal(v).quantize(Decimal(1).scaleb(-d), ROUND_HALF_UP, Context(prec=400)), "f") if math.isfinite(v) else str(v)      # "f": str() gives 0 as "0E-8"
 
 
 def _ladder(profile):
@@ -302,22 +527,30 @@ def size_trade(quota: float, equity: float, day_start_balance: float,
     """
     if profile not in PROFILES:
         return {"error": f"unknown profile. options: {', '.join(PROFILES)}"}
-    s = 1 if side.lower().startswith("l") else -1
+    s = _side(side)
+    bad = _bad_figures(side, margin_mode, ("target", "target_r"), entry=entry, stop=stop, risk_pct_of_balance=risk_pct_of_balance,
+                       leverage=leverage, target=target, target_r=target_r)
+    if s and 0 < entry < math.inf and 0 < target < math.inf and (target - entry) * s <= 0:      # it had a reward-to-risk of 2, on a target that loses
+        bad.append(f"target must be {'above' if s > 0 else 'under'} the entry on a {'long' if s > 0 else 'short'} (got {target:.15g})")
     b = _budgets(quota, equity, day_start_balance, profile)
     if "error" in b:
-        return b
+        return {"error": "; ".join([b["error"], *bad])}
+    if bad and b["effective_budget"] > 0:      # with no budget left there is nothing to size, whatever the trade
+        return {"error": "; ".join(bad)}
+    margin_mode = _mode(margin_mode)
     d = abs(entry - stop)
     blocks, notes = [], []
 
-    if s > 0 and stop >= entry:
-        blocks.append("Stop is at or above entry on a long.")
-    if s < 0 and stop <= entry:
-        blocks.append("Stop is at or below entry on a short.")
-    if d <= 0:
-        blocks.append("Stop distance is zero.")
-    if b["effective_budget"] <= 0:
+    if not bad:
+        if s > 0 and stop >= entry:
+            blocks.append("Stop is at or above entry on a long.")
+        if s < 0 and stop <= entry:
+            blocks.append("Stop is at or below entry on a short.")
+        if d <= 0:
+            blocks.append("Stop distance is zero.")
+    if b["effective_budget"] <= 0:             # alone where the trade's own figures can't be read
         blocks.append(f"No budget left — {b['binding']} already breached.")
-    if leverage > MAX_LEVERAGE:
+    if not bad and leverage > MAX_LEVERAGE:
         blocks.append(f"Leverage {leverage}x exceeds the {MAX_LEVERAGE}x firm cap.")
     if blocks:
         return {"verdict": "BLOCK", "reasons": blocks, **b}
@@ -386,18 +619,21 @@ def size_trade(quota: float, equity: float, day_start_balance: float,
 @mcp.tool()
 def asset_class(symbol: str) -> str:
     """major | minor | tradfi, per Bitfunded's hold-duration tiers."""
-    base = symbol.upper().split(":")[-1].replace("USDT","").replace("USD","")
-    if base in MAJORS: return "major"
-    if base in {"XAU","XAG","GOLD","SILVER","TSLA","NVDA","AAPL","NDX","DJI","SPX"} or len(base) <= 4 and not base.isalpha(): return "tradfi"
-    return "minor"
+    kind, name = _asset_tier(symbol), _asset_name(symbol)
+    if kind in HOLD_DAYS:
+        return kind
+    coin = kind == "crypto"
+    who = f'troid can\'t tell {"which coin" if coin else "what kind of asset"} "{name}" is' if name else "no asset given"
+    return (f"not checked: {who}. The hold limit is {COIN_LIMITS if coin else HOLD_LIMITS}. "
+            f"To check it, {NAME_THE_COIN if coin else NAME_IT}")
 
 
 @mcp.tool()
-def check_compliance(hold_days: float = 0.0, open_trades: int = 0,
+def check_compliance(hold_days: float = NoDays(0), open_trades: int = 0,
                      margin_pct_of_capital: float = 0.0, trading_days_so_far: int = 0,
                      uses_third_party_strategy: bool = False,
-                     accounts_at_this_level: int = 1, profile: str = "1step",
-                     symbol: str = "BTCUSDT", closed_trades_this_stage: int = 0,
+                     accounts_at_this_level: int = NoCount(1), profile: str = NoText("1step"),
+                     symbol: str = NoText("BTCUSDT"), closed_trades_this_stage: int = NoCount(0),
                      total_margin_pct_of_capital: float = 0.0) -> dict:
     """Check a trade plan against the firm's restricted practices: holding time, open positions, margin,
     closed trades before a payout, third-party strategies, funded accounts per size.
@@ -414,26 +650,27 @@ def check_compliance(hold_days: float = 0.0, open_trades: int = 0,
     if profile not in PROFILES:      # it fell back to the 1-Step: an Instant plan at 60% read clear under "Instant"
         return {"error": f"unknown profile. options: {', '.join(PROFILES)}"}
     p = PROFILES[profile]
-    findings = []
+    findings, counts = [], []      # counts: what is only information, after the findings
     # a figure that can't be read, or is under 0, is said, never passed over: a hold of nan days read clear until 2026-12-29
     cant = lambda names, what: (f"Can't be read as given: {' and '.join([', '.join(names[:-1])] * (len(names) > 1) + names[-1:])}. So {what}, and the plan "
                                 f"isn't clear until {'they are given as numbers' if len(names) > 1 else 'it is given as a number'}, 0 or more.")
-    unreadable = lambda v: not 0 <= v < math.inf
+    unreadable, funded = lambda v: not 0 <= v < 1e15, profile == "instant" or profile.startswith("trader_")      # Instant starts funded (ToU 7.2)
     for v, name, what, rule in ((hold_days, "how many days it is held", "the hold limit", "RTP s.1"),
-                                (closed_trades_this_stage, "how many trades are closed this stage", "whether there are enough for a payout", "RTP s.4"),
-                                (accounts_at_this_level, "how many accounts there are of one size", "the limit on funded accounts of one size", "FAQ; ToU 6.3")):
+                                (closed_trades_this_stage, "how many trades are closed this stage", "whether there are enough for a payout", "RTP s.4")):
         if unreadable(v):
             findings.append({"severity": "warning", "rule": rule, "detail": cant([name], what + " isn't checked")})
-    hold_days = 0.0 if unreadable(hold_days) else float(_fixed(hold_days, 8))
-    cls = asset_class(symbol); cap_days = HOLD_DAYS[cls]
-    if hold_days > cap_days:
-        dec = 1
-        while dec < 8 and float(_fixed(hold_days, dec)) <= cap_days:      # 10.04 days, never "10.0 days exceeds the 10-day maximum"
-            dec += 1
-        findings.append({"severity": "breach", "rule": "RTP s.1",
-            "detail": f"Position held {_fixed(hold_days, dec)} days exceeds the {cap_days}-day maximum "
-                      f"for {cls} assets ({symbol}). Majors 10d, other crypto 7d, TradFi 5d."})
-    if open_trades > MAX_OPEN_TRADES:
+    if unreadable(accounts_at_this_level):
+        size = "how many accounts there are of one size"
+        (findings if funded else counts).append({"severity": "warning" if funded else "info", "rule": "FAQ; ToU 6.3",
+            "detail": cant([size], "the limit on funded accounts of one size isn't checked") if funded else
+                      f"Can't be read as given: {size}. Several challenges are allowed, so it doesn't change this answer; only one Trader "
+                      f"Stage account per account size can be active at a time."})
+    symbol = "" if isinstance(symbol, NotGiven) else symbol
+    held = _hold_finding(symbol,
+                         None if isinstance(hold_days, NotGiven) or unreadable(hold_days) else float(_fixed(hold_days, 8)))
+    if held:
+        (counts if held["severity"] == "info" else findings).append(held)
+    if open_trades > MAX_OPEN_TRADES and not unreadable(open_trades):
         findings.append({"severity": "breach", "rule": "RTP s.3",
             "detail": f"{open_trades} simultaneous trades exceeds the {MAX_OPEN_TRADES} cap."})
     # Bitfunded counts the margin of every open position together (RTP s.3, read 2026-12-28): 20% each with four open is
@@ -441,12 +678,16 @@ def check_compliance(hold_days: float = 0.0, open_trades: int = 0,
     # decimals: 7.1 + 29.2 + 28.4 + 0.3 comes to 64.99999999999999, and that isn't under 65.
     (ladder, listed), given = _ladder(profile), {"this trade's margin": margin_pct_of_capital, "the total margin": total_margin_pct_of_capital,
                                                  "how many are open": open_trades}
-    unread = [k for k, v in given.items() if unreadable(v)]
-    one, total = (0.0 if unreadable(v) else float(_fixed(v, 8)) for v in (margin_pct_of_capital, total_margin_pct_of_capital))
-    n, start, counts = max(open_trades, 0), ladder[0][0], []
+    own, total = (0.0 if unreadable(v) else float(_fixed(v, 8)) for v in (margin_pct_of_capital, total_margin_pct_of_capital))
+    n, start = 0 if unreadable(open_trades) else open_trades, ladder[0][0]
     several = n > 1
-    if listed and n == 1 and not one:      # one open: the total is its own margin
-        one = total
+    one = own or (total if n == 1 else 0.0)      # one open: the total is its own margin
+    # what can't be read withholds clear only where it could change the answer: this trade's margin can't beside the total, nor a total
+    # no ladder is recorded for
+    idle = {"this trade's margin": listed and total and "So only the margin of every open position together is checked, which is what Bitfunded counts.",
+            "the total margin": not listed and (own or n != 1) and "troid has no ladder recorded for this product to check it against."}
+    counts += [{"severity": "info", "rule": "RTP s.2", "detail": f"Can't be read as given: {k}. {why}"} for k, why in idle.items() if why and unreadable(given[k])]
+    unread = [k for k, v in given.items() if unreadable(v) and not idle.get(k)]
     less = 0 < total < one
     whole, used = not less and (not several or total > one), max(one, total) if listed else one
     step = lambda m: next((pct for thr, pct in reversed(ladder) if m >= thr), None)
@@ -514,12 +755,13 @@ def check_compliance(hold_days: float = 0.0, open_trades: int = 0,
                       f"and only {show(one)} is given. If that is one trade and the other{'s use' if n > 2 else ' uses'} the same, together "
                       f"they use {show(each)}, {reads(each)}. The plan isn't clear {together}: give total_margin_pct_of_capital."
                       f"{alone}"})
-    elif listed and several and not used:
+    elif not (one or total) and listed:
         if not unread:
             counts.append({"severity": "info", "rule": "RTP s.3",
-                "detail": f"No margin given, so concentration isn't checked. Bitfunded counts the margin of every open position "
-                          f"together, and this product's ladder starts at {start}%. To check it, give total_margin_pct_of_capital."})
-    elif listed and (several or total) and used:
+                "detail": f"No margin given, so concentration isn't checked. Bitfunded counts the margin of every open position together, and "
+                          f"this product's ladder starts at {start}%. To check it, give "
+                          f"{'margin_pct_of_capital' if n == 1 else 'total_margin_pct_of_capital'}."})
+    elif listed and (several or total):
         counts.append({"severity": "info", "rule": "RTP s.2, s.3",
             "detail": f"Margin at {show(used)} of the account, all open positions together, is under the {start}% where this "
                       f"product's ladder starts."})
@@ -527,29 +769,52 @@ def check_compliance(hold_days: float = 0.0, open_trades: int = 0,
         counts.append({"severity": "info", "rule": "RTP s.3",
             "detail": f"Checked as the only open position. Bitfunded counts the margin of every open position together, and this "
                       f"product's ladder starts at {start}%."})
-    elif not listed and (one or total):
+    elif not listed and (one or total or not unread):      # the reason, whether or not a margin is given
         counts.append({"severity": "info", "rule": "RTP s.2",
-            "detail": f"troid hasn't recorded which of the firm's concentration ladders applies to this profile. One trade's margin is "
+            "detail": ("" if one or total else "No margin given. ") + f"troid hasn't recorded which of the firm's concentration ladders applies to this profile. One trade's margin is "
                       f"checked against the 2-Step and 1-Step's, which starts at {start}%; several open positions together aren't."})
     if listed and whole and one > 50 and not step(used):      # under the ladder, and still the firm's first example of it
         counts.append({"severity": "info", "rule": "RTP s.2",
             "detail": f"More than half of the account's margin is in this one trade: under the {start}% where this product's ladder "
                       f"starts, but the firm's first example of excessive concentration is \"the majority of account margin\" in "
                       f"a single trade, fees included."})
-    need = MIN_CLOSED_TRADES["instant" if profile == "instant" else "default"]
-    if 0 < closed_trades_this_stage < need:
+    need, closed = MIN_CLOSED_TRADES["instant" if profile == "instant" else "default"], closed_trades_this_stage
+    if not isinstance(closed, NotGiven) and 0 <= closed < need:      # 0 is short of it too
         findings.append({"severity": "warning", "rule": "RTP s.4",
-            "detail": f"{closed_trades_this_stage} closed trades this stage; {need} required "
-                      f"(each open >= 10 min) before a payout request."})
+            "detail": f"{closed} closed trade{'' if closed == 1 else 's'} this stage; {need} required "
+                      f"(each open ≥ 10 min) before a payout request."})
+    elif not isinstance(closed, NotGiven) and not unreadable(closed):
+        counts.append({"severity": "info", "rule": "RTP s.4",
+            "detail": f"{closed} closed trades this stage: enough for a payout request if each was open for at least 10 minutes, which "
+                      f"troid can't check from the inputs."})
     if uses_third_party_strategy:
         findings.append({"severity": "breach", "rule": "ToU 9.1(c), 9.1(g)",
             "detail": "Bots (unless permitted in writing), purchased signals, third-party account "
                       "management and pass-my-challenge services are prohibited. Using one on a challenge "
                       "may void the account regardless of result."})
-    if accounts_at_this_level > 1:
-        findings.append({"severity": "warning", "rule": "FAQ; ToU 6.3",
+    if accounts_at_this_level > 1 and not unreadable(accounts_at_this_level):      # only the funded accounts are limited to one (FAQ; ToU 6.3)
+        (findings if funded else counts).append({"severity": "warning" if funded else "info",
+            "rule": "FAQ; ToU 6.3, 7.2" if profile == "instant" else "FAQ; ToU 6.3",
             "detail": f"{accounts_at_this_level} accounts of one size. Several challenges are "
-                      f"allowed, but only one Trader Stage account per account size can be active."})
+                      f"allowed, but only one Trader Stage account per account size can be active at a time." +
+                      (" An Instant Funding account starts in the Trader Stage." if profile == "instant" else "")})
+    # what nobody gave is said, once, and never passes for checked; 0 open is no count given
+    listing = lambda xs: " and ".join([", ".join(xs[:-1])] * (len(xs) > 1) + xs[-1:])
+    nameless = not _asset_name(symbol)
+    missing = [(k, what, rule) for k, what, rule, gone in (
+        (["symbol"] * nameless + ["hold_days"], f"{'which asset it is and ' if nameless else ''}how many days it is held (the hold limit)", "s.1",
+         isinstance(hold_days, NotGiven)),
+        (["open_trades"], f"how many are open (the limit of {MAX_OPEN_TRADES} open positions)", "s.3", open_trades == 0),
+        (["closed_trades_this_stage"], "how many trades are closed this stage (whether there are enough for a payout)", "s.4",
+         isinstance(closed, NotGiven))) if gone]
+    if missing:
+        counts.append({"severity": "info", "rule": "RTP " + ", ".join(r for _, _, r in missing),
+            "detail": f"Not given, so not checked: {listing([w for _, w, _ in missing])}. To check {'them' if len(missing) > 1 else 'it'}, "
+                      f"give {listing([k for ks, _, _ in missing for k in ks])}."})
+    if funded and isinstance(accounts_at_this_level, NotGiven):
+        counts.append({"severity": "info", "rule": "FAQ; ToU 6.3",
+            "detail": "Not given, so not checked: how many accounts there are of one size (the limit on funded accounts of one size). "
+                      "To check it, give accounts_at_this_level."})
     if p["min_days"] and 0 < trading_days_so_far < p["min_days"]:
         findings.append({"severity": "warning", "rule": "Rules",
             "detail": f"{trading_days_so_far} trading days so far; {p['min_days']} required "
@@ -558,6 +823,17 @@ def check_compliance(hold_days: float = 0.0, open_trades: int = 0,
         if f["severity"] == "penalty" and listed and 'payout penalty"' in f["detail"]:
             f["also"] = ("It is a restricted practice too (Terms 9.1(f)): besides the payout penalty, Bitfunded may leave the trade out of the "
                          "calculation, cancel the payout or disqualify the account (Terms 10.2).")
+    # The product nobody gave is said too: until 2026-12-29 an Instant plan at 60% read clear with not a word that the 1-Step's rules were
+    # used. Instant's are the strictest (its ladder starts at 55%, a payout needs 3 closed trades, and it is a funded account), so where it
+    # isn't clear under them, the plan waits for the product
+    if isinstance(profile, NotGiven):
+        strict = [] if findings else [f for f in check_compliance(
+            hold_days, open_trades, margin_pct_of_capital, trading_days_so_far, uses_third_party_strategy, accounts_at_this_level, "instant",
+            symbol, closed_trades_this_stage, total_margin_pct_of_capital)["findings"] if f["severity"] not in ("info", "ok")]
+        (findings if strict else counts).append({"severity": "warning" if strict else "info", "rule": "; ".join(f["rule"] for f in strict) or "—",
+            "detail": "No product given, so this was checked as the 1-Step." +
+                      (f" On Instant Funding it isn't clear: {' '.join(f['detail'] for f in strict)} So the plan isn't clear until the product "
+                       f"is known." if strict else "") + f" To check another, give profile: {', '.join(PROFILES)}."})
     clear = not findings
     findings = findings or [{"severity": "ok", "rule": "—",
                              "detail": "No breach detected against the rules modelled here."}]
@@ -722,7 +998,12 @@ def asset_cost(price: float, atr: float, atr_multiple: float = 1.5,
 
     side: "long" or "short", priced at entry = price.
     """
-    s = 1 if side.lower().startswith("l") else -1
+    s = _side(side)
+    bad = _bad_figures(side, price=price, atr=atr, atr_multiple=atr_multiple, risk=risk, leverage=leverage)
+    if not bad and s > 0 and atr_multiple * atr >= price:
+        bad = [f"atr_multiple x atr must be under the price on a long (got {atr_multiple * atr:.15g}): the stop would be at zero or below"]
+    if bad:
+        return {"error": "; ".join(bad)}
     atr_pct = atr / price * 100
     stop_dist = atr_multiple * atr
     stop_frac = stop_dist / price

@@ -11,7 +11,9 @@ against the real rule set and check it for disqualification risk, in conversatio
 |---|---|
 | `check_budget` | Both loss ceilings, which one binds, the crossover equity |
 | `size_trade` | Verdict, size, margin, fee share, losses remaining — net of fees |
-| `check_compliance` | Tiered hold limit, the margin of every open position together, simultaneous trades, closed trades before a payout, account limits (FAQ; ToU 6.3), bots and purchased signals (ToU 9.1(c), 9.1(g)) — each finding with its section; also states two prohibitions a plan cannot show (copied, mirrored or coordinated trading, and opposite positions on one asset, within one account or across accounts, both ToU 9.1(b)) |
+| `check_compliance` | Tiered hold limit, the margin of every open position together, simultaneous trades, closed trades before a payout, account limits (FAQ; ToU 6.3), bots and purchased signals (ToU 9.1(c), 9.1(g)) — each finding with its section; also states two prohibitions a plan cannot show (copied, mirrored or coordinated trading, and opposite positions on one asset, within one account or across accounts, both ToU 9.1(b)), and names what wasn't given as not checked |
+| `asset_class` | Which of Bitfunded's three hold limits an asset has (major, minor or tradfi), from its ticker or its name; one troid can't place is "not checked", with the limits it could have |
+| `asset_cost` | What an asset costs to trade, from its price and ATR: the stop, the size, the margin, fees as a share of risk, and the ATR multiple that keeps them under 5% |
 | `explain_rule` | Rule mechanics with the arithmetic. 20 topics |
 | `list_profiles` | Rule sets modelled, with room-before-max-loss for each |
 

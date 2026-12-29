@@ -77,6 +77,7 @@ const path = require("path");
 const crypto = require("crypto");
 const Anthropic = require("@anthropic-ai/sdk").default;
 const NUMBERS = require("./_numbers.js");                                    // where a reply's numbers come from
+const PLAN_TOLD = require("./_plan_told.js");                                // whether an answer tells what the plan check found
 
 const ENABLED = process.env.TROID_ASSISTANT === "on";
 const KEY = process.env.ANTHROPIC_API_KEY || "";
@@ -486,7 +487,8 @@ const DEFINITIONS = {
 // start of 0 or "" gave a $100,000 1-Step at $96,000 a daily floor of -$4,000 and $100,000 of daily room, and an equity of
 // "102,000" a trade that read OK with no quantity. troid's desk refuses the same quota, equity and day start (audit/SPEC.md, R1).
 const BALANCES = ["quota", "equity", "day_start", "high_water_mark", "high_at_rollover"], BALANCES_NEEDED = ["quota", "equity"];
-const PLAIN_NUMBER = /^(\d+|\d{1,3}(,\d{3})+)(\.\d+)?$/;                    // commas between thousands only: "102,00" isn't 10200
+const heldAs = (v) => (v == null ? "nothing" : typeof v === "number" ? v : JSON.stringify(v).slice(0, 40));
+const PLAIN_NUMBER = /^(\d+|[1-9]\d{0,2}(,\d{3})+)(\.\d+)?$/;                // commas between thousands only: "102,00" isn't 10200, nor "0,500" 500
 function balances(given) {
   const a = Object.assign({}, given), bad = [];
   for (const k of BALANCES) {
@@ -494,9 +496,35 @@ function balances(given) {
     if (v == null && !BALANCES_NEEDED.includes(k)) continue;
     const n = typeof v === "string" && PLAIN_NUMBER.test(v.trim()) ? +v.replace(/,/g, "") : v;
     if (Number.isFinite(n) && n > 0) a[k] = n;
-    else bad.push(`${k} must be a number above zero (got ${v == null ? "nothing" : typeof v === "number" ? v : JSON.stringify(v).slice(0, 40)})`);
+    else bad.push(`${k} must be a number above zero (got ${heldAs(v)})`);
   }
   return bad.length ? { error: bad.join("; ") } : { a };
+}
+// and size_trade's own figures, checked the same way: until 2026-12-29 a trade with no stop or a stop of 0 read "OK" with every figure null or
+// absurd, and one with a leverage of "5x" with no margin. What is left out has troid's default, as before, except the entry and the stop, which have none. mcp/server.py
+// answers in the same words
+function tradeFigures(given) {
+  const a = Object.assign({}, given), bad = [];
+  const figure = (k, zero, more) => {
+    const v = given[k], t = typeof v === "string" ? v.trim() : v, n = typeof t === "string" && t ? +(PLAIN_NUMBER.test(t) ? t.replace(/,/g, "") : t) : typeof t === "number" ? t : NaN;
+    if (Number.isFinite(n) && (n > 0 || (zero && n === 0))) a[k] = n;
+    else bad.push(`${k} must be a number${zero ? ", 0 or more" : " above zero"} (got ${heldAs(v)})${more || ""}`);
+  };
+  for (const k of ["side", "stop", "stop_pct", "target_r", "risk_pct", "budget_cap_pct", "leverage", "margin_mode"]) if (typeof a[k] === "string" && !a[k].trim()) a[k] = null;      // blank is not given
+  const side = a.side == null ? "long" : String(a.side).trim(), long = !/^(s$|short|sell)/i.test(side);
+  if (long && !/^(l$|long|buy)/i.test(side)) bad.push(`side must be long or short (got ${heldAs(a.side)})`);
+  figure("entry");
+  if (a.stop != null) figure("stop", false, ": give stop, or leave it out and give stop_pct");
+  else if (a.stop_pct == null) bad.push(`stop must be a number above zero (got ${heldAs(given.stop)}): give stop, or stop_pct`);
+  else { figure("stop_pct"); if (long && a.stop_pct >= 100) bad.push(`stop_pct must be under 100 on a long (got ${heldAs(given.stop_pct)}): the stop would be at zero or below`); }
+  for (const k of ["risk_pct", "budget_cap_pct", "leverage"]) if (a[k] != null) figure(k);
+  if (a.target_r != null) figure("target_r", true);
+  const mode = a.margin_mode == null ? null : (/^\s*(cross|isolated)/i.exec(a.margin_mode) || [])[1];
+  if (mode === undefined) bad.push(`margin_mode must be cross or isolated (got ${heldAs(a.margin_mode)})`);
+  a.assumed_side = a.side == null ? ["side long — troid's default, not an input you gave"] : [];
+  a.side = long ? "long" : "short";
+  a.margin_mode = mode ? mode.toLowerCase() : null;
+  return { a, bad };
 }
 function budgets(given) {
   const { f, p, error } = profile(given.firm, given.product);
@@ -607,14 +635,14 @@ function check_budget(a) {
 // next: the candidate's arithmetic (CANDIDATE_RUN), the calculator audit's F1, F5, F6 and F7 and the review's R5 and R6
 // as troid's desk does them (audit/SPEC.md); without it, the live arithmetic, unchanged. Promotion drops the flag and
 // keeps the next branch.
-function size_trade(a, next) {
-  const b = budgets(a);
-  if (b.error) return b;
+function size_trade(given, next) {
+  const { a, bad } = tradeFigures(given), b = budgets(given);
+  if (b.error) return { error: [b.error, ...(profile(given.firm, given.product).error ? [] : bad)].join("; ") };
   const p = b._p, eq = b._eq;
-  const side = String(a.side || "long").toLowerCase().startsWith("l") ? 1 : -1;
+  const side = a.side === "long" ? 1 : -1;
   const entry = +a.entry, tR = a.target_r != null ? +a.target_r : 2;
   // a stop given as a percent of entry: the tool prices it, so no stop price is worked out by hand (run 2, p-size)
-  const pctStop = (a.stop == null || a.stop === "") && a.stop_pct != null ? +a.stop_pct : null;
+  const pctStop = a.stop == null && a.stop_pct != null ? +a.stop_pct : null;
   const stop = pctStop != null ? +(entry * (1 - side * pctStop / 100)).toFixed(8) : +a.stop;
   const rpIn = a.risk_pct != null ? +a.risk_pct : 0.5, cpIn = a.budget_cap_pct != null ? +a.budget_cap_pct : 35, rp = rpIn / 100, cp = cpIn / 100;
   const lev = a.leverage != null ? +a.leverage : 5, mode = a.margin_mode === "isolated" ? "isolated" : "cross";
@@ -622,11 +650,14 @@ function size_trade(a, next) {
   base.tier = "DERIVED from the firm's rules in firms.json; each rule's source is under sources" + ON_ASSUMED;
   if (_stood.length) base.assumptions = _stood;                       // a refused trade says so too
   if (!b.binding) return { verdict: "PENDING", reasons: ["troid has no daily basis or drawdown type recorded for this product, so there is no budget to size against"], ...base };
+  if (bad.length && b.effective_budget > 0) return { error: bad.join("; ") };      // with no budget left there is nothing to size, whatever the trade
   const dist = Math.abs(entry - stop), blocks = [];
-  if (side > 0 && stop >= entry) blocks.push("stop at or above entry on a long");
-  if (side < 0 && stop <= entry) blocks.push("stop at or below entry on a short");
-  if (dist <= 0) blocks.push("stop distance is zero");
-  if (b.effective_budget <= 0) blocks.push("no budget left — " + b.binding + " already breached");
+  if (!bad.length && (side > 0 ? stop >= entry : stop <= entry)) {
+    blocks.push(side > 0 ? "stop at or above entry on a long" : "stop at or below entry on a short");
+    if (dist <= 0) blocks.push("stop distance is zero");
+    if (a.assumed_side.length) base.assumptions = [...a.assumed_side, ..._stood];      // a stop above the entry is a short's, and nobody said long
+  }
+  if (b.effective_budget <= 0) blocks.push("no budget left — " + b.binding + " already breached");      // alone where the trade's own figures can't be read
   if (blocks.length) return { verdict: "BLOCK", reasons: blocks, ...base };
   const notes = base.notes.slice(), working = base.working.slice();
   if (pctStop != null) working.splice(1, 0, { step: "stop", formula: `entry × (1 ${side > 0 ? "−" : "+"} ${pctStop}%)`, value: stop });
@@ -727,6 +758,7 @@ function size_trade(a, next) {
   const none = !!next && side > 0 && isFinite(liq) && liq >= 100 - 1e-9, NONE = "none above zero";
   const fl = (mode === "isolated" ? "(1 ÷ leverage used" : "(equity ÷ notional") + ` − MMR ${MMR * 100}%) ÷ (1 ${sg} MMR)`;
   const assumed = ["exchange liquidation uses a 0.5% maintenance margin — troid's assumption, no firm source"];
+  assumed.push(...a.assumed_side);
   if (a.margin_mode == null) assumed.push("margin mode " + mode + " — troid's default, not an input you gave" + (p.pv.margin_modes ? "" : "; troid has no recorded source for this firm's margin modes"));
   if (a.leverage == null) assumed.push("leverage " + lev + "× — troid's default, not an input you gave");
   if (a.risk_pct == null) assumed.push("risk " + rpIn + "% of equity — troid's default, not an input you gave");
@@ -783,11 +815,96 @@ const HOLD_DAYS = { major: 10, minor: 7, tradfi: 5 };
 const PENALTY_LADDER = [[65, 50], [75, 60], [90, 65], [96, 70]];
 const PENALTY_LADDER_IF = [[55, 50], [65, 55], [75, 60], [90, 65], [96, 70]];
 const MIN_DAYS = { "1step": 0, "2step_s1": 0, "2step_s2": 0, express: 0, instant: 0, trader_1step: 0, trader_express: 0, trader_2step: 0 };
+// What an asset is, however its name is written, for the hold limit (help centre, Restricted Trading Practices s.1): one of the ten coins
+// the page names, any other crypto, or a traditional pair, of which it names XAU, XAG and TSLA. The other names below are troid's reading of
+// what a name is, never a list of what the firm offers. A coin that has a listed company's ticker is read as the coin (DASH, LTC, STX), but
+// a ticker crypto venues use for both (SPX, META) and a commodity's that is a coin's too (GAS, CORN) are on no list, and gold in a token is
+// neither a coin nor gold until the firm says which (UNSURE). What isn't on one, once its venue, quote, contract and multiplier are off, isn't placed:
+// null, and never a limit by a guess. Until 2026-12-29 BTC/USDT was read as TradFi (5 days), BTCUSDT.P as other crypto (7), and so were
+// Tesla, MSFT and WTI. mcp/server.py has the same lists and takes the same steps (web/test_fee_parity.js).
+const MAJOR_NAMES = "XBT BITCOIN ETHER ETHEREUM BINANCECOIN RIPPLE SOLANA TRON HYPERLIQUID ZCASH DOGECOIN CARDANO".split(" ");
+const OTHER_CRYPTO = ("0G 1000SATS 1INCH AAVE ACE ACH AERO AEVO AGIX AGLD AI16Z AIOZ AIXBT AKT ALCH ALGO ALGORAND ALICE ANIME ANKR APE APECOIN API3 APT APTOS AR ARB ARBITRUM ARKM ARWEAVE ASTER ASTR ATH ATOM AUCTION AUDIO " +
+  "AVALANCHE AVAX AVNT AXIEINFINITY AXL AXS BABY BAL BANANA BAND BAT BCH BEAM BEAMX BERA BERACHAIN BGB BICO BIGTIME BIO BITCOINCASH BITCOINGOLD BITCOINSV BITTENSOR BLUR BNT BOME BONK BRETT BSV BTG BTT " +
+  "C98 CAKE CARV CATI CELESTIA CELO CELR CETUS CFX CGPT CHAINLINK CHILIZ CHILLGUY CHR CHZ CKB COMP COOKIE COSMOS COSMOSHUB COTI COW CRO CRONOS CRV CSPR CTK CTSI CURVEDAO CVC CYBER DASH DCR DECENTRALAND " +
+  "DEEP DEGEN DENT DEXE DGB DODO DOGECHAIN DOGS DOGWIFHAT DOLO DOT DRIFT DUSK DYDX DYM EDU EGLD EIGEN EIGENLAYER ELF ENA ENJ ENS EOS ETC ETHENA ETHEREUMCLASSIC ETHFI ETHW EUL FANTOM FARTCOIN FET FETCHAI " +
+  "FIL FILECOIN FLOCK FLOKI FLOW FLR FLUID FLUX FORM FORTH FRAXSHARE FRAXSHARES FTM FXS GALA GHST GLM GLMR GMT GMX GNO GOAT GRASS GRIFFAIN GRT GTC HBAR HEDERA HFT HMSTR HNT HOOK HOT HUMA HYPER ICP ICX " +
+  "ID IDEX ILV IMMUTABLE IMX INIT INJ INJECTIVE INTERNETCOMPUTER IO IOST IOTA IOTX IP JASMY JELLYJELLY JOE JST JTO JUP JUPITER KAIA KAITO KAS KASPA KAVA KBONK KCS KDA KDOGS KERNEL KFLOKI KITE KLAY KLUNC " +
+  "KMNO KNC KNEIRO KPEPE KSHIB KSM LAYER LAYERZERO LDO LEO LIDO LIDODAO LINEA LINK LISTA LITECOIN LPT LQTY LRC LSK LTC LUMIA LUNA LUNA2 LUNC MAGIC MAGICEDEN MAKER MAKERDAO MANA MANTA MANTLE MASK MATIC " +
+  "MAVIA MBOX ME MELANIA MERL METIS MEW MINA MKR MNT MOCA MOG MON MONERO MOODENG MORPHO MOVE MOVR MTL MUBARAK MYRO MYX NEAR NEIRO NEO NEWT NEXO NFP NIL NKN NMR NOT NOTCOIN NTRN NXPC OCEAN OKB OM OMNI " +
+  "ONDO ONDOFINANCE ONE ONG ONT OP OPTIMISM ORCA ORDI OSMO OXT PANCAKESWAP PARTI PENDLE PENGU PEOPLE PEPE PEPECOIN PHA PHB PIPPIN PIXEL PLUME PNUT POL POLKADOT POLYGON POLYX POPCAT PORTAL POWR PROVE " +
+  "PUFFER PUMP PUNDIX PYTH QNT QTUM QUICK RAY RAYDIUM RED RENDER RESOLV REZ RIF RLC RNDR ROCKETPOOL RON RONIN ROSE RPL RSR RUNE RVN SAFE SAGA SAHARA SAND SC SCR SCRT SEI SFP SHIB SHIB1000 SHIBA SHIBAINU " +
+  "SIGN SKL SKY SLERF SLP SNX SOLV SOMI SONIC SOPH SPELL SPK SPX6900 SQD SSV STACKS STARKNET STEEM STELLAR STELLARLUMENS STG STORJ STRK STX SUI SUN SUPER SUSHI SUSHISWAP SWARMS SWELL SXP SYN SYNTHETIX SYRUP SYS " +
+  "TAIKO TAO TERRACLASSIC TEZOS THEGRAPH THESANDBOX THETA THORCHAIN TIA TLM TNSR TON TONCOIN TOSHI TOWNS TRAC TRB TRUMP TST TURBO TWT UMA UNI UNISWAP USDC USDCOIN USELESS USTC USUAL UXLINK VANA VANRY " +
+  "VECHAIN VELODROME VET VIC VINE VIRTUAL VIRTUALS VTHO VVV WAL WAVES WAXP WBTC WCT WIF WLD WLFI WOO WORLDCOIN WORLDLIBERTYFINANCIAL WRAPPEDBITCOIN XAI XCH XDC XEC XEM XLM XMR XPL XRD XTZ XVG XVS YFI " +
+  "YGG ZEN ZEREBRO ZETA ZIL ZILLIQA ZK ZKJ ZORA ZRC ZRO ZRX").split(" ");
+const TRADFI = ("XAU XAG TSLA GOLD SILVER TESLA XPT XPD XCU PLATINUM PALLADIUM COPPER OIL WTI USOIL UKOIL BRENT CRUDE CRUDEOIL XTI XBR NATGAS NATURALGAS SP500 SPX500 US500 NDX NAS100 US100 USTEC USTEC100 USTECH100 " +
+  "NASDAQ NASDAQ100 DJI DJIA US30 WS30 DOW DOWJONES US2000 RUSSELL2000 DAX DAX40 DE30 DE40 GER30 GER40 EU50 STOXX50 FTSE FTSE100 UK100 JP225 NIKKEI NIKKEI225 HK50 VIX DXY SPY QQQ AAPL APPLE MSFT " +
+  "MICROSOFT NVDA NVIDIA AMZN AMAZON GOOGL GOOG GOOGLE ALPHABET NFLX NETFLIX AMD INTC INTEL AVGO BROADCOM TSM ORCL ORACLE PLTR PALANTIR COIN MSTR MICROSTRATEGY HOOD CRCL METAPLATFORMS FACEBOOK BABA " +
+  "ALIBABA WTICO BCO USOUSD UKOUSD XNG NGAS HSI HANGSENG CAC40 FRA40 AUS200 ASX200 JPN225 JAPAN225 DJ30 EUSTX50 EUROSTOXX50 SPA35 IBEX35 NIFTY50 RUSSELL COINBASE ROBINHOOD").split(" ");
+const FIAT = "EUR GBP JPY CHF AUD CAD NZD CNH CNY HKD SGD SEK NOK DKK MXN ZAR TRY PLN INR KRW BRL".split(" ");
+const UNSURE = ["PAXG", "XAUT", "RIPPLEUSD"];                                 // gold in a token; and Ripple USD, a dollar coin written as XRP's pair is
+const ASSET_TIER = new Map([[[...MAJORS, ...MAJOR_NAMES], "major"], [OTHER_CRYPTO, "minor"], [[...TRADFI, ...FIAT], "tradfi"], [UNSURE, "unsure"]].flatMap(([names, tier]) => names.map((x) => [x, tier])));
+const QUOTED_IN = [...["USDTM", "USDCM", "USDM", "USDT", "USDC", "FDUSD", "USD", "BTC", "ETH", "BNB"], ...FIAT];                       // as the end of a ticker: BTCUSDT, KuCoin's XBTUSDTM, ETHBTC
+const PRICED_IN = new Set([..."USD USDT USDC FDUSD BUSD TUSD USDE USDS USD1 DAI RLUSD PYUSD USDG TETHERUS".split(" "), ...FIAT]);     // as a word of its own: BTC/BUSD, Bitcoin / TetherUS
+// words that say nothing about which asset it is ("BTC (Major Crypto Assets)" is how firms.json lists it), and words that say it is a coin ("coin" is one too, but COIN is Coinbase's ticker)
+const CONTRACT_WORDS = new Set("PERP PERPS PERPETUAL PERPETUALS SWAP SPOT FUTURE FUTURES CONTRACT CFD PF INDEX NETWORK PROTOCOL CHAIN THE SYMBOL TICKER PAIR PAIRS ASSET ASSETS MARKET INSTRUMENT POSITION TRADE TRADING LONG SHORT BUY SELL VS MAJOR MINOR TRADITIONAL TRADFI".split(" "));
+const COIN_WORDS = new Set("COINS TOKEN TOKENS CRYPTO CRYPTOS CRYPTOCURRENCY ALTCOIN ALTCOINS MEMECOIN MEMECOINS STABLECOIN".split(" "));
+const COMPANY_WORDS = new Set("STOCK STOCKS SHARE SHARES EQUITY ETF INC CORP CORPORATION PLC LTD".split(" ")), DENIALS = new Set(["NOT", "NO", "NON", "ISN", "ISNT"]);
+const STOCK_VENUES = new Set("NASDAQ NASDAQGS NASDAQGM NASDAQCM XNAS NYSE XNYS NYSEAMERICAN AMEX ARCA NYSEARCA US BATS CBOE OTC LSE XETR FWB EURONEXT TSX ASX HKEX TSE NSE BSE SSE SZSE KRX COMEX NYMEX CBOT MINI TVC".split(" "));      // CME_MINI:ES1! and TradingView's TVC:GOLD among them
+const VENUES = new Set("BINANCE BINANCEUS BYBIT OKX COINBASE KRAKEN BITSTAMP BITFINEX GEMINI KUCOIN GATE GATEIO MEXC HTX HUOBI BITGET BINGX PHEMEX DERIBIT BITMEX BITFUNDED CRYPTOCAP".split(" "));
+const VENUE_COINS = new Set("HYPERLIQUID ASTER DYDX WOO JUPITER GMX DRIFT AEVO UNISWAP PANCAKESWAP SUSHI SUSHISWAP ORCA RAYDIUM CETUS VELODROME".split(" "));      // each a venue and a coin
+const EXPIRY = /^(\d{6}|\d{8}|\d{1,2}(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)(\d{2}|\d{4}))$/;
+const assetWords = (t) => t.split(/[^\p{L}\p{N}]+/u).filter(Boolean);        // letters of any script: BTC现金 is Bitcoin Cash, not BTC
+const joinedTier = (ws) => { const x = ws.join("").replace(/COINS$/, "COIN"); return ws.length > 1 && (x.length > 4 || /[0-9]/.test(x)) ? ASSET_TIER.get(x) : undefined; };      // Bitcoin Cash, Binance coin, US 30
+// one name, as it is or without a contract's ending (BTCPERP), a multiplier (1000PEPE) and a quote (BTCUSDT); USDJPY is two currencies
+function tierOf(name) {
+  const m = /^(?:(.+)PERP|(.+USD[TC]?)SWAP)$/.exec(name), x = m ? m[1] || m[2] : name;
+  const one = (b) => ASSET_TIER.get(b) || (ASSET_TIER.get(b.replace(/^1(0{6}|0{4}|0{3}|M)/, "")) === "minor" ? "minor" : null);
+  if (one(x)) return one(x);
+  for (const q of QUOTED_IN) if (x.endsWith(q)) { const b = x.slice(0, -q.length), tier = b === "USD" && FIAT.includes(q) ? "tradfi" : one(b); if (tier) return tier; }
+  return null;
+}
+// One asset as it was written: major, minor or tradfi; "crypto" where it is a coin and nothing says which; "unsure"; null where troid can't
+// tell; undefined where no asset is named (USDT, or "perp").
+function kindOf(text) {
+  const ws = assetWords(text);
+  if (ws.some((w, i) => COMPANY_WORDS.has(w) && ws[i - 1] !== "FRAX")) return ws.some((w) => DENIALS.has(w)) ? null : "tradfi";
+  if (text.includes(":")) {                                              // a venue before the pair (BINANCE:BTCUSDT), or what it is priced or settles in after it (BTC/USDT:USDT)
+    const at = text.lastIndexOf(":"), before = text.slice(0, at), after = text.slice(at + 1), b = assetWords(before), a = assetWords(after);
+    const names = a.some((w) => !PRICED_IN.has(w) && !CONTRACT_WORDS.has(w)), coin = a.length === 1 && ["BTC", "ETH", "BNB"].includes(a[0]);
+    if (names && b.some((w) => STOCK_VENUES.has(w))) return "tradfi";
+    if (!names || before.includes("/")) return kindOf(before);
+    if (b.every((w) => VENUES.has(w) || CONTRACT_WORDS.has(w) || COIN_WORDS.has(w) || w === "COIN")) return kindOf(after);
+    if (coin && !VENUE_COINS.has(b[0])) return kindOf(before);           // Bitfinex's AVAX:BTC is AVAX, priced in BTC
+    if (!coin && (!b.some(tierOf) || (b.length === 1 && VENUE_COINS.has(b[0])))) return kindOf(after);
+    const kind = kindOf(before);                                         // two names (SUI, on Solana): they have to agree
+    return kind === kindOf(after) ? kind : null;
+  }
+  const s = text.replace(/(\.(P|PRO|ECN|RAW|CASH|R|M)|[12]!)[^\p{L}\p{N}]*$/u, "")      // TradingView's perpetual (BTCUSDT.P) and next futures contract (BTC1!), a broker's XAUUSD.r
+    .replace(/([A-Z0-9]+)[/_-](BTC|ETH|BNB)(?![\p{L}\p{N}])/gu, (pair, b) => ([PRICED_IN, CONTRACT_WORDS, VENUES].some((x) => x.has(b)) ? pair : b));      // SUI/BTC is SUI; KRW-BTC is BTC, and so is PERP_BTC_USDC
+  const tiers = new Set(), said = [];
+  for (const part of s.split(/[()[\]{}]+/)) {                            // what is in brackets is a second name, and has to be the same kind of asset: Bitcoin (BTC), Bitcoin Cash (BCH)
+    if (joinedTier(assetWords(part))) { tiers.add(joinedTier(assetWords(part))); continue; }      // Doge Chain
+    const all = assetWords(part).filter((w) => !CONTRACT_WORDS.has(w) && !EXPIRY.test(w)), own = all.filter((w) => !COIN_WORDS.has(w)), named = own.filter((w) => !PRICED_IN.has(w));
+    said.push(...all.filter((w) => COIN_WORDS.has(w)));
+    if (own.length > 0 && own.join("") !== "USD" && own.every((w) => w === "USD" || FIAT.includes(w))) tiers.add("tradfi");      // USD/JPY
+    else if (named.length) (joinedTier(named) ? [joinedTier(named)] : named.map(tierOf)).forEach((x) => tiers.add(x));
+    else if (own.some((w) => w !== "USD" && w !== "USDT")) tiers.add(tierOf(own[0]));                                             // USDC/USDT
+  }
+  const index = ws.includes("INDEX"), [kind] = tiers;
+  if (tiers.size > 1 || (index && (said.length || (tiers.size && kind !== "tradfi")))) return null;     // the MOVE index isn't MOVE
+  if (!tiers.size) return !said.length ? undefined : said.some((w) => w !== "COINS") ? "crypto" : null;      // "crypto", but "coin" may be Coinbase's ticker
+  return !said.length || (kind !== null && kind !== "tradfi") ? kind : kind === null ? "crypto" : null;      // "OGN token" is a coin; "gold token" may be one
+}
 function asset_class(symbol) {
-  const base = String(symbol || "BTCUSDT").toUpperCase().split(":").pop().replace("USDT", "").replace("USD", "");
-  if (MAJORS.has(base)) return "major";
-  if (["XAU", "XAG", "GOLD", "SILVER", "TSLA", "NVDA", "AAPL", "NDX", "DJI", "SPX"].includes(base) || (base.length <= 4 && !/^[A-Z]+$/.test(base))) return "tradfi";
-  return "minor";
+  const given = String(symbol == null ? "" : symbol).trim();
+  if ([...given].length > 100) return null;                              // no asset's name is that long, and a page of text would take seconds to read as one
+  const s = given.replace(/(?<![\p{L}\p{N}])[Cc]oin(?![\p{L}\p{N}]|\s*[/:_-])/gu, "coins")      // "OGN coin", never COIN or coin/usdt
+    .normalize("NFKC").toUpperCase().replace(/₮/g, "T").replace(/U\.S\. DOLLAR|US DOLLAR/g, "USD");
+  // a list (never Nike, Inc., or Procter & Gamble stock) has to name one kind of asset: BTC/USDT, EUR/USD is two
+  const parts = s.split(/[,;|\n](?!\s*(?:INC|CORP|LTD|PLC)(?![\p{L}\p{N}]))/u).flatMap((x) => (assetWords(x).some((w) => COMPANY_WORDS.has(w)) ? x : x.split(/\+|\s&\s/)));
+  const kinds = new Set(parts.map(kindOf).filter((x) => x !== undefined)), [kind] = kinds;
+  return kinds.size === 1 && kind !== "unsure" ? kind : null;
 }
 // The Terms clauses troid's owner read again on 2026-09-23 (Terms modified 2026-03-24) cite that reading.
 function refSources(ref) {
@@ -798,35 +915,64 @@ function refSources(ref) {
   if (/FAQ/.test(ref)) ids.push("faq_1228");
   return ids.filter((i) => S[i]).map((i) => ({ document: S[i].doc, read_on: S[i].read_on || "not recorded", url: S[i].url }));
 }
-const RULE_NAMES = { "RTP s.1": "the hold limit (RTP s.1)", "RTP s.3": "the limit on open positions (RTP s.3)", "RTP s.4": "the closed trades a payout needs (RTP s.4)", "FAQ; ToU 6.3": "one funded account of a size (FAQ; ToU 6.3)" };
+const RULE_NAMES = { "RTP s.1": "the hold limit (RTP s.1)", "RTP s.3": "the limit on open positions (RTP s.3)", "RTP s.4": "the closed trades a payout needs (RTP s.4)", "FAQ; ToU 6.3": "one funded account of a size (FAQ; ToU 6.3)",
+  "FAQ; ToU 6.3, 7.2": "one funded account of a size, and Instant starts funded (FAQ; ToU 6.3, 7.2)" };
 const ruleSources = (ref) => refSources(ref).map((x) => (RULE_NAMES[ref] ? { rule: RULE_NAMES[ref], ...x } : x));
+const MAJOR_LIMIT = `${HOLD_DAYS.major} days for ${[...MAJORS].join(", ").replace(/, (?=\w+$)/, " and ")}`, MINOR_LIMIT = `${HOLD_DAYS.minor} days for every other crypto`;
+const HOLD_LIMITS = `${MAJOR_LIMIT}, ${MINOR_LIMIT} and ${HOLD_DAYS.tradfi} days for traditional pairs such as XAU, XAG and TSLA`, COIN_LIMITS = `${MAJOR_LIMIT}, and ${MINOR_LIMIT}`;
+// an asset as troid repeats it: without a link, a line break or a quote mark of its own
+const assetName = (symbol) => [...String(symbol == null ? "" : symbol).replace(/[\s\x1c-\x1f\x85\ufeff]+/g, " ").replace(/[^\p{L}\p{N} /.,;+&$:()!%'_=-]+/gu, "").replace(/\/{2,}/g, "/").trim()].slice(0, 40).join("").trim();
+// The hold limit for an asset as it was written, and the days it is held (null when not given, or not a number). An asset that isn't placed,
+// or isn't given, settles nothing between the shortest limit and the longest, and a coin troid doesn't know nothing between a coin's two:
+// that is said, with the three. Until 2026-12-29 a plan with no asset was read as BTC's, so 8 days was clear. mcp/server.py says all of it
+// in the same words.
+function hold_findings(symbol, days) {
+  const kind = asset_class(symbol), cls = Object.hasOwn(HOLD_DAYS, kind) ? kind : null, coin = kind === "crypto", name = assetName(symbol), rule = "RTP s.1";
+  const least = HOLD_DAYS[cls || (coin ? "minor" : "tradfi")], most = HOLD_DAYS[cls || "major"], limits = coin ? COIN_LIMITS : HOLD_LIMITS, any = coin ? "whichever coin it is" : "whatever the asset is";
+  const held = days != null && `${days.toFixed(8).replace(/\.?0+$/, "")} day${days === 1 ? "" : "s"}`;
+  if (days > most) {
+    let dec = 1; while (dec < 8 && +days.toFixed(dec) <= most) dec++;                    // 10.04 days, never "10.0 days exceeds the 10-day maximum"
+    return [{ severity: "breach", rule, detail: `Position held ${days.toFixed(dec)} days exceeds the ` + (cls ? `${most}-day maximum for ${cls} assets (${name}). Majors 10d, other crypto 7d, TradFi 5d.` : `hold limit, ${any}: ${limits}.`) }];
+  }
+  if (cls || (!name && days == null)) return [];
+  const who = name ? `troid can't tell ${coin ? "which coin" : "what kind of asset"} "${name}" is` : "No asset given";
+  const needs = "symbol: " + (coin ? "the coin by its ticker or its name, such as BTC or LINK" : 'the asset by its ticker or its name, such as BTC, LINK or TSLA; a coin with the word "coin" after it, a stock with the word "stock"');
+  if (days == null) return [{ severity: "info", rule, detail: `${who}, so the hold limit isn't known: it is ${limits}.`, needs }];
+  if (days <= least) return [{ severity: "info", rule, detail: `${who}. Held ${held}, it is within the hold limit ${any}: ${limits}.` }];
+  const within = coin ? "the first and past the second" : days <= HOLD_DAYS.minor ? "the first two and past the third" : "the first and past the other two";
+  return [{ severity: "warning", rule, detail: `${who}, so the hold limit isn't checked: it is ${limits}. ${held} is within ${within}, and the plan isn't clear until the ${coin ? "coin" : "asset"} is known.`, needs }];
+}
 // Prohibited practices troid cannot detect from a trade plan. check_compliance states them every time, as
 // information, so the assistant can raise them where the conversation makes them relevant.
 const NOT_DETECTABLE = [
   { severity: "info", rule: "ToU 9.1(b)", detail: "Copied, mirrored or coordinated trading is prohibited, between accounts, between traders or with any third-party account. troid cannot check this from the inputs." },
   { severity: "info", rule: "ToU 9.1(b)", detail: "Opposite positions on the same asset are prohibited, within one account or across accounts, such as a long on one and a short on another. troid cannot check this from the inputs." },
 ];
+const isFunded = (product) => product === "instant" || product.startsWith("trader_");
 function check_compliance(a) {
   const firm = a.firm || "bitfunded";
+  if (!Object.hasOwn(profiles(), firm)) return { error: "unknown firm. troid covers: " + Object.keys(profiles()).join(", ") };      // FTMO, or "Bitfunded 1-Step"; "pending" is for the two it covers
   if (firm !== "bitfunded") return { firm, pending: true, note: "troid models restricted-practice checks for Bitfunded only. For this firm they are pending: say so and point to troid's compare. Do not fill them from memory." };
-  const product = a.product || "1step", findings = [];
-  const cls = asset_class(a.symbol), cap = HOLD_DAYS[cls];
-  let dec = 1; while (dec < 8 && +(+a.hold_days).toFixed(dec) <= cap) dec++;      // 10.04 days, never "10.0 days exceeds the 10-day maximum"
-  if (+a.hold_days > cap) findings.push({ severity: "breach", rule: "RTP s.1", detail: `Position held ${(+a.hold_days).toFixed(dec)} days exceeds the ${cap}-day maximum for ${cls} assets. Majors 10d, other crypto 7d, TradFi 5d.` });
+  const product = a.product || "1step", findings = [], info = [], given = (v) => v != null && v !== "";
+  const add = (x) => (x.severity === "info" ? info : findings).push(x);
+  hold_findings(a.symbol, given(a.hold_days) ? +a.hold_days : null).forEach(add);
   if (+a.open_trades > 5) findings.push({ severity: "breach", rule: "RTP s.3", detail: `${a.open_trades} simultaneous trades exceeds the 5 cap.` });
   const ladder = product === "instant" ? PENALTY_LADDER_IF : PENALTY_LADDER;
   const mp = +a.margin_pct_of_capital || 0;
   const pen = [...ladder].reverse().find(([thr]) => mp >= thr);
   if (pen) findings.push({ severity: "penalty", rule: "RTP s.2", detail: `Margin at ${mp.toFixed(0)}% of capital sits on the concentration ladder: ${pen[1]}% payout penalty at review. Ladder starts at ${ladder[0][0]}% for this product.` });
-  const need = product === "instant" ? 3 : 2, closed = +a.closed_trades_this_stage || 0;
-  if (closed > 0 && closed < need) findings.push({ severity: "warning", rule: "RTP s.4", detail: `${closed} closed trades this stage; ${need} required (each open ≥ 10 min) before a payout request.` });
+  const need = product === "instant" ? 3 : 2, closed = given(a.closed_trades_this_stage) ? +a.closed_trades_this_stage : NaN;
+  if (closed < need) findings.push({ severity: "warning", rule: "RTP s.4", detail: `${closed} closed trade${closed === 1 ? "" : "s"} this stage; ${need} required (each open ≥ 10 min) before a payout request.` });
+  else if (closed >= need) info.push({ severity: "info", rule: "RTP s.4", detail: `${closed} closed trades this stage: enough for a payout request if each was open for at least 10 minutes, which troid can't check from the inputs.` });
   if (a.uses_third_party_strategy) findings.push({ severity: "breach", rule: "ToU 9.1(c), 9.1(g)", detail: "Bots (unless permitted in writing), purchased signals, third-party account management and pass-my-challenge services are prohibited. Using one on a challenge may void the account regardless of result." });
-  if (+a.accounts_at_this_level > 1) findings.push({ severity: "warning", rule: "FAQ; ToU 6.3", detail: `${a.accounts_at_this_level} accounts of one size. Several challenges are allowed, but only one Trader Stage account per account size can be active at a time.` });
+  // several challenges of one size are allowed: only the funded accounts are limited to one, and Instant starts funded (FAQ; ToU 6.3, 7.2)
+  if (+a.accounts_at_this_level > 1) add({ severity: isFunded(product) ? "warning" : "info", rule: product === "instant" ? "FAQ; ToU 6.3, 7.2" : "FAQ; ToU 6.3",
+    detail: `${a.accounts_at_this_level} accounts of one size. Several challenges are allowed, but only one Trader Stage account per account size can be active at a time.` + (product === "instant" ? " An Instant Funding account starts in the Trader Stage." : "") });
   const minDays = Object.hasOwn(MIN_DAYS, product) ? MIN_DAYS[product] : 0, days = +a.trading_days_so_far || 0;
   if (minDays && days > 0 && days < minDays) findings.push({ severity: "warning", rule: "Rules", detail: `${days} trading days so far; ${minDays} required to clear the stage.` });
   const clear = findings.length === 0;
   if (clear) findings.push({ severity: "ok", rule: "—", detail: "No breach detected against the rules modelled here." });
-  findings.push(...NOT_DETECTABLE.map((x) => ({ ...x })));
+  findings.push(...info, ...NOT_DETECTABLE.map((x) => ({ ...x })));
   for (const x of findings) if (x.rule !== "—") x.sources = ruleSources(x.rule);
   return { firm: "Bitfunded", product, clear, findings,
            sources: refSources("RTP ToU"),
@@ -1651,19 +1797,21 @@ function tradeMathNext(a) {
 function checkComplianceNext(a) {
   // "70%" is 70; 0 is no figure given; one that can't be read, or is under 0, is said, never passed over ("12 days" for BTC's hold read
   // clear until 2026-12-29). To eight decimals: 7.1 + 29.2 + 28.4 + 0.3 comes to 64.99999999999999, and that isn't under 65
-  const read = (k) => { if (a[k] == null || a[k] === "") return null; const t = String(a[k]).replace(/\s*%\s*$/, "").trim(), x = t ? +t : NaN; return x >= 0 && x < Infinity ? rd(x, 8) : NaN; };
+  const read = (k) => { if (a[k] == null || a[k] === "") return null; const t = String(a[k]).replace(/\s*%\s*$/, "").trim(), x = t ? +t : NaN; return x >= 0 && x < 1e15 ? rd(x, 8) : NaN; };
   const num = (k) => read(k) || null, unreadable = (k) => Number.isNaN(read(k));
   const F = JSON.parse(context().firms), f = F.bitfunded, pk = a.product || "1step", rule = "RTP, Excessive Risk Concentration";
   const known = Object.keys(f.products).filter((k) => !k.startsWith("_"));
   // "1-Step" for 1step found no ladder and read clear; the other tools refuse a name they don't know
   if ((a.firm || "bitfunded") === "bitfunded" && !known.includes(pk)) return { error: "unknown product for " + f.name + ". options: " + known.join(", ") };
   const lad = ladderFor(f, pk), steps = (lad && lad.steps) || null, n = num("open_trades"), several = n > 1, all = num("total_margin_pct_of_capital");
-  const one = num("margin_pct_of_capital") ?? (steps && n === 1 ? all : null), used = Math.max(one || 0, all || 0);      // one open: the total is its own margin
+  const own = num("margin_pct_of_capital"), one = own ?? (n === 1 ? all : null), used = Math.max(one || 0, all || 0);      // one open: the total is its own margin
   const less = one != null && all != null && all < one, whole = !less && (several ? all > (one || 0) : true);
   const REST = { hold_days: ["how many days it is held", "the hold limit", "RTP s.1"], closed_trades_this_stage: ["how many trades are closed this stage", "whether there are enough for a payout", "RTP s.4"],
     accounts_at_this_level: ["how many accounts there are of one size", "the limit on funded accounts of one size", "FAQ; ToU 6.3"] };
-  const plain = Object.fromEntries(["open_trades", ...Object.keys(REST)].filter((k) => read(k) != null).map((k) => [k, unreadable(k) ? undefined : read(k)]));
-  const out = check_compliance({ ...a, ...plain, margin_pct_of_capital: steps ? used : one || 0 });
+  const plain = Object.fromEntries(["open_trades", ...Object.keys(REST)].map((k) => [k, unreadable(k) ? undefined : read(k)]));
+  // "no" is no: any text counted as yes until 2026-12-29. The words are those the MCP server's SDK reads as true and false
+  const yes = String(a.uses_third_party_strategy == null ? "" : a.uses_third_party_strategy).trim().toLowerCase(), bots = ["true", "t", "yes", "y", "on", "1"].includes(yes), unsure = !bots && !["", "false", "f", "no", "n", "off", "0"].includes(yes);
+  const out = check_compliance({ ...a, ...plain, uses_third_party_strategy: bots, margin_pct_of_capital: steps ? used : one || 0 });
   if (out.pending || out.error) return out;
   out.findings = (out.findings || []).filter((x) => x.rule !== "RTP s.2");
   const from = (field, section) => { const p = (((f.provenance || {}).fields || {})[field]) || {}, c = citeWithRereads(f, p.src || ["rtp"], section || p.section);
@@ -1676,14 +1824,29 @@ function checkComplianceNext(a) {
   const add = (severity, sources, detail, more) => { const named = severity === "penalty" && /payout penalty"/.test(detail); if (severity !== "info") { out.clear = false; out.findings = out.findings.filter((x) => x.severity !== "ok"); }
     out.findings.push({ severity, rule, sources: named ? [...sources, ...ALSO_SRC] : sources, detail, ...(named ? { also: ALSO } : {}), ...more }); };
   const NAMES = { margin_pct_of_capital: "this trade's margin", total_margin_pct_of_capital: "the total margin", open_trades: "how many are open" };
-  const unread = Object.keys(NAMES).filter(unreadable), cant = (names, what, needs) => [`Can't be read as given: ${names.join(", ").replace(/, ([^,]*)$/, " and $1")}. So ${what}, and the plan isn't clear until ${names.length > 1 ? "they are given as numbers" : "it is given as a number"}, 0 or more.`, { needs }];
+  // what can't be read withholds clear only where it could change the answer: this trade's margin can't beside the total, nor a total no ladder is recorded for
+  const idle = { margin_pct_of_capital: steps && all != null && "So only the margin of every open position together is checked, which is what Bitfunded counts.",
+    total_margin_pct_of_capital: !steps && (own != null || n !== 1) && "troid has no ladder recorded for this product to check it against." };
+  for (const k of Object.keys(idle)) if (unreadable(k) && idle[k]) add("info", src, `Can't be read as given: ${NAMES[k]}. ${idle[k]}`);
+  const unread = Object.keys(NAMES).filter((k) => unreadable(k) && !idle[k]), cant = (names, what, needs) => [`Can't be read as given: ${names.join(", ").replace(/, ([^,]*)$/, " and $1")}. So ${what}, and the plan isn't clear until ${names.length > 1 ? "they are given as numbers" : "it is given as a number"}, 0 or more.`, { needs }];
   const count = unread.includes("open_trades"), whole0 = count && unread.length === 1 && (all != null || !steps);      // the count alone, and the margin doesn't wait for it
   if (unread.length) {
     const [detail, more] = cant(unread.map((k) => NAMES[k]), whole0 ? "the limit of 5 open positions isn't checked" : count ? "neither the limit of 5 open positions nor the margin of all of them together is checked"
       : "the margin isn't fully checked", unread.join(", ") + ", as a number");
     add("warning", [...(whole0 ? [] : src), ...(count ? ruleSources("RTP s.3") : [])], detail, { ...more, ...(whole0 ? { rule: "RTP s.3" } : {}) });
   }
-  for (const [k, [name, what, rule0]] of Object.entries(REST)) if (unreadable(k)) { const [detail, more] = cant([name], `${what} isn't checked`, k + ", as a number"); add("warning", ruleSources(rule0), detail, { ...more, rule: rule0 }); }
+  for (const [k, [name, what, rule0]] of Object.entries(REST)) if (unreadable(k)) {
+    if (k === "accounts_at_this_level" && !isFunded(pk)) { add("info", ruleSources(rule0), `Can't be read as given: ${name}. Several challenges are allowed, so it doesn't change this answer; only one Trader Stage account per account size can be active at a time.`, { rule: rule0 }); continue; }
+    const [detail, more] = cant([name], `${what} isn't checked`, k + ", as a number"); add("warning", ruleSources(rule0), detail, { ...more, rule: rule0 });
+  }
+  if (unsure) add("warning", ruleSources("ToU 9.1(c), 9.1(g)"), "Can't be read as given: whether a bot, purchased signals or someone else's strategy is used. So the bans on them aren't checked, and the plan isn't clear until it is given as true or false.",
+    { needs: "uses_third_party_strategy, as true or false", rule: "ToU 9.1(c), 9.1(g)" });
+  // what nobody gave is said, once, and never passes for checked; 0 open is no count given
+  const nameless = !assetName(a.symbol), missing = [["hold_days", (nameless ? "which asset it is and " : "") + REST.hold_days[0], ...REST.hold_days.slice(1)], ["open_trades", "how many are open", "the limit of 5 open positions", "RTP s.3"], ["closed_trades_this_stage", ...REST.closed_trades_this_stage]]
+    .filter(([k]) => read(k) === null || (k === "open_trades" && read(k) === 0)), list = (xs) => xs.join(", ").replace(/, ([^,]*)$/, " and $1");
+  if (missing.length) { const rules = missing.map(([, , , r]) => r), secs = "RTP " + rules.map((r) => r.slice(4)).join(", ");
+    add("info", refSources(secs).map((x) => ({ rule: list(rules.map((r) => RULE_NAMES[r].replace(/ \(.*$/, ""))) + ` (${secs})`, ...x })), `Not given, so not checked: ${list(missing.map(([, name, what]) => `${name} (${what})`))}.`, { rule: secs, needs: missing.map(([k]) => (k === "hold_days" && nameless ? "symbol, " : "") + k).join(", ") }); }
+  if (isFunded(pk) && read("accounts_at_this_level") === null) add("info", ruleSources("FAQ; ToU 6.3"), `Not given, so not checked: ${REST.accounts_at_this_level.slice(0, 2).join(" (")}).`, { rule: "FAQ; ToU 6.3", needs: "accounts_at_this_level" });
   if (steps) {
     // each source names its rule, with the figure an answer repeats from it
     const start = steps[0][0], step = (m) => stepAt(steps, m), top = (m) => m > 100 || step(m) === steps[steps.length - 1], named = (rule0, xs) => xs.map((x) => ({ rule: rule0, ...x }));
@@ -1705,15 +1868,24 @@ function checkComplianceNext(a) {
     else if (less) add("warning", step(sum) ? both : limit, `The total given, ${pct(all)}, is less than this one trade's own ${pct(one)}, so it isn't the margin of every open position together. If it is what the other positions use, all of them together use ${pct(sum)}, ${reads(sum)}. The plan isn't clear until the margin of all of them together is known.`, { needs: NEEDS });
     else if (!whole && one != null) add("warning", step(each) ? both : limit, (all != null ? `The total given, ${pct(all)}, is no more than this one trade's margin, so it leaves nothing for the others. ` : "") +
       `Bitfunded counts the margin of every open position together: ${n} are open, this trade included, and only ${pct(one)} is given. If that is one trade and the other${n > 2 ? "s use" : " uses"} the same, together they use ${pct(each)}, ${reads(each)}. The plan isn't clear until the margin of all of them together is known.`, { needs: NEEDS + alone });
-    else if (several && !used) { if (!unread.length) add("info", limit, `No margin given, so concentration isn't checked. Bitfunded counts the margin of every open position together, and this product's ladder starts at ${start}%.`, { needs: NEEDS }); }
+    else if (!used) { if (!unread.length) add("info", limit, `No margin given, so concentration isn't checked. Bitfunded counts the margin of every open position together, and this product's ladder starts at ${start}%.`, { needs: n === 1 ? "margin_pct_of_capital: this trade's margin, as a percent of the account" : NEEDS }); }
     else if ((several || all != null) && used > 0) add("info", limit, `Margin at ${pct(used)} of the account, all open positions together, is under the ${start}% where this product's ladder starts.`);
     else if (one != null) add("info", limit, `Checked as the only open position. Bitfunded counts the margin of every open position together, and this product's ladder starts at ${start}%.`);
     // under the ladder, and still the firm's first example of excessive concentration
     if (whole && one > 50 && !step(used)) add("info", limit, `More than half of the account's margin is in this one trade: under the ${start}% where this product's ladder starts, but the firm's first example of excessive concentration is "the majority of account margin" in a single trade, fees included.`);
-  } else if (lad && used > 0) {
-    const from1 = f.concentration_penalty_ladder["1step"][0][0];
-    out.findings.push({ severity: "info", rule, sources: src, detail: lad.note.charAt(0).toUpperCase() + lad.note.slice(1) + ". troid can't check this trade's concentration against a ladder" +
-      (one >= from1 ? `, and doesn't call a plan clear from ${from1}%, where the 2-Step and 1-Step ladder starts.` : ".") });
+  } else if (lad && (used || !unread.length)) {                          // the reason, whether or not a margin is given: there is no ladder to check it against
+    const from1 = f.concentration_penalty_ladder["1step"][0][0], past = one >= from1;
+    add(past ? "warning" : "info", src, (used ? "" : "No margin given. ") + lad.note.charAt(0).toUpperCase() + lad.note.slice(1) + ". troid can't check this trade's concentration against a ladder" +
+      (past || !used ? `, and doesn't call a plan clear from ${from1}%, where the 2-Step and 1-Step ladder starts.` : "."));
+  }
+  // The product nobody gave is said too: until 2026-12-29 an Instant plan at 60% read clear with not a word that the 1-Step's rules were used.
+  // Instant's are the strictest (its ladder starts at 55%, a payout needs 3 closed trades, and it is a funded account), so where it isn't
+  // clear under them, the plan waits for the product
+  if (!a.product) {
+    const strict = out.clear ? checkComplianceNext({ ...a, product: "instant" }).findings.filter((x) => x.severity !== "info" && x.severity !== "ok") : [];
+    add(strict.length ? "warning" : "info", strict.flatMap((x) => x.sources),
+      "No product given, so this was checked as the 1-Step." + (strict.length ? ` On Instant Funding it isn't clear: ${strict.map((x) => x.detail).join(" ")} So the plan isn't clear until the product is known.` : ""),
+      { rule: strict.length ? strict.map((x) => x.rule).join("; ") : "—", needs: "product: " + known.join(", ") });
   }
   return out;
 }
@@ -1801,9 +1973,15 @@ const CANDIDATE_RUN = {}, CANDIDATE_RULES = {};
 const RUN_CANDIDATE = Object.assign({}, RUN_LIVE, CANDIDATE_RUN, Object.keys(CANDIDATE_RULES).length
   ? { explain_rule: (a) => explainRuleSourced(a, Object.assign({}, LIVE_RULES, CANDIDATE_RULES), LIVE_TOPIC_CITES) } : {});
 const RUN_PATCH = Object.assign({}, RUN_LIVE, { explain_rule: (a) => explainRuleSourced(a, Object.assign({}, LIVE_RULES, PATCH_RULES), LIVE_TOPIC_CITES) });
+// A firm by its key or its own name, however it is written: "Bitfunded" was another firm, whose rules are pending, until 2026-12-29. Any other
+// name is left as it came, for the tool to refuse
+function firmKey(given) {
+  const F = JSON.parse(context().firms), bare = (x) => String(x).toLowerCase().replace(/[^a-z0-9]+/g, ""), g = bare(given);
+  return g === "cft" ? "crypto_fund_trader" : Object.keys(F).find((k) => !k.startsWith("_") && F[k] && F[k].products && [k, F[k].name].some((x) => bare(x) === g)) || given;
+}
 function runTool(name, input, variant) {
   const run = variant === "candidate" ? RUN_CANDIDATE : variant === "patch" ? RUN_PATCH : RUN_LIVE;
-  try { return Object.hasOwn(run, name) ? run[name](input || {}) : { error: "unknown tool " + name }; }
+  try { return Object.hasOwn(run, name) ? run[name](input && typeof input.firm === "string" ? { ...input, firm: firmKey(input.firm) } : input || {}) : { error: "unknown tool " + name }; }
   catch (e) { return { error: "tool failed: " + (e && e.message ? e.message : "unknown") }; }
 }
 
@@ -2961,6 +3139,11 @@ function strayClause(t, tools, asked) {
 }
 PROMOTED_LINTS.push([(t, tools, asked) => !!strayClause(t, tools, asked),
   (t, tools, asked) => `No tool gave Terms ${strayClause(t, tools, asked)} this turn: cite the clause a tool gave for the rule, or none.`]);
+// An answer that calls a plan clear when the plan check said it isn't: until 2026-12-29 it passed every check here. What is right passes: the
+// finding told, beside whatever good is said of the rest ("the hold is fine, but the margin isn't"); web/api/_plan_told.js has how it is read
+const calledClear = (t, tools) => PLAN_TOLD.calledClear(t, tools, { sentencesOf, stripSources, assetClass: asset_class });
+PROMOTED_LINTS.push([(t, tools) => calledClear(t, tools) != null,
+  (t, tools) => `The plan check did not come back clear, and the answer doesn't say so: say what was found. A check that passed can be called so by its own name (the hold, the margin); the plan can't. Found: ${calledClear(t, tools)}`]);
 const lintNotesFor = (t, variant, tools, asked, last) => lintNotes(t).concat(notesOf(PROMOTED_LINTS, t, tools, asked, last),
   variant === "candidate" ? notesOf(CANDIDATE_LINTS, t, tools, asked, last) : []);
 const LINT_NOTE = (notes) => "(A note from the service, not the user: write the whole answer again, keeping every figure and every tool result as they are, and fix this:\n" +
@@ -3331,6 +3514,10 @@ module.exports.tools = RUN_LIVE;   // for tests: the tools every visitor gets
 module.exports._refusalOnceFirst = refusalOnceFirst;
 module.exports._lintNotes = lintNotes;
 module.exports._lintNotesFor = lintNotesFor;
+module.exports._calledClear = calledClear;
+module.exports._assetClass = asset_class;                             // for tests: mcp/server.py's lists and reading are the same
+module.exports._assetLists = { MAJORS: [...MAJORS], MAJOR_NAMES, OTHER_CRYPTO, TRADFI, FIAT, UNSURE, QUOTED_IN, PRICED_IN: [...PRICED_IN], CONTRACT_WORDS: [...CONTRACT_WORDS], COIN_WORDS: [...COIN_WORDS], COMPANY_WORDS: [...COMPANY_WORDS], DENIALS: [...DENIALS],
+  STOCK_VENUES: [...STOCK_VENUES], VENUES: [...VENUES], VENUE_COINS: [...VENUE_COINS] };
 module.exports._refusalWordForWord = refusalWordForWord;
 module.exports._withoutRewriteTalk = withoutRewriteTalk;
 module.exports._saidNotRepeated = saidNotRepeated;
