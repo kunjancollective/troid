@@ -320,7 +320,8 @@ reference cases were re-checked against risk.py that day.
 Not every change of that audit is in the port. One is the desk's alone: when the margin at
 the risk-based size is more than equity, the desk cuts the size to equity × leverage ÷ entry
 and returns REDUCE (audit F1); risk.py returns BLOCK ("Margin … exceeds equity"), and the
-MCP server BLOCKs sooner, at a margin above 65% of capital, so on those inputs the desk and
+MCP server BLOCKs sooner, at a margin of 65% of capital or more (55% on the Instant, where that product's payout
+penalties start), so on those inputs the desk and
 the port disagree by design (Bitfunded 1-Step, $100,000, 0.5% risk, long 77,872 with a 0.01%
 stop at 5×: the margin at the risk-based size is $111,116; the desk cuts and says REDUCE,
 risk.py says BLOCK). Two more touch firms the port doesn't model: a pending drawdown

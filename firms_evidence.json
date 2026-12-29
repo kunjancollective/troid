@@ -351,7 +351,8 @@
    "src": [
     "trader_stage"
    ],
-   "evidence": "HANDOFF-bitfunded-sources (troid's owner, 23 Sep 2026), read from the owner's research session because troid's build environment cannot open bitfunded.com or bitfunded.gitbook.io: 'Page also states: any Trader Stage breach disqualifies the account; a new challenge is required.'"
+   "evidence": "HANDOFF-bitfunded-sources (troid's owner, 23 Sep 2026), read from the owner's research session because troid's build environment cannot open bitfunded.com or bitfunded.gitbook.io: 'Page also states: any Trader Stage breach disqualifies the account; a new challenge is required.'",
+   "superseded": "2026-12-28: read again, the page and the Terms say only a daily or maximum loss breach disqualifies automatically; for any other breach Bitfunded may, or act in proportion (firms.json provenance trader_stage_1228, tou_1228: Terms 7.3, 10.2)."
   },
   {
    "field": "daily_pct / max_pct / target_pct / max_leverage",

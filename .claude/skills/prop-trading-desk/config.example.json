@@ -21,7 +21,7 @@
     "_reset_note": "00:00 UTC+8 = 16:00 UTC, all year (a fixed offset; a local hour holds only for the date it was converted for). Lands mid-session in New York, not overnight. May take until 00:10 UTC+8 (16:10 UTC) to apply.",
     "max_total_drawdown_pct": 6,
     "drawdown_type": "static",
-    "_dd_note": "Confirmed static: measured against account quota, not a high-water mark. Profit permanently widens the buffer.",
+    "_dd_note": "Confirmed static: measured against account quota, not a high-water mark. Profit widens the buffer until it is withdrawn.",
     "trailing_stops_at_initial": false,
     "profit_target_pct": 10,
     "profit_target_realized_only": true,
@@ -32,9 +32,9 @@
     "fee_pct_per_side": 0.04,
     "_fee_note": "0.04% of notional at entry AND exit = 0.08% round trip.",
     "max_hold_calendar_days": 10,
-    "max_simultaneous_positions": 10,
+    "max_simultaneous_positions": 5,
     "max_margin_pct_of_capital": 65,
-    "_compliance_note": "Terms of 2026-12-08 and RTP: 10/7/5-day hold, 5 open trades, 65% margin (55% Instant), no bots, purchased signals or copied trading, one funded account per size.",
+    "_compliance_note": "Terms of 2026-12-08 and RTP: 10/7/5-day hold, 5 open trades, 65% margin (55% Instant) across all open positions together, no bots, purchased signals or copied trading, one funded account per size.",
     "margin_mode": "cross",
     "_margin_note": "Cross 5x: the whole account backs every position. Exchange liquidation is unreachable at any size Bitfunded permits; the firm's 4%/6% floors are the effective liquidation model. Isolated would cut a runaway position at ~20% for its own margin, unless it is large enough for the daily limit or the floor to come first; cross does not.",
     "maintenance_margin_rate": 0.005,
@@ -95,7 +95,7 @@
       "profit_target_pct": 0,
       "min_trading_days": 0,
       "_room_before_maxloss_binds_pct": 2,
-      "_note": "Help centre, Challenge & Trader Stage (read 2026-09-23): 80% split, 1:5. Any Trader Stage breach disqualifies the account. Payouts capped at 3 per 30 days."
+      "_note": "Help centre, Challenge & Trader Stage (read 2026-09-23): 80% split, 1:5. A daily or maximum loss breach disqualifies the account; for any other Bitfunded may (Terms 7.3). Payouts: up to 2 per 30 days on one challenge, 5 across challenges (FAQ)."
     },
     "trader_express": {
       "_name": "Trader Stage after the Express (funded)",
@@ -122,7 +122,7 @@
       "profit_target_pct": 9,
       "min_trading_days": 5,
       "_room_before_maxloss_binds_pct": 0,
-      "_note": "Daily = max. Both ceilings bind from the first dollar lost. Crossover is the starting balance. Target 9% per the help centre (Challenge & Trader Stage); the 28 Aug 2026 blog says 3%; the Terms are silent on Express."
+      "_note": "Daily = max. Both ceilings bind from the first dollar lost. Crossover is the starting balance. Target 9% per the help centre (Challenge & Trader Stage) and the FAQ; the 28 Aug 2026 blog says 3%; the Terms name the Express and set no target."
     },
     "instant": {
       "_name": "Instant Funding ($249 at $5k, 60% split)",

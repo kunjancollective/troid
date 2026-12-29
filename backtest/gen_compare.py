@@ -345,6 +345,8 @@ class _Kit:
             t = F(J["pv_dated_miss"] if miss else J["pv_dated"], o)
         else:
             t = F(J["pv_miss"] if miss else J["pv_plain"], o)
+        if not f["label"]:                                # a rule of the whole firm: the line names no product
+            t = re.sub(r" {2,}", " ", t)
         if formula:
             t += " <code>" + formula + "</code>"
         return '<div class="pv">' + t + '</div>'
@@ -713,15 +715,22 @@ def product_rows(k, f, T):
 
 
 def more_rows(k, f, T):
-    """The funded stage's rule, the strategies the firm bans and the countries it serves, where troid recorded a source for them."""
+    """The rules no compare row holds (the funded stage, the margin limit, how holding time is counted, payouts and their review, identity checks,
+    challenges bought earlier, the strategies the firm bans, the countries it serves), where troid recorded a source for them. A rule of the
+    whole firm (scope "firm" in its provenance) names no product in its source line: Instant's payouts are no 1-Step rule."""
     K_ = _Kit(T)
-    d = {"name": f["name"], "label": T.data(f["compare_product"]["label"]), "p": {}, "prov": {}, "pt": {}}
+    d = {"name": f["name"], "p": {}, "prov": {}, "pt": {}}
+    fields = (f.get("provenance") or {}).get("fields") or {}
     a = f.get("availability") or {}
     h = ""
-    for x, key in (("trader_stage_rule", "firm.more.trader_stage"), ("prohibited_strategies", "firm.more.prohibited"),
-                   ("availability", "firm.more.availability")):
+    for x, key in (("trader_stage_rule", "firm.more.trader_stage"), ("concentration_limit", "firm.more.margin"),
+                   ("hold_counted", "firm.more.hold"),
+                   ("payouts_note", "firm.more.payouts"), ("payout_review", "firm.more.review"), ("kyc", "firm.more.kyc"),
+                   ("earlier_challenges", "firm.more.earlier"),
+                   ("prohibited_strategies", "firm.more.prohibited"), ("availability", "firm.more.availability")):
         c = cite(f, x)
-        if x in ("trader_stage_rule", "prohibited_strategies"):
+        d["label"] = "" if (fields.get(x) or {}).get("scope") == "firm" else T.data(f["compare_product"]["label"])
+        if x != "availability":
             shown = K_.esc(T.data(f[x])) if f.get(x) else None
         else:
             shown = (K_.esc(T.data(a["note"])) if a.get("note")
