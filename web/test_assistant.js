@@ -70,6 +70,47 @@ ok("compliance: other firm pending", T.check_compliance({ firm: "brightfunded" }
 ok("explain_rule crossover", /98,000/.test(T.explain_rule({ topic: "crossover" }).explanation));
 ok("explain_rule unknown", /unknown topic/.test(T.explain_rule({ topic: "moon" }).error));
 
+// --- balances that can't be right (2026-12-29): an error that names the field and what it held, with no figure beside it, from
+// both tools in every variant. Until then a day start of 0 or "" gave a daily floor of -$4,000 and $100,000 of daily room,
+// "102,000" gave neither, and an equity no number could be read from gave a trade that read OK with no quantity
+{ const run = handler._runTool, J = JSON.stringify, FIELDS = ["quota", "equity", "day_start", "high_water_mark", "high_at_rollover"];
+  // BrightFunded's 1-Step works from all five; Bitfunded's from three, and refuses a bad value in the other two all the same
+  const BF = { firm: "bitfunded", product: "1step", quota: 100000, equity: 96000, day_start: 96000 };
+  const ALL = { firm: "brightfunded", product: "1step", quota: 100000, equity: 101000, day_start: 100500, high_water_mark: 102000, high_at_rollover: 101500 };
+  const CALLS = ["live", "candidate", "patch"].flatMap((variant) => [["check_budget", {}], ["size_trade", { side: "long", entry: 60000, stop: 59000 }]]
+    .map(([tool, trade]) => (a) => run(tool, { ...a, ...trade }, variant)));
+  const not = (a, want) => CALLS.map((call) => J(call(a))).filter((got) => got !== J(want));          // the calls that answer anything else
+  const five = [96000, 0, "", "102,000", -5].map((day_start) => run("check_budget", { ...BF, day_start }, "live"));
+  ok("day start on a $100,000 1-Step at $96,000: $96,000 leaves $4,000 of daily room, \"102,000\" is $2,000 past the limit; 0, \"\" and -5 give no figure",
+     five[0].daily_floor === 92000 && five[0].daily_budget === 4000 && five[3].daily_floor === 98000 && five[3].daily_budget === -2000 && five[3].effective_budget === -2000
+     && [1, 2, 4].every((i) => J(Object.keys(five[i])) === '["error"]' && /^day_start must be a number above zero/.test(five[i].error)), five);
+  for (const [held, shown] of [[0, "0"], [-5, "-5"], [NaN, "NaN"], [Infinity, "Infinity"], ["", '""'], [" ", '" "'], ["0", '"0"'], ["-5", '"-5"'], ["abc", '"abc"'], ["$102,000", '"$102,000"'],
+                               ["102,00", '"102,00"'], ["1e5", '"1e5"'], ["0x10", '"0x10"'], [true, "true"], [[102000], "[102000]"], [{}, "{}"]]) {
+    const bad = FIELDS.flatMap((k) => [BF, ALL].flatMap((a) => not({ ...a, [k]: held }, { error: `${k} must be a number above zero (got ${shown})` })));
+    ok(`a balance of ${shown} is an error that names the field: each of the five, both tools, live, candidate and patch`, !bad.length, bad);
+  }
+  const none = ["quota", "equity"].flatMap((k) => [undefined, null].flatMap((held) => not({ ...ALL, [k]: held }, { error: `${k} must be a number above zero (got nothing)` })));
+  ok("quota or equity left out, or null, is an error that names it: nothing stands in for either", !none.length, none);
+  const two = not({ ...ALL, quota: "", high_at_rollover: 0 }, { error: 'quota must be a number above zero (got ""); high_at_rollover must be a number above zero (got 0)' });
+  ok("two bad balances are both named", !two.length, two);
+  const long = run("check_budget", { ...BF, equity: "x".repeat(500) }, "live").error;
+  ok("a long value is cut in the error, which still names the field", /^equity must be a number above zero \(got "x+\)$/.test(long) && long.length < 100, long);
+  ok("an unknown firm or product is still the first thing said", CALLS.every((call) => /^unknown firm/.test(call({ ...BF, firm: "ftmo", quota: 0 }).error) && /^unknown product/.test(call({ ...BF, product: "x", quota: 0 }).error)));
+  // a string that is plainly a number is that number: the same result, whole
+  const CENTS = { ...ALL, quota: 1000000.5, equity: 1010000.25, day_start: 1005000.75, high_water_mark: 1020000.5, high_at_rollover: 1015000.25 };
+  for (const [how, f] of [["with commas", (n) => n.toLocaleString("en-US")], ["without", String], ["with spaces round it", (n) => ` ${n} `], ["with cents", (n) => n.toFixed(2)]]) {
+    const odd = [ALL, CENTS].flatMap((a) => FIELDS.flatMap((k) => CALLS.filter((call) => J(call({ ...a, [k]: f(a[k]) })) !== J(call(a))).map(() => [k, f(a[k])])));
+    ok(`a balance written as a string ${how} ("${f(ALL.equity)}") is read as that number, in every field, tool and variant`, !odd.length, odd);
+  }
+  // a balance left out, or null, is filled in as before: the day start with today's equity, the high at the last rollover with the
+  // day start, the high-water mark with the higher of equity and quota
+  const figures = (r) => J(["daily_floor", "daily_budget", "dd_floor", "dd_budget", "binding", "effective_budget", "crossover_equity", "verdict", "quantity", "risk", "losses_remaining", "working"].map((k) => r[k]));
+  const off = [undefined, null].flatMap((held) => [[BF, { day_start: held }, { day_start: 96000 }], [ALL, { day_start: held, high_at_rollover: held }, { day_start: 101000, high_at_rollover: 101000 }],
+    [ALL, { high_at_rollover: held }, { high_at_rollover: 100500 }], [ALL, { high_water_mark: held }, { high_water_mark: 101000 }]]
+    .filter(([a, left, given]) => !CALLS.every((call) => { const r = call({ ...a, ...left }); return !r.error && figures(r) === figures(call({ ...a, ...given })); })).map(([, left]) => Object.keys(left)));
+  ok("a day start left out, or null, is today's equity, as before; a high-water mark and a high at rollover fill in as before too", !off.length
+     && run("check_budget", { ...BF, day_start: undefined }, "live").daily_floor === 92000, off); }
+
 
 // --- section 4: provenance in tool output, leverage bands, reset text
 r = T.size_trade({ firm: "bitfunded", product: "1step", quota: 100000, equity: 96000, day_start: 96000, side: "short", entry: 77872, stop: 77872 * 1.003 });

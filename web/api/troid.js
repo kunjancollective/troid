@@ -478,9 +478,29 @@ const DEFINITIONS = {
   "isolated margin": "each position is backed only by its own margin",
   "maintenance margin": "the equity an exchange requires to keep a position open; below it the exchange liquidates",
 };
-function budgets(a) {
-  const { f, p, error } = profile(a.firm, a.product);
+// The balances check_budget and size_trade work from, checked here before any figure is worked out: each a number above
+// zero, or a string that is plainly one ("102,000"). Anything else is an error that names the field and what it held, used
+// by the product or not. An optional one left out stays out, and budgets() fills it in as before. Until 2026-12-29 a day
+// start of 0 or "" gave a $100,000 1-Step at $96,000 a daily floor of -$4,000 and $100,000 of daily room, and an equity of
+// "102,000" a trade that read OK with no quantity. troid's desk refuses the same quota, equity and day start (audit/SPEC.md, R1).
+const BALANCES = ["quota", "equity", "day_start", "high_water_mark", "high_at_rollover"], BALANCES_NEEDED = ["quota", "equity"];
+const PLAIN_NUMBER = /^(\d+|\d{1,3}(,\d{3})+)(\.\d+)?$/;                    // commas between thousands only: "102,00" isn't 10200
+function balances(given) {
+  const a = Object.assign({}, given), bad = [];
+  for (const k of BALANCES) {
+    const v = given[k];
+    if (v == null && !BALANCES_NEEDED.includes(k)) continue;
+    const n = typeof v === "string" && PLAIN_NUMBER.test(v.trim()) ? +v.replace(/,/g, "") : v;
+    if (Number.isFinite(n) && n > 0) a[k] = n;
+    else bad.push(`${k} must be a number above zero (got ${v == null ? "nothing" : typeof v === "number" ? v : JSON.stringify(v).slice(0, 40)})`);
+  }
+  return bad.length ? { error: bad.join("; ") } : { a };
+}
+function budgets(given) {
+  const { f, p, error } = profile(given.firm, given.product);
   if (error) return { error };
+  const { a, error: refused } = balances(given);
+  if (refused) return { error: refused };
   const quota = +a.quota, eq = +a.equity, ds = a.day_start != null ? +a.day_start : eq;
   const hwm = a.high_water_mark != null ? +a.high_water_mark : Math.max(eq, quota);
   const hi = a.high_at_rollover != null ? +a.high_at_rollover : ds;

@@ -67,6 +67,14 @@ BUDGET_CAP_PCT = 35.0        # troid default: cap a trade at this share of remai
 
 
 def _budgets(quota, equity, day_start, prof):
+    # The balances both sizing tools work from, checked before any figure is worked out: each a number above zero, or an
+    # error that names the field, as ask troid's tools answer (balances() in web/api/troid.js). The SDK already refuses
+    # "102,000", a blank and a field left out, by name; it lets zero, a negative, NaN and infinity through. Until 2026-12-29
+    # a day start of 0 gave a $100,000 1-Step at $96,000 a daily floor of -$4,000 and $100,000 of daily room.
+    bad = [f"{k} must be a number above zero (got {v:.15g})" for k, v in
+           (("quota", quota), ("equity", equity), ("day_start_balance", day_start)) if not 0 < v < math.inf]
+    if bad:
+        return {"error": "; ".join(bad)}
     p = PROFILES[prof]
     daily_limit = quota * p["daily"] / 100            # FIXED from initial (Bitfunded FAQ)
     daily_floor = day_start - daily_limit
@@ -99,6 +107,8 @@ def check_budget(quota: float, equity: float, day_start_balance: float,
     if profile not in PROFILES:
         return {"error": f"unknown profile. options: {', '.join(PROFILES)}"}
     b = _budgets(quota, equity, day_start_balance, profile)
+    if "error" in b:
+        return b
     b["note"] = (f"Size against {b['binding']}: ${b['effective_budget']:,.2f}. "
                  f"Ceilings swap at ${b['crossover_equity']:,.2f} equity.")
     return b
@@ -159,6 +169,8 @@ def size_trade(quota: float, equity: float, day_start_balance: float,
         return {"error": f"unknown profile. options: {', '.join(PROFILES)}"}
     s = 1 if side.lower().startswith("l") else -1
     b = _budgets(quota, equity, day_start_balance, profile)
+    if "error" in b:
+        return b
     d = abs(entry - stop)
     blocks, notes = [], []
 

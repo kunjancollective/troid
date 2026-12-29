@@ -87,6 +87,24 @@ ok("live p-size: 1.621583, $126,275.91, margin $25,255.18, fees $101.17 (21.08%)
    ps.quantity === 1.621583 && ps.notional === 126275.91 && ps.margin === 25255.18 && ps.fees === 101.17 && ps.fee_share_of_risk_pct === 21.08
    && ps.circuit_breakers.find((b) => /liquidation/.test(b.event)).adverse_move_pct === 75.15
    && ps.working.find((w) => w.step === "fee per unit").formula === "(entry + stop) × 0.04%", ps);
+// the MCP server's two sizing tools on a balance that can't be right (2026-12-29): an error that names the field, no figure beside
+// it, as ask troid's tools answer (web/test_assistant.js). These are the values the SDK lets through to the functions; it refuses
+// "102,000", a blank and a field left out itself. Until then a day start of 0 gave a daily floor of -$4,000
+{ const got = JSON.parse(execFileSync("python3", ["-c", PY.slice(0, PY.indexOf("out = []")) + `
+good, trade = {"quota": 100000.0, "equity": 96000.0, "day_start_balance": 96000.0}, {"side": "long", "entry": 60000.0, "stop": 59400.0, "target_r": 2.0}
+def both(profile, **a):
+    a = {**good, **a, "profile": profile}
+    return [S.check_budget(**a), S.size_trade(**a, **trade)]
+bad = {"0": 0.0, "-5": -5.0, "-102000.55": -102000.55, "nan": float("nan"), "inf": float("inf")}
+wrong = [[p, k, shown, r] for p in S.PROFILES for k in good for shown, v in bad.items() for r in both(p, **{k: v})
+         if r != {"error": f"{k} must be a number above zero (got {shown})"}]
+print(json.dumps({"wrong": [repr(w)[:300] for w in wrong], "two": both("1step", quota=0.0, day_start_balance=-5.0), "unknown": both("ftmo", quota=0.0), "good": both("1step")}))
+`], { cwd: ROOT, encoding: "utf8" }));
+  ok("the MCP server: a balance of 0, below zero, NaN or infinity is an error that names the field, in both tools and every profile", !got.wrong.length, got.wrong);
+  ok("the MCP server: two bad balances are both named, and an unknown profile is still the first thing said",
+     got.two.every((r) => r.error === "quota must be a number above zero (got 0); day_start_balance must be a number above zero (got -5)") && got.unknown.every((r) => /^unknown profile/.test(r.error)), got);
+  ok("the MCP server: $100,000 1-Step at $96,000 as before: daily floor $92,000, $2,000 of room, max drawdown first", got.good.every((r) => r.daily_floor === 92000 && r.daily_budget === 4000
+     && r.effective_budget === 2000 && r.binding === "max drawdown") && got.good[1].verdict === "OK", got.good); }
 // no live text left with the old convention
 const src = require("fs").readFileSync(path.join(__dirname, "api", "troid.js"), "utf8"), TR = require("fs").readFileSync(path.join(ROOT, "TROID.md"), "utf8");
 ok("no entry × fee × 2 left in ask troid's tools or the live TROID.md", !/entry × \$\{p\.fee\}% × 2|"entry × " \+ fee \+ "% × 2|entry \* fee \* 2|entry \* \(fee \|\| 0\) \/ 100 \* 2|entry × fee × 2|round-trip fee/.test(src)
