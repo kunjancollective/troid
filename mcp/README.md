@@ -18,8 +18,12 @@ against the real rule set and check it for disqualification risk, in conversatio
 ## Install
 
 ```bash
-pip install "mcp[cli]"
+python3 -m pip install "mcp[cli]>=1.2,<3"
 ```
+
+It needs Python 3.10 or later, and runs on mcp 1.x and 2.x (tried on 1.30.0 and 2.4.1, 2026-12-29). Where pip refuses to
+change the system's own Python ("externally-managed-environment"), or another server there needs its own version of mcp, give
+troid an environment: `python3 -m venv troid-mcp`, then the line above with `troid-mcp/bin/python` in place of `python3`.
 
 Claude Desktop — add to `claude_desktop_config.json`:
 
@@ -27,6 +31,10 @@ Claude Desktop — add to `claude_desktop_config.json`:
 { "mcpServers": { "troid": { "command": "python3",
     "args": ["/absolute/path/to/troid/mcp/server.py"] } } }
 ```
+
+`command` is the Python the package went into. A client may find another `python3` than your terminal does, so its full path is
+safer: `python3 -c "import sys; print(sys.executable)"` prints it. If the server stops at once, its message says why, and what
+to do.
 
 ## What it will not do
 
