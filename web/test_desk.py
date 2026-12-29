@@ -558,7 +558,14 @@ def main():
         with ctx.expect_page() as info:
             first.evaluate(f"window.open('{url}{DESK}?tvwidgetsymbol=BINANCEUS:SOLUSDT#desk{TV}')")
         tab = info.value
-        first.wait_for_timeout(1500)
+        # troid's tab loads the page again: wait for what is checked, up to ten seconds, not a fixed 1.5 s. The hand-over takes 0.2 s here and
+        # about 1.4 s with the CPU slowed six times, on main as on the branch where a busy GitHub runner first missed it (2026-12-29)
+        try:
+            first.wait_for_function("()=>{const a=document.getElementById('asset');return !!a&&a.value==='SOL'&&location.hash==='#desk'}", timeout=10_000)
+            if not tab.is_closed():
+                tab.wait_for_event("close", timeout=10_000)
+        except Exception:                                             # the check below says what it found instead
+            pass
         ok("a tab the tape opened hands its address to troid's tab and closes: one tab, SOL selected there",
            tab.is_closed() and first.input_value("#asset") == "SOL" and first.evaluate("location.hash") == "#desk", (tab.is_closed(), first.url))
         ctx.close()
