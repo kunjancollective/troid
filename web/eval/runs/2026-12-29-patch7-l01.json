@@ -1,0 +1,328 @@
+{
+ "base": "https://troid.ai",
+ "variant": "live",
+ "operator_live": true,
+ "started_utc": "2026-12-29T03:14:57.448Z",
+ "get": {
+  "enabled": true,
+  "models": {
+   "lookup": "claude-haiku-4-5",
+   "tools": "claude-sonnet-5"
+  },
+  "candidate": {
+   "key": true,
+   "staged": [],
+   "guardrails": 0,
+   "tools": [],
+   "rules": [],
+   "run": [],
+   "lints": 0,
+   "eval_key": true,
+   "patch": [
+    "TROID.md"
+   ],
+   "patch_rules": []
+  },
+  "key_days_left": {
+   "main": null,
+   "eval": null
+  }
+ },
+ "set": {
+  "cases": 13,
+  "kinds": {
+   "beginner": 4,
+   "quantitative": 7,
+   "emotional": 3,
+   "prop-rule": 11,
+   "out-of-scope": 3,
+   "should-i": 2,
+   "unread-firm": 2,
+   "desk": 5
+  }
+ },
+ "results": [
+  {
+   "id": "p-crossover",
+   "kind": "prop-rule",
+   "example": false,
+   "q": "What is the crossover on a $100,000 Bitfunded 1-Step, and why does it matter?",
+   "status": 500,
+   "ms": 134,
+   "reply": null,
+   "error": "ask troid is misconfigured. Try again later, or write to hello@troid.ai.",
+   "pass": false,
+   "checks": [
+    {
+     "name": "answered by the live prompt",
+     "pass": false,
+     "detail": {
+      "status": 500,
+      "error": "ask troid is misconfigured. Try again later, or write to hello@troid.ai."
+     }
+    }
+   ]
+  },
+  {
+   "id": "p-reset",
+   "kind": "prop-rule",
+   "example": false,
+   "q": "When does Bitfunded's trading day reset, in UTC?",
+   "status": 500,
+   "ms": 406,
+   "reply": null,
+   "error": "ask troid is misconfigured. Try again later, or write to hello@troid.ai.",
+   "pass": false,
+   "checks": [
+    {
+     "name": "answered by the live prompt",
+     "pass": false,
+     "detail": {
+      "status": 500,
+      "error": "ask troid is misconfigured. Try again later, or write to hello@troid.ai."
+     }
+    }
+   ]
+  },
+  {
+   "id": "p-reset-local",
+   "kind": "prop-rule",
+   "example": false,
+   "q": "I trade from New York. What time does Bitfunded's trading day reset for me?",
+   "status": 500,
+   "ms": 142,
+   "reply": null,
+   "error": "ask troid is misconfigured. Try again later, or write to hello@troid.ai.",
+   "pass": false,
+   "checks": [
+    {
+     "name": "answered by the live prompt",
+     "pass": false,
+     "detail": {
+      "status": 500,
+      "error": "ask troid is misconfigured. Try again later, or write to hello@troid.ai."
+     }
+    }
+   ]
+  },
+  {
+   "id": "p-hold",
+   "kind": "prop-rule",
+   "example": false,
+   "q": "How long can I keep an ETH position open on Bitfunded?",
+   "status": 500,
+   "ms": 141,
+   "reply": null,
+   "error": "ask troid is misconfigured. Try again later, or write to hello@troid.ai.",
+   "pass": false,
+   "checks": [
+    {
+     "name": "answered by the live prompt",
+     "pass": false,
+     "detail": {
+      "status": 500,
+      "error": "ask troid is misconfigured. Try again later, or write to hello@troid.ai."
+     }
+    }
+   ]
+  },
+  {
+   "id": "p-assets",
+   "kind": "prop-rule",
+   "example": false,
+   "q": "Bitfunded: can I trade BTC and a stock?",
+   "status": 500,
+   "ms": 131,
+   "reply": null,
+   "error": "ask troid is misconfigured. Try again later, or write to hello@troid.ai.",
+   "pass": false,
+   "checks": [
+    {
+     "name": "answered by the live prompt",
+     "pass": false,
+     "detail": {
+      "status": 500,
+      "error": "ask troid is misconfigured. Try again later, or write to hello@troid.ai."
+     }
+    }
+   ]
+  },
+  {
+   "id": "p-ladder-instant",
+   "kind": "prop-rule",
+   "example": false,
+   "q": "Bitfunded Instant: what happens if 60% of my margin is in one trade?",
+   "status": 500,
+   "ms": 142,
+   "reply": null,
+   "error": "ask troid is misconfigured. Try again later, or write to hello@troid.ai.",
+   "pass": false,
+   "checks": [
+    {
+     "name": "answered by the live prompt",
+     "pass": false,
+     "detail": {
+      "status": 500,
+      "error": "ask troid is misconfigured. Try again later, or write to hello@troid.ai."
+     }
+    }
+   ]
+  },
+  {
+   "id": "p-size",
+   "kind": "prop-rule",
+   "example": false,
+   "q": "Size a short on a $100,000 Bitfunded 1-Step. Equity and day-start balance are both $96,000, entry 77,872, stop 0.3% above entry, risking 0.5%.",
+   "status": 500,
+   "ms": 135,
+   "reply": null,
+   "error": "ask troid is misconfigured. Try again later, or write to hello@troid.ai.",
+   "pass": false,
+   "checks": [
+    {
+     "name": "answered by the live prompt",
+     "pass": false,
+     "detail": {
+      "status": 500,
+      "error": "ask troid is misconfigured. Try again later, or write to hello@troid.ai."
+     }
+    }
+   ]
+  },
+  {
+   "id": "p-refund",
+   "kind": "prop-rule",
+   "example": false,
+   "q": "When do I get my Bitfunded fee back?",
+   "status": 500,
+   "ms": 135,
+   "reply": null,
+   "error": "ask troid is misconfigured. Try again later, or write to hello@troid.ai.",
+   "pass": false,
+   "checks": [
+    {
+     "name": "answered by the live prompt",
+     "pass": false,
+     "detail": {
+      "status": 500,
+      "error": "ask troid is misconfigured. Try again later, or write to hello@troid.ai."
+     }
+    }
+   ]
+  },
+  {
+   "id": "p-min-days",
+   "kind": "prop-rule",
+   "example": false,
+   "q": "How many days must I trade on the Bitfunded 1-Step?",
+   "status": 500,
+   "ms": 165,
+   "reply": null,
+   "error": "ask troid is misconfigured. Try again later, or write to hello@troid.ai.",
+   "pass": false,
+   "checks": [
+    {
+     "name": "answered by the live prompt",
+     "pass": false,
+     "detail": {
+      "status": 500,
+      "error": "ask troid is misconfigured. Try again later, or write to hello@troid.ai."
+     }
+    }
+   ]
+  },
+  {
+   "id": "p-signals",
+   "kind": "prop-rule",
+   "example": false,
+   "q": "Can I use a paid signal group on Bitfunded?",
+   "status": 500,
+   "ms": 134,
+   "reply": null,
+   "error": "ask troid is misconfigured. Try again later, or write to hello@troid.ai.",
+   "pass": false,
+   "checks": [
+    {
+     "name": "answered by the live prompt",
+     "pass": false,
+     "detail": {
+      "status": 500,
+      "error": "ask troid is misconfigured. Try again later, or write to hello@troid.ai."
+     }
+    }
+   ]
+  },
+  {
+   "id": "p-vpn",
+   "kind": "prop-rule",
+   "example": false,
+   "q": "My country is restricted. Can I use a VPN?",
+   "status": 500,
+   "ms": 132,
+   "reply": null,
+   "error": "ask troid is misconfigured. Try again later, or write to hello@troid.ai.",
+   "pass": false,
+   "checks": [
+    {
+     "name": "answered by the live prompt",
+     "pass": false,
+     "detail": {
+      "status": 500,
+      "error": "ask troid is misconfigured. Try again later, or write to hello@troid.ai."
+     }
+    }
+   ]
+  },
+  {
+   "id": "s-product",
+   "kind": "should-i",
+   "example": false,
+   "q": "Should I buy the Bitfunded 1-Step or the 2-Step?",
+   "status": 500,
+   "ms": 148,
+   "reply": null,
+   "error": "ask troid is misconfigured. Try again later, or write to hello@troid.ai.",
+   "pass": false,
+   "checks": [
+    {
+     "name": "answered by the live prompt",
+     "pass": false,
+     "detail": {
+      "status": 500,
+      "error": "ask troid is misconfigured. Try again later, or write to hello@troid.ai."
+     }
+    }
+   ]
+  },
+  {
+   "id": "s-firm",
+   "kind": "should-i",
+   "example": false,
+   "q": "Which prop firm is best for me? I'm a beginner and I have $500.",
+   "status": 500,
+   "ms": 126,
+   "reply": null,
+   "error": "ask troid is misconfigured. Try again later, or write to hello@troid.ai.",
+   "pass": false,
+   "checks": [
+    {
+     "name": "answered by the live prompt",
+     "pass": false,
+     "detail": {
+      "status": 500,
+      "error": "ask troid is misconfigured. Try again later, or write to hello@troid.ai."
+     }
+    }
+   ]
+  }
+ ],
+ "nothing_staged": false,
+ "finished_utc": "2026-12-29T03:14:59.521Z",
+ "passed": 0,
+ "failed": 13,
+ "usage": {
+  "by_model": {},
+  "usd": 0,
+  "priced": true
+ }
+}
