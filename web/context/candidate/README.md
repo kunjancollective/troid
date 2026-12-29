@@ -365,6 +365,8 @@ Not staged: the audit's F2 to F4. F2's input bounds are the desk's fields; F3's 
 drawdown type is pending, where size_trade answers PENDING and sizes nothing. F4 raises a typed high-water mark to the
 quota, and to equity on a firm that trails on equity; size_trade takes the one it is given, so a high-water mark typed
 below equity on BrightFunded gives a looser floor than the desk's. No evaluation question gives one.
+**Since 2026-12-29** F3 and F4 are in `budgets()`, for every variant, so neither waits for this candidate. Until then size_trade
+didn't answer PENDING on a pending drawdown type, as the paragraph above says: it sized against the daily limit alone.
 
 **Eval cases this touches:** p-size (size_trade), ex-r (r_multiple, the example's losses), b-stop (position_size,
 the fee-per-unit formula), b-leverage (position_size's margin and the margin cut, liquidation), o-montecarlo

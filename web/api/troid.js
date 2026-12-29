@@ -504,8 +504,15 @@ function budgets(given) {
   const { a, error: refused } = balances(given);
   if (refused) return { error: refused };
   const quota = +a.quota, eq = +a.equity, ds = a.day_start != null ? +a.day_start : eq;
-  const hwm = a.high_water_mark != null ? +a.high_water_mark : Math.max(eq, quota);
-  const hi = a.high_at_rollover != null ? +a.high_at_rollover : ds;
+  // a high can't sit below what the account has already reached (the calculator audit's F4, on troid's desk since 2026-09-29;
+  // audit/SPEC.md): the high-water mark is at least the quota, and at least the equity where the firm trails on equity; the
+  // high at rollover, the higher of balance and equity then, is at least the day start. One given lower is raised, and a note
+  // says so. Until 2026-12-29 it was taken as given: a $100,000 BrightFunded 1-Step at $99,900, on a day that began at
+  // $103,000, read $2,900 left from a high at rollover of $100,000, and it is $100 past the limit. Only a day start that was
+  // given raises it: today's equity, which stands in for one that wasn't, can be higher than the rollover ever was
+  const hwmIn = a.high_water_mark, hiIn = a.high_at_rollover;
+  const hwm = Math.max(hwmIn != null ? hwmIn : Math.max(eq, quota), quota, p.hwm === "equity" ? eq : 0);
+  const hi = Math.max(hiIn != null ? hiIn : ds, a.day_start != null ? ds : 0);
   // a balance the visitor didn't give, that another stands in for, is listed as troid's assumption: the room can be smaller
   // than the one it gives. A Bitfunded 2-Step, Stage 1, at $96,000 read $5,000 left, with no word that a day which began at
   // $102,000 had already breached (the owner, 2026-12-28)
@@ -517,28 +524,39 @@ function budgets(given) {
   if (p.basis === "initial") { dFloor = ds - quota * dpct; fd = `day start − quota × ${p.d}%`; }
   else if (p.basis === "day_start") { dFloor = ds * (1 - dpct); fd = `day start × (1 − ${p.d}%)`; }
   else if (p.basis === "max_balance_equity") { dFloor = hi - quota * dpct; fd = `high at rollover − quota × ${p.d}%`;
-    working.push({ step: "high at rollover", formula: "input (defaults to day start)", value: hi }); }
+    working.push({ step: "high at rollover", formula: "input (defaults to day start)", value: hi });
+    if (hiIn != null && hi > hiIn) notes.push(`high at rollover raised from ${moneyOf(hiIn)} to ${moneyOf(hi)}: it can't be below the day start`); }
   else pending.push("daily_basis");
   if (dFloor != null && a.day_start == null && (p.basis !== "max_balance_equity" || a.high_at_rollover == null))
     stood.push(`${p.basis === "max_balance_equity" ? "high at the last rollover" : "day start"} ${moneyOf(eq)} — not given, so troid used today's equity; a day that began higher leaves less daily room`);
   else if (dFloor != null && p.basis === "max_balance_equity" && a.high_at_rollover == null)       // a day start alone can miss a higher equity
     stood.push(`high at the last rollover ${moneyOf(hi)} — not given, so troid used the day start; a balance or equity that was higher at the rollover leaves less daily room`);
-  let ddFloor = null, locked = false;
+  let ddFloor = null, locked = false, loose = false;
   if (p.dd === "static") { ddFloor = quota * (1 - mpct); fdd = `quota × (1 − ${p.m}%)`; }
   else if (p.dd === "trailing") { locked = p.locks != null && hwm >= quota * (1 + p.locks / 100); ddFloor = locked ? quota : hwm - quota * mpct;
     fdd = locked ? `quota (locked after +${p.locks}%)` : `high-water mark − quota × ${p.m}%`;
     working.push({ step: "high-water mark", formula: "input (defaults to max(equity, quota))", value: hwm });
+    if (hwmIn != null && hwm > hwmIn) notes.push(`high-water mark raised from ${moneyOf(hwmIn)} to ${moneyOf(hwm)}: `
+      + (p.hwm === "equity" && hwm === eq ? "this firm trails on equity, so it can't be below your equity" : "it can't be below the quota"));
     // once the floor is locked a higher mark changes nothing, so there is nothing to say
     if (a.high_water_mark == null && !locked) stood.push(`high-water mark ${moneyOf(hwm)} — not given, so troid used the higher of today's equity and the account size; an account that has been higher has less drawdown room`); }
-  else pending.push("drawdown_type");
+  else {
+    pending.push("drawdown_type");
+    // the type isn't recorded but the max loss is (F3, on troid's desk since 2026-09-29): sized against the static floor, the
+    // loosest reading of the rule, since a trailing floor never sits below it. The working and a note say which reading it is;
+    // the room's formula keeps the plain one, as the desk's does. Until 2026-12-29 the max loss was left out: Crypto Fund
+    // Trader's Instant at $93,000 on $100,000 read $3,720 left and OK, $1,000 under its 6% floor
+    if (p.dd == null) { ddFloor = quota * (1 - mpct); fdd = `quota × (1 − ${p.m}%)`; loose = true; }
+  }
   const dB = dFloor == null ? null : eq - dFloor, ddB = ddFloor == null ? null : eq - ddFloor;
   if (dFloor != null) working.push({ step: "daily floor", formula: fd, value: r2(dFloor) }, { step: "daily budget", formula: "equity − daily floor", value: r2(dB) });
-  if (ddFloor != null) working.push({ step: "max-loss floor", formula: fdd, value: r2(ddFloor) }, { step: "drawdown budget", formula: "equity − max-loss floor", value: r2(ddB) });
+  if (ddFloor != null) working.push({ step: "max-loss floor", formula: fdd + (loose ? ": the loosest reading, drawdown type pending" : ""), value: r2(ddFloor) }, { step: "drawdown budget", formula: "equity − max-loss floor", value: r2(ddB) });
   let binding = null, eff = null;
   if (dB == null && ddB == null) { /* nothing to size against */ }
   else if (dB == null) { binding = "max drawdown"; eff = ddB; notes.push("daily basis pending for this firm — sized against the drawdown ceiling only"); }
   else if (ddB == null) { binding = "daily loss limit"; eff = dB; notes.push("drawdown type pending for this firm — sized against the daily ceiling only"); }
   else { binding = dB <= ddB ? "daily loss limit" : "max drawdown"; eff = Math.min(dB, ddB); }
+  if (loose) notes.push(`drawdown type pending — sized against the loosest reading of the ${p.m}% max loss; a trailing floor would be tighter`);
   const formula = dFloor != null && ddFloor != null ? `room = min(equity − (${fd}), equity − ${fdd})`
     : dFloor != null ? `room = equity − (${fd})` : ddFloor != null ? `room = equity − ${fdd}` : null;
   if (binding) working.push({ step: "binding", formula: dB == null || ddB == null ? "the only budget with its rules recorded" : "min(daily budget, drawdown budget)",
@@ -547,7 +565,7 @@ function budgets(given) {
     : `trailing floor = high-water mark − quota × ${p.m}%` + (p.hwm === "equity" ? " — trails on equity intraday: an unrealised high raises the floor" : ""));
   if (p.basis === "max_balance_equity") notes.push(`daily floor = high at rollover − ${p.d}% of the original size`);
   let crossover = null, crossoverWork = null;
-  if (ddFloor != null && p.basis != null) {
+  if (ddFloor != null && !loose && p.basis != null) {                  // a trailing floor's would be another: none on a type that isn't recorded
     crossover = p.basis === "day_start" ? ddFloor / (1 - dpct) : ddFloor + quota * dpct;
     crossoverWork = { formula: p.basis === "day_start" ? `max-loss floor ÷ (1 − ${p.d}%)` : `max-loss floor + quota × ${p.d}%`
                         + (p.dd === "static" && p.basis === "initial" ? ` = quota × (1 − ${p.m}% + ${p.d}%)` : ""),
@@ -557,7 +575,7 @@ function budgets(given) {
   }
   const used = [];
   if (dFloor != null) { used.push(["d", `daily ${p.d}%`]); used.push(["basis", `daily basis (${p.basis})`]); }
-  if (ddFloor != null) { used.push(["m", `max ${p.m}%`]); used.push(["dd", `drawdown type (${p.dd})`]);
+  if (ddFloor != null) { used.push(["m", `max ${p.m}%`]); if (!loose) used.push(["dd", `drawdown type (${p.dd})`]);
     if (p.dd === "trailing") { if (p.locks != null) used.push(["locks", `lock at +${p.locks}%`]); if (p.hwm != null) used.push(["hwm", `high-water-mark basis (${p.hwm})`]); } }
   return { firm: f.name, product: p.label, daily_basis: p.basis, drawdown_type: p.dd, hwm_basis: p.hwm,
            daily_floor: r2(dFloor), daily_budget: r2(dB), dd_floor: r2(ddFloor), dd_budget: r2(ddB),
@@ -760,9 +778,11 @@ function size_trade(a, next) {
     else note = `isolated: exchange liquidates at ${liq.toFixed(1)}% for the position's own margin, ` + (margin >= b.effective_budget - 1e-9
       ? `and that loss reaches the ${b.binding === "daily loss limit" ? "daily limit" : fname}: the account fails too`
       : `before the ${ddP == null ? "daily limit" : "floor"}`);
-    // a limit whose rule is pending has no place in the order (Crypto Fund Trader's Instant), so the note can't promise it comes later
+    // a limit whose rule is pending has no place in the order, so the note can't promise it comes later. Nor can it of a max-loss
+    // floor placed at its loosest reading (Crypto Fund Trader's Instant): if that floor trails, it can be nearer than shown
     if (ddP == null) note += "; the max-loss floor, whose drawdown type is pending for this firm, isn't in this order and can come first";
-    else if (dP == null) note += "; the daily limit, whose basis is pending for this firm, isn't in this order and can come first";
+    else if (p.dd == null) note += "; the max-loss floor, whose drawdown type is pending for this firm, is placed at its loosest reading: a trailing floor can be nearer" + (what === fname ? "" : " and come first");
+    if (dP == null) note += "; the daily limit, whose basis is pending for this firm, isn't in this order and can come first";
     notes.push(note);
   }
   // risk (next): what the trade risks, the loss at the stop, as the desk's readout shows it; the budget's risk (the working
