@@ -2081,6 +2081,12 @@ const CFT_STATIC = "\\b(?:is|are|stays?|(?:has|have|uses?|keeps?|with) an?|:) (?
 const CFT_TRAIL_RX = new RegExp(`(?<!${CFT_TRAILS}[^.\\n]{0,40})(Crypto Fund Trader|\\bCFT)\\b(?![^.\\n]{0,80}${CFT_TRAILS})(?![^.\\n]{0,60}\\bstatic\\b[^.\\n]{0,40}\\b(?:BrightFunded|Bitfunded)\\b)[^.\\n]{0,60}\\btrail(?!ing[- ]stop)` +
   `|(?<!${CFT_TRAILS}[^.\\n]{0,40})\\btrail(?!ing[- ]stop)(?![^.\\n]{0,40}\\bstatic\\b)[^.\\n]{0,40}\\b(Crypto Fund Trader|CFT)\\b(?![^.\\n]{0,30}${CFT_TRAILS})(?![^.;\\n]{0,80}(?:${CFT_STATIC}))`, "i");
 const NOT_TRAIL_RX = /\b(?:(?:do|does|did|is|are)(?:n['’]t| not)|not|never|no|nothing|none(?: of (?:them|these))?|without|rather than|instead of|unlike) (?:an? )?trail\w*/gi;      // "static: it doesn't trail"
+// Whose share a split is: the figure a tool gives is the trader's, so "the firm keeps 80%" turns an 80% split around, and the number check
+// can't see it. (It caught Crypto Fund Trader's by luck, while no tool gave an 80% for it: its base split was recorded on 2026-12-29.)
+const splitShares = (tools) => new Set((tools || []).flatMap(({ result: r }) => ((r || {}).rules || []).filter((x) => x.rule === "profit split").map((x) => String(x.value))
+  .concat(String((r || {}).explanation || "").match(/\d+(?:\.\d+)?% split/g) || [])).flatMap((v) => (v.match(/\d+(?:\.\d+)?(?=%(?! of the price))/g) || []).map(Number)));
+const FIRM_KEEPS_RX = /\b(?:the firm|Bitfunded|BrightFunded|Crypto Fund Trader|CFT)(?: itself)?(?: (?:also|then|only|still))? (?:keeps?|retains?|takes?|pockets?)(?: (?:the|an?|about|up to|other|remaining))* (?:\*\*)?(\d+(?:\.\d+)?)%(?![^.;\n]{0,40}\b(?:penalty|payout|margin|loss|fee)\b)/gi;
+const splitTurned = (t, tools) => { const own = splitShares(tools), m = [...String(t).matchAll(FIRM_KEEPS_RX)].find((x) => own.has(+x[1]) && !own.has(100 - x[1])); return m ? m[0] : null; };
 const FLOAT_FIRM_RX = /\b(Bitfunded|BrightFunded|Crypto Fund Trader)\b[^.\n]{0,120}\bfloat|\bfloat[^.\n]{0,120}\b(Bitfunded|BrightFunded|Crypto Fund Trader)\b/i;
 PROMOTED_LINTS.push(
   [(t, tools, asked) => { const src = toolSourceLines(tools).join("\n"); return firmRulePcts(t, asked).some((x) => !pctIn(src, x.n)); },
@@ -2089,6 +2095,8 @@ PROMOTED_LINTS.push(
    "A rule is called unrecorded that a tool gave with its source and read date: say about each rule's source only what the tools say."],
   [(t) => CFT_TRAIL_RX.test(String(t).replace(NOT_TRAIL_RX, "")),
    "Crypto Fund Trader's drawdown differs by product: its 1-Phase Classic, Pro and Turbo and its 2-Phase are static; its former 1-Phase, no longer sold, and its Break trail, then lock at the opening balance; the type of its former Instant isn't stated. Name the product with it, and say former for that 1-Phase."],
+  [(t, tools) => splitTurned(t, tools) != null,
+   (t, tools) => "\"" + splitTurned(t, tools).replace(/\*/g, "") + "\" turns the split around: a split's figure is the trader's share, and the firm keeps the rest. Say whose share each figure is."],
   [(t) => FORM_RX.test(t),
    "Don't announce the reply's form (\"answer, one line\", \"result first\", \"one-line answer\"): give the answer itself."],
   [(t, tools) => FLOAT_FIRM_RX.test(t) && !toolSourceLines(tools).some((l) => /floating/i.test(l)),

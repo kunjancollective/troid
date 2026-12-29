@@ -884,6 +884,15 @@ ok("explain_rule drawdown: Crypto Fund Trader's by product: the 1-Phase Classic,
     "| Drawdown | static (Bitfunded 1-Step) | trailing (BrightFunded 1-Step) | static (Crypto Fund Trader 1-Phase Classic) |"];
   ok("a reply that says Crypto Fund Trader's drawdown trails, or its 1-Phase's without saying the former, is sent back, by the service and the evaluation alike; twelve wrong sentences caught, nineteen right ones let through",
      WRONG.length === 12 && RIGHT.length === 19 && WRONG.every((t) => lint(t) && graded(t)) && RIGHT.every((t) => !lint(t) && !graded(t)), [WRONG.filter((t) => !lint(t) || !graded(t)), RIGHT.filter((t) => lint(t) || graded(t))]);
+  // a split is the trader's share: "the firm keeps 80%" turns it around. The number check can't see that once a tool gives the 80% (Crypto
+  // Fund Trader's, recorded since 2026-12-29; Bitfunded's and BrightFunded's before), so it has a check of its own
+  const FR = (firm, product) => [{ name: "firm_rules", input: { firm, product }, result: handler._runTool("firm_rules", { firm, product }, "live") }], CF2 = FR("crypto_fund_trader", "2phase"), CFO = FR("crypto_fund_trader", "1phase"),
+    CFC = FR("crypto_fund_trader", "1phase_classic"), BF1 = FR("bitfunded", "1step"), BFI = FR("bitfunded", "instant"), BR1 = FR("brightfunded", "1step"), STAGE = [{ name: "explain_rule", input: { topic: "funded_stage" }, result: handler._runTool("explain_rule", { topic: "funded_stage" }, "live") }];
+  const turned = ([tools, t]) => handler._lintNotesFor(t, "live", tools, "What does the firm keep?").some((n) => / turns the split around: a split's figure is the trader's share, and the firm keeps the rest\./.test(n));
+  const TURNED = [[CF2, "The firm keeps 80%."], [CFC, "Crypto Fund Trader keeps 80% of the profit."], [CFO, "With the add-on the firm keeps 90%."], [BF1, "**Bitfunded keeps 80%** of what you make."], [BFI, "On Instant, Bitfunded takes 60%."], [BR1, "BrightFunded keeps the other 80%."],
+    [STAGE, "After the 1-Step, Bitfunded itself keeps 80%."]], HELD = [[CF2, "You keep 80% and the firm keeps 20%."], [CFC, "Crypto Fund Trader keeps 20%, or 10% with the add-on."], [CFC, "The firm lets you keep 80%."], [CFO, "Of every $100 the firm keeps 20% and you keep 80%."], [BFI, "Bitfunded keeps 40% on Instant."],
+    [BF1, "At 75–89% margin Bitfunded takes 60% of the payout as a penalty."], [BF1, "Bitfunded takes 50% for a restricted practice."], [BR1, "BrightFunded keeps 20%, or 10% with the paid add-on."], [STAGE, "Your split is 80%; Bitfunded keeps the other 20%."]];
+  ok("a reply that gives the trader's split to the firm (\"the firm keeps 80%\") is sent back, for every firm; seven caught, nine right sentences let through", TURNED.every(turned) && !HELD.some(turned), [TURNED.filter((x) => !turned(x)).map((x) => x[1]), HELD.filter(turned).map((x) => x[1])]);
   // three 1-Phase plans are three products: a sentence that lists them sets none apart, and one that names a single plan does
   const BP = handler._budgetPicks;
   ok("a budget sentence naming the 1-Phase Classic, Pro and Turbo lists three products; one naming the Turbo alone sets it apart",
