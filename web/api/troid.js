@@ -615,9 +615,10 @@ const decimalsOf = (v) => { const [m, e] = v.toExponential(11).split("e"); retur
 function priced(x, d, far, ...given) {
   const to = (n) => { const p = +("1e" + n); return Math.round(x * p) / p; };
   let v = to(d);
-  for (d = Math.max(d, ...given.map(decimalsOf)); d <= 22 && !(Math.abs(v - x) <= far); d++) v = to(d);
+  for (d = Math.max(d, ...given.map(decimalsOf)); d <= 22 && !(Math.abs(v - x) <= far * (1 + 1e-6)); d++) v = to(d);      // moved by exactly far is close enough, whatever the arithmetic adds
   return v;
 }
+const plainSmall = (k, v) => (typeof v === "number" && v && Math.abs(v) < 1e-6 ? v.toFixed(decimalsOf(v)) : v);      // 0.00000034, as the model is to write it: JSON has 3.4e-7
 const perUnit = (x, d, entry, stop) => priced(x, d, x / 1000, entry, stop);      // a stop distance or a fee for one unit: within a thousandth of it
 const readDates = (on) => (on.length > 2 ? on.slice(0, -1).join(", ") + " and " + on[on.length - 1] : on.join(" and "));   // "a and b", "a, b and c"
 // The rules a result used, each with where troid read it — the tool-side twin of the provenance block.
@@ -711,9 +712,10 @@ function size_trade(given, next) {
   // there). A share of equity, as the MCP server's size_trade takes it
   const steps = (next && p.ladder && p.ladder.steps) || [], share = rd(margin / eq * 100, 8), inStep = stepAt(steps, share);
   const NONE = "none above zero", target = entry + side * tR * dist;
-  // the target, to within a hundredth of the least of the stop distance, its own distance from the entry and its price: its R holds to the second decimal, and
-  // it stays on its own side of the entry. A short's can come out at or under zero, where no price goes: none is given then, and a note says so
-  const aim = target > entry * 1e-9 ? priced(target, 2, Math.min(dist, Math.abs(target - entry) || dist, target) / 100, entry, stop) : null;
+  // the target, to within a hundredth of the least of the stop distance, its own distance from the entry and its price: its R is within 0.01 of the one asked for,
+  // and it stays on its own side of the entry. A short's can come out at or under zero, where no price goes: none is given then, and a note says so. Under a
+  // ten-millionth of the entry is zero too: a stop given as a percent is rounded to 9 digits, and twice a 50% one then stopped a hair short of it
+  const aim = target > entry * 1e-7 ? priced(target, 2, Math.min(dist, Math.abs(target - entry) || dist, target) / 100, entry, stop) : null;
   const fees = qty * fu, loss = qty * (dist + fu), lost = next ? loss : risk, fshare = fees / lost * 100;
   // F7 (next): losses that leave equity above the floor. Firms word a breach as reaching the limit, so a loss that lands
   // exactly on it is not one more left ($4,000 at $500 leaves 7, not 8). The epsilon reads 4.000000000000001 as 4.
@@ -743,7 +745,8 @@ function size_trade(given, next) {
     return { verdict: "BLOCK", reasons: [`a loss at this stop would take the whole room and reach the ${b.binding}, which fails the account — set the budget cap below 100%`],
              ...base, formula: b.formula };
   }
-  if (aim == null) notes.push(`This target can't be reached: ${tR}R below the entry is at or under zero, and no price is. With this stop a short can gain less than ${Math.ceil(entry / dist * 100 - 1e-9) / 100}R, before fees.`);
+  if (aim == null) { const p = 10 ** Math.max(2, decimalsOf(tR));      // the most it can gain, up to as many decimals as the R given has: never above that R
+    notes.push(`This target can't be reached: ${tR}R below the entry is at or under zero, and no price is. With this stop a short can gain less than ${Math.ceil(entry / dist * (1 - 1e-6) * p) / p}R, before fees.`); }
   if (feeKnown && fshare > 15) notes.push(`fees are ${fshare.toFixed(0)}% of risk — stop tight enough that costs dominate`);
   // F1 (next): the margin cut says what equity carries and what the trade then risks, and a budget cut before it says both
   if (cut) notes.push(`cut to fit the margin: at ${levUsed}× the account carries at most ${(eq * levUsed).toFixed(2)} notional, so this trade risks ${loss.toFixed(2)}`);
@@ -2381,10 +2384,10 @@ PROMOTED_LINTS.push(
 // the user's own message or troid's published figures (web/api/_numbers.js); b-stop computed "roughly 3.5 times as many
 // units" in prose (3.1 with its own fee) and ex-r "the whole of Bitfunded's 1-Step daily limit ($4,000 ÷ $500 ≈ 8)".
 // b-leverage worked its example through trade_math and wrote no formula.
-const unsupportedIn = (t, tools, asked) => NUMBERS.unsupportedNumbers(t, [asked], NUMBERS.toolNumbers(tools, t), NUMBERS.clausesCited(tools), NUMBERS.tradePrices(tools));
+const unsupportedIn = (t, tools, asked) => NUMBERS.unsupportedNumbers(t, [asked], NUMBERS.toolNumbers(tools, t), NUMBERS.clausesCited(tools), NUMBERS.tradePrices(tools), NUMBERS.percentsOnly(tools));
 // a trade's price written with too few decimals for its stop: which one the tool gave
 const priceHint = (bad, tools) => { const prices = NUMBERS.tradePrices(tools), n = bad.flatMap(NUMBERS.numbersIn).find((x) => NUMBERS.tooCoarse(x, prices).length);
-  return n ? ` ${n.s} has too few decimals for this trade: write each price as size_trade gives it, ${[...new Set(NUMBERS.tooCoarse(n, prices))].join(", ")}.` : ""; };
+  return n ? ` ${n.s} has too few decimals for this trade: write each price as size_trade gives it, ${[...new Set(NUMBERS.tooCoarse(n, prices))].map((p) => plainSmall("", p)).join(", ")}.` : ""; };
 // a clause number the check took for a figure, in an answer about Bitfunded that doesn't write that clause out yet: how to
 // (or its tools', when it writes the number bare and names neither the firm nor the Terms: "disqualified automatically (7.3)")
 const clauseHint = (t, bad, asked, tools) => { const all = t + " " + asked + " " + JSON.stringify((tools || []).map((x) => x.result)), n = /bitfunded/i.test(all) && /\b(?:Terms|ToU)\b/.test(all) && bad.find((x) => NUMBERS.TERMS_CLAUSES.includes(x) && !new RegExp(`\\b(?:Terms|ToU)(?: of Use)?,? \\(?${esc(x)}`).test(t));
@@ -3457,7 +3460,7 @@ module.exports = async (req, res) => {
         convo.push({ role: "user", content: uses.map((u) => {
           const out = runTool(u.name, u.input, variant);
           toolLog.push({ name: u.name, input: u.input, result: out });
-          return { type: "tool_result", tool_use_id: u.id, content: JSON.stringify(out), ...(out && out.error ? { is_error: true } : {}) };
+          return { type: "tool_result", tool_use_id: u.id, content: JSON.stringify(out, plainSmall), ...(out && out.error ? { is_error: true } : {}) };
         }) });
         r = await callModel("tools", convo, deadlineAt, onSend, lang, variant, operator);
       }

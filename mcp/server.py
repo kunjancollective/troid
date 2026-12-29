@@ -473,7 +473,7 @@ def _priced(x, d, far, *given):
         return (x * p // 1 + (x * p % 1 >= 0.5)) / p      # a tie up, as Math.round has it
     v = to(d)
     for n in range(max(d, *map(_decimals, given)), 23):
-        if abs(v - x) <= far:
+        if abs(v - x) <= far * (1 + 1e-6):      # moved by exactly far is close enough, whatever the arithmetic adds
             break
         v = to(n)
     return v
@@ -641,13 +641,14 @@ def size_trade(quota: float, equity: float, day_start_balance: float,
     margin = notional / leverage
     fees = qty * fee_unit
     fee_share = fees / risk * 100 if risk else 0.0
-    # to within a hundredth of the least of the stop distance, the target's own distance from the entry and its price: its R holds to the second
-    # decimal, and it stays on its own side of the entry. A short's can come out at or under zero, where no price goes: none is given then, and a
-    # note says so
+    # to within a hundredth of the least of the stop distance, the target's own distance from the entry and its price: its R is within 0.01 of the
+    # one asked for, and it stays on its own side of the entry. A short's can come out at or under zero, where no price goes: none is given then,
+    # and a note says so, with the most it can gain, up to as many decimals as the R given has: never above that R
     tgt = target if target else (entry + s * target_r * d if target_r else None)
-    if tgt is not None and not target and tgt <= entry * 1e-9:
+    if tgt is not None and not target and tgt <= entry * 1e-7:
+        p = 10 ** max(2, _decimals(target_r))
         notes.append(f"This target can't be reached: {target_r:.15g}R below the entry is at or under zero, and no price is. With this stop a "
-                     f"short can gain less than {math.ceil(entry / d * 100 - 1e-9) / 100:.15g}R, before fees.")
+                     f"short can gain less than {math.ceil(entry / d * (1 - 1e-6) * p) / p:.15g}R, before fees.")
         tgt = None
     rr = abs(tgt - entry) / d if tgt else None
     consumes = risk / b["effective_budget"] * 100
