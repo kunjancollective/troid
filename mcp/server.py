@@ -1013,10 +1013,10 @@ def explain_rule(topic: str) -> dict:
         "high-water mark. So profit widens the buffer until it is withdrawn: up $3,000 and the floor "
         "is unchanged while your room grows. The opening stretch is the dangerous one, and "
         "the account gets structurally safer the further ahead it gets. Trailing drawdown "
-        "(BrightFunded 1-Step, Crypto Fund Trader 1-Phase) works the opposite way: the floor "
+        "(BrightFunded 1-Step, Crypto Fund Trader's former 1-Phase) works the opposite way: the floor "
         "follows the high-water mark up until it locks at the initial balance after +6%. "
-        "Crypto Fund Trader's 2-Phase is static from the initial balance. A drawdown type "
-        "belongs to a product, not a firm.",
+        "Crypto Fund Trader's 1-Phase Classic, Pro and Turbo and its 2-Phase are static from the initial balance. "
+        "A drawdown type belongs to a product, not a firm.",
       "ladder": "Scaling in does not increase position size at fixed risk — it decreases it. "
         "With the stop anchored to the first entry's structure, later tranches sit further "
         "from the stop and earn less quantity. Five strength tranches hold about 34% LESS "

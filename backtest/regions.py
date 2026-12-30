@@ -151,6 +151,9 @@ def profiles_js(T=None):
                                    "hwm": cite(f, "hwm_basis", pk, fallback="hwm_basis" not in pc),
                                    "fee": cite(f, "fee_per_side_pct", pk, fallback="fee_per_side_pct" not in pc),
                                    "lev": cite(f, "max_leverage", pk, fallback="max_leverage" not in pc)}}
+            on = pc.get("lev_platforms", c.get("lev_platforms"))
+            if on:                                         # the platforms the cap is for, where the firm's others allow more
+                products[pk]["levp"] = on
         if products:
             out[k] = {"name": f["name"], "products": products}
             if f.get("reset_clock"):                        # the calendar strip's "before the reset" (calendar.js)
