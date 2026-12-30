@@ -162,7 +162,7 @@ for aim, what, stop in ((("--target-r", "2"), "2R below the entry", "0.9"), (("-
     most = {"0.9": FAR, "0.905": FAR.replace("1.25R", "1.235R"), "0.749999995": FAR.replace("1.25R", "2R")}[stop]
     note = f"This target can't be reached: {what} is at or under zero, and no price is.{most}"
     ok(f"a short from 0.5 with a stop at {stop} and {' '.join(aim)}: no target and no reward-to-risk; it says why, and how far a short can go",
-       lines(out)["Target"] == "none above zero" and f"\n  note: {note}\n" in out and js["target"] is None and js["rr"] is None
+       lines(out).get("Target") == "none above zero" and f"\n  note: {note}\n" in out and js["target"] is None and js["rr"] is None
        and js["target_unreachable"] is True and [x for x in js["notes"] if "target" in x] == [note], (out, js["notes"]))
 out, js = sized("long", "0.0821", "0.0815")
 ok("with no target given it still stops the trade for want of one, and says of none that it can't be reached", js["verdict"] == "BLOCK" and js["reasons"] == ["No take profit set, and the firm requires one on every order."]
