@@ -148,7 +148,7 @@
     $e("ss-account").textContent = F(S.sum_account, { firm: f.name, product: p.label, quota: $(n("quota")), eq: $(n("equity")) });
     var entry = $e("entry").value.trim();
     $e("ss-trade").textContent = F(!entry ? S.sum_trade_empty : stop ? S.sum_trade : S.sum_trade_nostop, { asset: a ? a.name : only() || "", side: n("side") > 0 ? T.long : T.short,
-      entry: n4(n("entry")), stop: n4(n("stop")), r: n("targetR") });
+      entry: typed(n("entry")), stop: typed(n("stop")), r: n("targetR") });
     $e("ss-risk").textContent = F(S.sum_risk, { rp: n("riskPct"), cp: n("capPct"), lev: n("lev"), mode: $e("mode").value === "isolated" ? T.isolated : T.cross });
     var stopBad = R.v === "SET" || (R.v === "BLOCK" && (R.blocks || []).some(function (b) { return b === T.b_long || b === T.b_short || b === T.b_zero; }));
     $e("st-trade").classList.toggle("err", stopBad);
@@ -173,8 +173,8 @@
     if (R.v === "OK" || R.v === "REDUCE") {
       st.push([S.x4_h, S.x4_p, code(T.risk + " = min(" + $(R.eq) + " × " + R.rp + "%, " + $(R.eff) + " × " + R.cp + "%) = min(" + $(R.intended) + ", " + $(R.cap) + ") = " + $(R.rb))]);
       // a margin cut (F1): leverage then sets the size and the loss, so "either way" would be false (review, 2026-09-30)
-      var o = { rb: $(R.rb), q0: n4(R.q0), m0: $(R.m0), eq: $(R.eq), lev: R.levUsed, entry: n4(R.entry), qty: n4(R.qty), max: $(R.mx),
-        dist: n4(R.dist), fu: n4(R.fu), risk: $(R.risk), notional: $(R.notional), margin: $(R.margin) };
+      var o = { rb: $(R.rb), q0: n4(R.q0), m0: $(R.m0), eq: $(R.eq), lev: R.levUsed, entry: typed(R.entry), qty: n4(R.qty), max: $(R.mx),
+        dist: unit(R.dist, R.entry, R.stop), fu: unit(R.fu, R.entry, R.stop), risk: $(R.risk), notional: $(R.notional), margin: $(R.margin) };
       st.push([S.x5_h, S.x5_p, code(T.size + " = " + $(R.rb) + " ÷ (" + o.dist + " + " + o.fu + ") = " + o.q0) + (R.cut ? code(F(S.x5_cut, o)) : "") +
         (R.feeKnown ? code(T.fees + " = " + $(R.fees) + " ÷ " + $(R.risk) + " = " + fx(R.fshare, 1) + "%") : "")]);
       st.push(R.cut ? [S.x6_h_cut, S.x6_p_cut, code(F(S.x6_code_cut, o))] : [S.x6_h, S.x6_p, code(F(S.x6_code, o))]);

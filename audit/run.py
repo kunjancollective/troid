@@ -184,32 +184,38 @@ BLOCK_WHY = {"long": "index.js.b_long", "short": "index.js.b_short", "zero": "in
 
 DOLLAR = 0.0051        # a dollar figure is written to the cent: half a cent, and float slack, whatever the account's size
 PCT2 = 0.0051          # a percentage written to two decimals
-# The places the desk writes a target price to (index.html's st_target row and the readout's "tgt"). Two decimals say
-# nothing about a sub-dollar asset's target (0.08016 and the entry, 0.08, both show 0.08), so the review's finding 14
-# moves the desk to n4, six decimals; this becomes 6 in the same commit, and the audit then holds the target as it
-# holds the entry and the stop. Set lower than the desk writes, the check only loosens; set higher, a right desk fails.
-TARGET_PLACES = 2
 
 
 def tol(key, e):
     """How far a figure the page writes may sit from the model's: dollars and the working table's percentages to half a
     cent (an absolute band: a relative one let a $100k account's floor sit 9 cents off), budget used to 0.05 points
-    (one decimal shown), a quantity, a fee per unit or a stop distance to 1e-6 (relative where larger)."""
+    (one decimal shown), a quantity, a fee per unit or a stop distance to 1e-6 (relative where larger), and the last two
+    to a thousandth of themselves besides (SPEC.md R10: 1e-6 let a stop distance of 0.00000034 read 0)."""
     if key == "used":
         return 0.051
     if key in ("qty", "fpu", "dist"):
-        return max(1e-6, abs(e) * 1e-6)
+        t = max(1e-6, abs(e) * 1e-6)
+        return t if key == "qty" else min(t, abs(e) / 1000) + abs(e) * 1e-9
     return DOLLAR
 
 
-def tol_target(g, fmt, e):
-    """A target price: half a unit in the last place it is written to, never coarser than TARGET_PLACES decimals."""
-    return max(half_ulp(g, fmt, TARGET_PLACES), abs(e) * 1e-9) + 1e-9
+def tol_target(g, fmt, e, entry, dist):
+    """A target price (SPEC.md R10): half a unit in the last place it is written to, never coarser than cents, and never more
+    than a hundredth of the stop distance, of its own distance from the entry or of its own price. So it can't read as the
+    entry, or as a price on its other side. Cents alone held it until 2026-12-29: a target of 0.0833 passed as 0.08, under
+    its entry of 0.0821 (the review's finding 14, which left it for the desk's own change)."""
+    return min(half_ulp(g, fmt, 2), min(dist, abs(e - entry) or dist, e) / 100) + abs(e) * 1e-9
+
+
+def target_none(e, entry, L):
+    """The words a target at or under zero is shown as, where no price goes (SPEC.md R10), or None."""
+    return (L.plain("index.js.v_target_none") or "index.js.v_target_none") if e <= entry * 1e-7 else None
 
 
 def fmt_x(v):
-    if isinstance(v, float):
-        return f"{v:.6f}".rstrip("0").rstrip(".") if math.isfinite(v) else str(v)
+    if isinstance(v, float) and math.isfinite(v):          # six decimals, or six digits of a figure under a thousandth
+        d = 6 if v == 0 or abs(v) >= 1e-3 else 5 - math.floor(math.log10(abs(v)))
+        return f"{v:.{d}f}".rstrip("0").rstrip(".")
     return str(v)
 
 
@@ -354,8 +360,8 @@ def compare(exp, got, L):
                 bad.append((f"row: {labs[0] or keys[0]}", fmt_x(e), "missing"))
             continue
         formula, g = rows[lab]
-        nw = floor_none(exp, key, x, L) if key in ("ddist", "fdist") else None
-        if nw is not None:                                   # a long's floor it can't reach (R6): words, not a number
+        nw = floor_none(exp, key, x, L) if key in ("ddist", "fdist") else target_none(e, entry, L) if key == "target" else None
+        if nw is not None:                                   # a long's floor it can't reach (R6), a target under zero (R10): words, not a number
             if g != nw:
                 bad.append((labs[0], nw, g))
             continue
@@ -365,7 +371,7 @@ def compare(exp, got, L):
             g0 = g
         gv = rawnum(g0, L.num) if key in ("lev_used", "left") else parse(g0, L.num)
         got_v[key] = (gv, half_ulp(g0, L.num, 6 if key in ("qty", "dist", "fpu") else 0))
-        t = tol_target(g0, L.num, e) if key == "target" else tol(key, e)
+        t = tol_target(g0, L.num, e, entry, exp["dist"]) if key == "target" else tol(key, e)
         if gv is None or not math.isfinite(e) or abs(gv - e) > t:
             bad.append((labs[0], fmt_x(e), g))
         if key == "dist":                                    # its share of the entry, in parentheses
@@ -450,7 +456,8 @@ def compare(exp, got, L):
             elif ph == "lev":
                 ok = rawnum(f[ph], L.num) == w
             elif ph == "price":
-                ok = near(f[ph], w, tol_target(f[ph], L.num, w), L.num)
+                nw = target_none(w, entry, L)
+                ok = norm(f[ph]) == nw if nw else near(f[ph], w, tol_target(f[ph], L.num, w, entry, exp["dist"]), L.num)
             else:
                 ok = near(f[ph], w, DOLLAR, L.num)
         if not ok:
@@ -567,8 +574,28 @@ def compare(exp, got, L):
         elif norm((L.plain("index.js.n_cross") or "").translate(BIDI)) not in notes:
             bad.append(("note: n_cross", L.plain("index.js.n_cross"), " | ".join(notes)[:160]))
 
-    # the page against itself: its quantity × (its stop distance + its fee per unit) is its loss at the stop, to the
-    # cent, allowing only for the places each figure is written to (the loss to the cent, the others to six decimals)
+    # the stop's glossary line repeats the trade (R10): the entry and the stop that were typed, the table's stop distance and its target
+    if sized:
+        cell = lambda k: rows.get(L.plain(k), ("", ""))[1].translate(BIDI)
+        line = fill(L("glossary.stopd.live"), got.get("gx")) or {}
+        if [parse(line.get(k), L.num) for k in ("entry", "stop")] != [entry, M.num(x.get("stop", ""))] or line.get("target") != cell("index.js.st_target") \
+                or f"{line.get('dist')} ({line.get('pct')})" != cell("index.js.st_dist"):
+            bad.append(("the stop's glossary line", f"{fmt_x(entry)}, {x.get('stop')}, {cell('index.js.st_dist')}, {cell('index.js.st_target')}", got.get("gx")))
+
+    # a short's target at or under zero (R10): one note says why, and what a short can gain at most with this stop, the entry
+    # over the stop distance, rounded up, in four decimals at most, never above the R that can't be reached; no other trade gets it
+    tn = [f for f in (fill(L("index.js.n_target_none"), n) for n in notes) if f is not None]
+    if target_none(exp["target"], entry, L) and M.num(x.get("side", 1)) < 0:
+        tR, most = M.num(x.get("targetR")), entry / exp["dist"]
+        got_most = parse(tn[0]["most"], L.num) if tn else None
+        if len(tn) != 1 or parse(tn[0]["r"], L.num) != tR or got_most is None or not most * (1 - 2e-6) <= got_most <= min(most + 0.01, tR) + 1e-9 \
+                or got_most not in (tR, round(got_most, 4)):
+            bad.append(("note: n_target_none", f"{fmt_x(tR)}R · less than {fmt_x(most)}R", " | ".join(notes)[:160]))
+    elif tn:
+        bad.append(("note: n_target_none", "absent: a price reaches this target, or it isn't a short's", "shown"))
+
+    # the page against itself: its quantity × (its stop distance + its fee per unit) is its loss at the stop, to the cent, allowing
+    # only for the places each figure is written to (the loss to the cent, the others to six decimals, or to the more they show)
     vals = [got_v.get(k) for k in ("qty", "dist", "fpu", "loss")]
     if all(v and v[0] is not None for v in vals):
         (q, hq), (d, hd), (f, hf), (lo, hl) = vals
@@ -604,7 +631,7 @@ DRIVE = """(cs)=>cs.map(([f,p,x])=>{
     text:R.textContent,vsent:tx(vd&&vd.querySelector('.vsent')),vtxt:tx(vd&&vd.querySelector('.vtxt')),
     read:[...R.querySelectorAll('.read .cell')].map(c=>['.k','.v','.s'].map(s=>tx(c.querySelector(s)))),
     notes:[...R.querySelectorAll('.notes > div:not(.brk)')].map(tx),
-    brk:[...R.querySelectorAll('.brk')].map(e=>e.textContent).join(' '),prov:(R.querySelector('.prov')||{}).textContent||'',
+    gx:tx(document.getElementById('gx-stopd')),brk:[...R.querySelectorAll('.brk')].map(e=>e.textContent).join(' '),prov:(R.querySelector('.prov')||{}).textContent||'',
     where:[document.getElementById('firm').value,document.getElementById('profile').value],err}})"""
 CHUNK = 25
 
@@ -801,9 +828,11 @@ def report_md(R):
       "the limit distances, liquidation); the readout's six cells and the line under each (size and notional, margin "
       "and leverage, risk and fees, fee share, stop and target, budget used and floor); the verdict sentence and the "
       "verdict line, each figure in them; the circuit breakers, each distance and their order; the notes: losses left "
-      "with the binding limit named, the breaker that bites first, and those a fix adds. Dollars to the cent (half a "
-      "cent, whatever the account's size), quantities, fees per unit and stop distances to 1e-6, a target to "
-      f"{TARGET_PLACES} decimals, percentages to the places shown, budget used to 0.05 points in the table. A "
+      "with the binding limit named, the breaker that bites first, and those a fix adds; and the stop's glossary line, "
+      "which repeats the entry, the stop, the stop distance and the target. Dollars to the cent (half a "
+      "cent, whatever the account's size), quantities to 1e-6, fees per unit and stop distances to 1e-6 and to a thousandth "
+      "of themselves, a target to the cent and to a hundredth of its stop distance, of its distance from the entry and of its "
+      "own price, percentages to the places shown, budget used to 0.05 points in the table. A "
       "blocked trade's reasons, each out-of-range field named; the formulas a fix adds; and the page against itself: "
       "its quantity × (stop distance + fee per unit) equals its loss at the stop, to the cent.")
     w(f"- **Data checks.** The page's inline `FIRMS` against `firms.json`, every calc field of every product, on each "
