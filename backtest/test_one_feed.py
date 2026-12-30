@@ -18,6 +18,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 US, COM = "https://api.binance.us", "https://api.binance.com"
+TMP = tempfile.TemporaryDirectory()
 fails, n = [], 0
 
 
@@ -38,11 +39,11 @@ def run(cwd, *args, **env):
 
 def folder():
     """backtest/ as a run finds it, without the web pages: the programs, the config, the journal, the state and the bars."""
-    d = Path(tempfile.mkdtemp()) / "backtest"
+    d = Path(tempfile.mkdtemp(dir=TMP.name)) / "backtest"
     (d / "data").mkdir(parents=True)
     for f in ("engine.py", "engine_v2.py", "forward.py", "stitch_bars.py", "fetch_binance.py", "strategy_config.json",
               "journal.csv", "runs.csv", "state.json", "data/btc_4h.csv", "data/live_4h.csv"):
-        shutil.copy(HERE / f, d / f)
+        shutil.copyfile(HERE / f, d / f)
     return d
 
 
@@ -54,7 +55,7 @@ def head(path, line):
 
 # ---- the workflows
 fetching = []
-for wf in sorted((HERE.parent / ".github" / "workflows").glob("*.yml")):
+for wf in sorted((HERE.parent / ".github" / "workflows").glob("*.y*ml")):
     for step in re.split(r"(?m)^      - ", wf.read_text())[1:]:
         code = "\n".join(line for line in step.splitlines() if not line.lstrip().startswith("#"))
         if "fetch_binance.py" in code:
@@ -140,22 +141,25 @@ ok("on the stored bars the ledger logs nothing twice and keeps its state",
    not stopped and "0 new trade(s) journaled" in said and held(d) == was, said)
 
 
-def forget_last(d):
-    """The journal without its newest trade, so that a run has one to log; what every file then holds."""
+def forget(d, k=5):
+    """The journal without its k newest trades, so that a run has some to log; what every file then holds. More than one, because the
+    newest may be a trade that a run on api.binance.com logged before 2026-12-30, and no run on api.binance.us gives that one again."""
     lines = (d / "journal.csv").read_text().splitlines(keepends=True)
-    (d / "journal.csv").write_text("".join(lines[:-1]))
+    (d / "journal.csv").write_text("".join(lines[:-k]))
     return held(d)
 
 
 d = folder()
-was = forget_last(d)
+was = forget(d)
 stopped, said = run(d, "forward.py", "live_4h.csv", TROID_RUN="shadow")
 logged = lambda d: [(r["exit_utc"], r["side"], r["kind"]) for r in csv.DictReader((d / "journal.csv").open())]
-ok("with a trade to log, a run on api.binance.us logs it",
-   not stopped and logged(d) == logged(HERE) and held(d)["runs.csv"] != was["runs.csv"], said)
+old, new = logged(HERE), logged(d)
+kept, back = new[:len(old) - 5], new[len(old) - 5:]
+ok("with trades to log, a run on api.binance.us logs them",
+   not stopped and kept == old[:-5] and back and set(back) <= set(old[-5:]) and held(d)["runs.csv"] != was["runs.csv"], said)
 for what, line in [("api.binance.com's name", "# frozen data/btc_4h.csv; then live bars (" + ROW.format(COM) + ")")] + BAD:
     d = folder()
-    was = forget_last(d)
+    was = forget(d)
     head(d / "data/live_4h.csv", line)
     stopped, said = run(d, "forward.py", "live_4h.csv", **(dict(TROID_RUN="shadow") if line else {}))      # with no first line: a run by hand
     ok(f"the same run logs nothing at all from a file with {what}", stopped and "live_4h.csv" in said and held(d) == was, said)

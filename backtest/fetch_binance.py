@@ -13,7 +13,7 @@ NOT tested from the sandbox that wrote it (no egress there) — run it in Claude
 import os, sys, json, time, csv, datetime as dt, urllib.request, urllib.error
 
 STEP = 14400
-HOSTS = os.environ.get("BINANCE_HOSTS", "https://api.binance.us").split(",")
+HOSTS = [h.strip() for h in os.environ.get("BINANCE_HOSTS", "https://api.binance.us").split(",")]
 
 def get(host, params):
     q = "&".join(f"{k}={v}" for k, v in params.items())
