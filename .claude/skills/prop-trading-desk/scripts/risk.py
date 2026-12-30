@@ -276,20 +276,21 @@ def size_trade(cfg: dict, args) -> dict:
     notes: list[str] = []
     blocks: list[str] = []
 
-    # The target, to within a hundredth of the least of the stop distance, its own distance from the entry and its price,
-    # so it stays on its own side of the entry. At or under zero there is no price: none is given, and a note says so.
+    # The target: as it was typed, or, worked out from an R or a percent, to within a hundredth of the least of the stop
+    # distance, its own distance from the entry and its price, so it stays on its own side of the entry. At or under zero
+    # there is no price: none is given, and a note says so.
     goal = target
-    if target is not None and target > entry * 1e-7:
-        target = priced(target, 2, min(stop_dist, abs(target - entry) or stop_dist, target) / 100, entry, stop)
-    elif target is not None:
+    if target is not None and target <= entry * 1e-7:
         way = "above" if args.side == "long" else "below"
         what = f"{args.target:.15g}" if args.target is not None else \
             f"{args.target_r:.15g}R {way} the entry" if args.target_r is not None else f"{args.target_pct:.15g}% {way} the entry"
-        p = 10 ** max(2, decimals(args.target_r or 0))      # up to as many decimals as the R given has: never above that R
+        p = 10 ** min(22, max(2, decimals(args.target_r or 0)))      # up to as many decimals as the R given has: never above that R
         most = f" With this stop a short can gain less than {math.ceil(entry / stop_dist * (1 - 1e-6) * p) / p:.15g}R, before fees." \
-            if args.side == "short" and stop_dist > 0 else ""
+            if args.side == "short" and stop_dist > 0 and math.isfinite(entry / stop_dist * p) else ""
         notes.append(f"This target can't be reached: {what} is at or under zero, and no price is.{most}")
         target = None
+    elif target is not None and args.target is None:
+        target = priced(target, 2, min(stop_dist, abs(target - entry) or stop_dist, target) / 100, entry, stop)
 
     # Direction sanity — a stop on the wrong side silently inverts the trade.
     shown = price(stop, 0 if args.stop is not None else stop_dist, entry, stop)

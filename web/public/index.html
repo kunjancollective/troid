@@ -680,8 +680,8 @@ var PEND='<span style="color:var(--dim);font-style:italic">'+T.pending+'</span>'
 function esc(x){return String(x).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function n4(x){return tl(x,{maximumFractionDigits:6})}
 /* A trade's prices, each to the decimals its coin needs: `d` of them where that moves x by no more than `far`; else as many as the entry or the stop has,
-   and more while it still moves x further. ask troid's size_trade and the MCP server's round the same way (`priced`), so the three give one target, which
-   web/test_desk.py checks. Until 2026-12-29 the desk wrote every target to cents: a long from 0.0821 with a stop at 0.0815 had a 2R target of 0.08, under
+   and more while it still moves x further. ask troid's size_trade and the MCP server's round the same way (`priced`), so the three give one target:
+   web/test_desk.py holds the desk's to ask troid's, web/test_fee_parity.js the MCP server's. Until 2026-12-29 the desk wrote every target to cents: a long from 0.0821 with a stop at 0.0815 had a 2R target of 0.08, under
    its own entry, for 0.0833; and from 0.00001234 a stop distance and a fee per unit of 0 */
 function decs(x){var a=Math.abs(x).toExponential(11).split("e");return Math.max(0,a[0].replace(/0+$/,"").length-2-a[1]||0)}   // to 12 digits: 0.08149999999999999 has 4. One too large to hold: 0
 function rnd(x,d){var p=+("1e"+d);return Math.round(x*p)/p}

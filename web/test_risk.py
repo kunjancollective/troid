@@ -164,6 +164,11 @@ for aim, what, stop in ((("--target-r", "2"), "2R below the entry", "0.9"), (("-
     ok(f"a short from 0.5 with a stop at {stop} and {' '.join(aim)}: no target and no reward-to-risk; it says why, and how far a short can go",
        lines(out).get("Target") == "none above zero" and f"\n  note: {note}\n" in out and js["target"] is None and js["rr"] is None
        and js["target_unreachable"] is True and [x for x in js["notes"] if "target" in x] == [note], (out, js["notes"]))
+for side, entry, stop, typed, shown in (("long", "0.0821", "0.0779", "0.09053", "0.09053  (2.01R)"), ("long", "0.5", "0.4775", "0.56753", "0.56753  (3.00R)"), ("short", "77872", "78450.5", "76543.217", "76,543.217  (2.30R)")):
+    out, js = sized(side, entry, stop, "--target", typed)
+    ok(f"a target typed as {typed} comes back as it was typed, printed and in --json", lines(out).get("Target") == shown and js["target"] == float(typed), (out, js.get("target")))
+odd = [run(["size", "--symbol", "X", "--side", "short", "--entry", "inf", "--stop", "0.5", *aim]) for aim in (("--target-r", "2"), ("--target", "-1"), ("--target", "1"))]
+ok("an entry of inf is said to be wrong in words, never by a Python error", all(code == 1 and (err.startswith("--entry ") if STOPS else "  BLOCK: Stop 0.50 is at or below entry inf on a short.\n" in out) for code, out, err in odd), odd)
 out, js = sized("long", "0.0821", "0.0815")
 ok("with no target given it still stops the trade for want of one, and says of none that it can't be reached", js["verdict"] == "BLOCK" and js["reasons"] == ["No take profit set, and the firm requires one on every order."]
    and js["target"] is None and js["target_unreachable"] is False and not any("target" in x for x in js["notes"]), (out, js))
