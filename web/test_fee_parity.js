@@ -393,6 +393,8 @@ const ISOLATED = ["Isolated", " ISOLATED ", "isolated-margin", "Isolated Margin"
 // [side, entry, stop, R, the target, or null where a short's comes out at or under zero]
 const TARGETS = [["long", 0.0821, 0.0815, 2, 0.0833], ["short", 0.0821, 0.0827, 2, 0.0809], ["long", 0.00001234, 0.000012, 2, 0.00001302], ["long", 1.2345, 1.23, 2, 1.2435], ["short", 0.5, 0.9, 2, null], ["short", 0.5, 0.75, 2, null], ["short", 0.5, 0.7, 2.5, null], ["short", 0.5, 0.749999995, 2, null],
   ["short", 0.5, 0.905, 1.235, null], ["short", 0.5, 0.81, 1.618, null], ["short", 0.2036, 0.204, 617.1, null],
+  // an R of more than four decimals: how far a short can go read 2.999997R for 3R, and it is never above the R asked for
+  ["short", 0.3, 0.4, 3.333333, null], ["short", 0.5, 0.9, 1.333333, null], ["short", 0.4, 0.7, 1.333334, null],
   // finer than either price where its R asks for it, on its own side of the entry however small that is; finer than the entry, as the stop is, or than the stop, as the entry is; a target of next to nothing isn't 0
   ["long", 0.0821, 0.0815, 1.25, 0.08285], ["long", 0.0821, 0.0815, 0.05, 0.08213], ["long", 2, 1.9234, 2, 2.1532], ["long", 1.2345, 1.1, 2, 1.5035], ["short", 0.5, 0.7499, 2, 0.0002], ["long", 0.00000000123, 0.0000000012, 2, 0.00000000129],
   // a trader's own target of 0.0835, given as 2.33R, comes back as 0.0835; and a stop worked out in floating point has the decimals it was meant to
@@ -607,7 +609,7 @@ ok(`  the MCP server's asset_cost too (${COSTS.length})`, !costsOff.length, cost
   const off = TARGETS.map((x, i) => [x, live[i].target, live[i].shown, srv.aimed[i][0]]).filter(([x, a, shown, b]) => a !== x[4] || b !== x[4] || shown !== (x[4] == null ? "none above zero" : x[4]));
   ok(`a target has the decimals its coin needs, the same in both servers (${n} trades, those it was found on first)`, !off.length, off);
   const never = (r, most) => `This target can't be reached: ${r}R below the entry is at or under zero, and no price is. With this stop a short can gain less than ${most}R, before fees.`;
-  const never_off = [[0.9, 2, 1.25], [0.75, 2, 2], [0.7, 2.5, 2.5], [0.905, 1.235, 1.235], [0.81, 1.618, 1.613], [0.204, 617.1, 509]].map(([stop, r, most]) => [never(r, most), TARGETS.findIndex((x) => x[2] === stop && x[3] === r)]).filter(([want, i]) => live[i].says.join() !== want || srv.aimed[i][2].join() !== want || srv.aimed[i][1] !== null);
+  const never_off = [[0.9, 2, 1.25], [0.75, 2, 2], [0.7, 2.5, 2.5], [0.905, 1.235, 1.235], [0.81, 1.618, 1.613], [0.204, 617.1, 509], [0.4, 3.333333, 3], [0.9, 1.333333, 1.25], [0.7, 1.333334, 1.333334]].map(([stop, r, most]) => [never(r, most), TARGETS.findIndex((x) => x[2] === stop && x[3] === r)]).filter(([want, i]) => live[i].says.join() !== want || srv.aimed[i][2].join() !== want || srv.aimed[i][1] !== null);
   ok("  a short's target at or under zero: no price and no reward-to-risk, and both say in the same words that it can't be reached, and how far a short can go: never above the R it was given", !never_off.length, never_off.map(([want, i]) => [want, live[i], srv.aimed[i]]));
   const wrong = GRID.map((x, j) => { const [side, entry, stop, r, exact, most_r] = x, a = live[n + j], b = srv.aimed[n + j], d = Math.abs(entry - stop), cents = Math.round(exact * 100) / 100;
     if (a.target !== b[0] || a.says.join() !== b[2].join()) return ["the servers differ", x, a, b];

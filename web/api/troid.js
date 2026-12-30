@@ -745,8 +745,8 @@ function size_trade(given, next) {
     return { verdict: "BLOCK", reasons: [`a loss at this stop would take the whole room and reach the ${b.binding}, which fails the account — set the budget cap below 100%`],
              ...base, formula: b.formula };
   }
-  if (aim == null) { const p = 10 ** Math.max(2, decimalsOf(tR));      // the most it can gain, up to as many decimals as the R given has: never above that R
-    notes.push(`This target can't be reached: ${tR}R below the entry is at or under zero, and no price is. With this stop a short can gain less than ${Math.ceil(entry / dist * (1 - 1e-6) * p) / p}R, before fees.`); }
+  if (aim == null) { const p = 10 ** Math.min(4, Math.max(2, decimalsOf(tR)));      // the most it can gain, up to as many decimals as the R given has (four at most), and never above that R
+    notes.push(`This target can't be reached: ${tR}R below the entry is at or under zero, and no price is. With this stop a short can gain less than ${Math.min(tR, Math.ceil(entry / dist * (1 - 1e-6) * p) / p)}R, before fees.`); }
   if (feeKnown && fshare > 15) notes.push(`fees are ${fshare.toFixed(0)}% of risk — stop tight enough that costs dominate`);
   // F1 (next): the margin cut says what equity carries and what the trade then risks, and a budget cut before it says both
   if (cut) notes.push(`cut to fit the margin: at ${levUsed}× the account carries at most ${(eq * levUsed).toFixed(2)} notional, so this trade risks ${loss.toFixed(2)}`);
