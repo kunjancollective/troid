@@ -4,8 +4,10 @@
 
   1. geo.json: firm_terms is firms.json's availability.excluded (BrightFunded CU IR KP PK SY VN, PK by its help centre
      alone; Bitfunded and Crypto Fund Trader none), the embargo list CU IR KP SY and the law list CN BD FR AE IN ID EG
-     for every firm; a country only a third party lists (not_from_terms) and a platform-only exclusion (MT5 for US
-     residents) hide nothing. A country a firm's help centre lists and the record doesn't exclude stops the build.
+     for every firm; a country only a third party lists (not_from_terms) and a platform-only exclusion (BrightFunded's
+     MT5 for US and UAE residents, Crypto Fund Trader's MT5 and Bybit for US residents) hide nothing; the basis names
+     each of those, and the compare and the firm's page state it. A country a firm's help centre lists and the record
+     doesn't exclude stops the build.
   2. Each list, on the desk's line, the landing panel and the compare: a link shows where its firm's country list
      doesn't hold the visitor's country, and "This firm's link isn't shown in your region." (linking the FAQ) where it
      does. The compare's columns, redrawn by its script, stay covered.
@@ -95,8 +97,25 @@ def main():
     plat = {c for k in LIVE for v in (FIRMS[k]["availability"].get("platform") or {}).values() for c in v}
     ok(f"not_from_terms ({sorted(nft)}) and platform-only ({sorted(plat)}) entries are in no firm's own-terms list",
        not any(c in ft[k] for k in LIVE for c in (nft | plat) if c not in (FIRMS[k]["availability"].get("excluded") or [])))
-    ok("PK hides BrightFunded's link and no other firm's; US (MT5 only) hides none",
+    ok("PK hides BrightFunded's link and no other firm's; US (single platforms only: MT5, and Bybit at Crypto Fund Trader) hides none",
        [k for k in LIVE if "PK" in geo.hidden(k)] == ["brightfunded"] and not any("US" in geo.hidden(k) for k in LIVE))
+    # the basis (shown on /sources) names every platform-only exclusion on record, firm by firm, and where a reader finds it
+    SHORT = {"US": "US", "AE": "UAE"}
+    closed = {k: v for k in LIVE if (v := FIRMS[k]["availability"].get("platform"))}
+    where = {k: {} for k in closed}                                          # firm -> the countries -> the platforms closed to them
+    for k, v in closed.items():
+        for platform, cc in v.items():
+            where[k].setdefault(" and ".join(SHORT.get(c, c) for c in cc), []).append(platform)
+    said = "; ".join(f"at {FIRMS[k]['name']}, " + ", ".join(f"{' and '.join(ps)} for {cc} residents" for cc, ps in w.items()) for k, w in where.items())
+    ok(f"the basis names every platform-only exclusion on record ({said}) and says where each is stated",
+       closed and f"(availability.platform: {said}), which the compare and the firm's page state instead." in G["lists"]["firm_terms"]["basis"], said)
+    col = (PUB / "compare.html").read_text()
+    row = r'<span class="l">US residents</span><span class="v">([^<]*)</span>'
+    rows = {k: [re.findall(row, t) for t in (col.partition(f'id="rows-{k}"')[2].partition('class="colfoot"')[0],
+                                             (PUB / "firms" / (k.replace("_", "-") + ".html")).read_text())] for k in closed}
+    ok("…and the compare's row and the firm's page do state it, each platform and country by name",
+       all(len(r) == 1 and re.search(rf"\b{platform}\b", r[0]) and all(re.search(rf"\b{SHORT.get(c, c)}\b", r[0]) for c in cc)
+           for k, v in closed.items() for platform, cc in v.items() for r in rows[k]), rows)
     # none is recorded today, so a made-up one (BR); then the two ways a help centre's country could be left half recorded
     ok("a country only a third party lists (not_from_terms) hides nothing", recorded(lambda a, g: a["not_from_terms"].update(BR="listed by a directory")) == geo.hidden("brightfunded"))
     ok("a country the help centre lists and the record doesn't exclude is refused", "help centre's list" in recorded(lambda a, g: (a["excluded"].remove("PK"), g.remove("PK"))))

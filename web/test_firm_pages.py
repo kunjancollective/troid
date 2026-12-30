@@ -218,8 +218,9 @@ for page, k in site_build.FIRM_PAGES.items():
     if k == "bitfunded":
         ok("firms/bitfunded: the hold limit is counted in exact hours, as its FAQ says", words(rl["hold-limit"][1]) == "in exact hours")
         # one product's payouts under that product's name: Instant's never read as the 2-Step's, or the other way round
-        ok("firms/bitfunded: payouts: what the 2-Step, 1-Step and Express get, and what Instant gets, each under its own name",
-           [(lead, len(parts)) for lead, parts in gen_compare.rule_items(f["payouts_note"])[:2]] == [("2-Step, 1-Step and Express:", 2), ("Instant:", 2)]
+        ok("firms/bitfunded: payouts: what the 2-Step, 1-Step and Express get, what Instant gets, and what troid applies to Flex, each under its own name",
+           [(lead, len(parts)) for lead, parts in gen_compare.rule_items(f["payouts_note"])[:3]] == [("2-Step, 1-Step and Express:", 2), ("Instant:", 2), ("Flex:", 2)]
+           and "<li>Flex: <ul><li>at most 2 per 30 days on one challenge and 5 across challenges;</li>" in rl["payouts"][1] and "limits name no product, so troid applies them to Flex).</li></ul></li>" in rl["payouts"][1]
            and "<li>Instant: <ul><li>one a month from the start " in rl["payouts"][1] and "<li>the first at any time with no minimum profit, 5% profit required from the second payout onward.</li></ul></li>" in rl["payouts"][1], rl["payouts"][1][:600])
         # the margin limit's steps: written out from the firm's page (Restricted Trading Practices s.2, read 2026-12-28), and held to firms.json at every whole percent
         st = rl["margin-limit"][2]

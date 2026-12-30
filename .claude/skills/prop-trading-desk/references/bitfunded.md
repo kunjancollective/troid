@@ -82,7 +82,7 @@ rules it is dead twice over — the budget cap holds a single position's floatin
 at most 35% of the daily limit, and swing_safe flattens every underwater position before
 the reset. Across 9,014 reset evaluations in backtest, 2,225 positions survived to a
 reset and not one was underwater. At 4% uncapped risk holding losers through, the largest
-floating loss actually carried in was $3,422 against a $4,000 line — 86% of the way,
+floating loss actually carried in was $3,448 against a $4,000 line — 86% of the way,
 never firing.
 
 So: mention it when the user is sizing above ~4% per position or explicitly holding a
@@ -156,7 +156,9 @@ was found. Tell the user to ask Bitfunded. Never say "available", and never sugg
 
 **Payouts.** 2-Step, 1-Step, Express: 2 per 30 days on one challenge, 5 across challenges, one a month after
 10 in total. Instant: one a month, the first at any time, 5% profit required from the second (FAQ; help
-centre: its 2 per 30 days doesn't except Instant). Every payout but Instant's first waits for the Profit-Sharing Day,
+centre: its 2 per 30 days doesn't except Instant). Flex: at most 2 per 30 days on one challenge, 5 across
+challenges, one a month after 10 in total (the help centre's limits name no product, so troid applies them to
+Flex). Every payout but Instant's first waits for the Profit-Sharing Day,
 by default 30 days after the first trade and then after each withdrawal (the trader can set it from 2 to 60 days, and
 move it up to three times in any 30): open trades are closed that day, and a losing account's moves 7 days later (help
 centre, How to withdraw?). Bitfunded reviews the trading before each payout (10.1), a withdrawal marked "Approved"
