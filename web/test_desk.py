@@ -4,7 +4,7 @@ sections E and F; the owner's iPhone test of the preview), in Chromium against w
 is answered by the test and TradingView's script by backtest/tv_stub.py: spends nothing, calls no one. The same
 behaviours on WebKit, as an iPhone lays them out: web/test_desk_webkit.py.
 
-  python web/test_desk.py
+  python web/test_desk.py          # needs node, and `npm ci` in web/, for ask troid's side of the targets
 
 - Every desk state (one per firm × product × DESK_GRID row, plus each product's working opened; the count follows the
   products the desk offers) against OLD, the revision the calculator audit checked (29 Sep 2026; its results are the old
@@ -888,8 +888,10 @@ def main():
                 ("1", "1.2345", "1.1", 2, "1.5035", "0.1345", "0.000934", None), ("1", "0.00763227069", "0.00603991189459", 2.69, "0.01191571584965", "0.001592", "0.00000546887303", None),
                 ("-1", "0.5", "0.9", 2, NONE0, "0.4", "0.00056", "1.25"), ("-1", "0.5", "0.905", 1.235, NONE0, "0.405", "0.000562", "1.235"),
                 ("-1", "0.3", "0.4", 3.333333, NONE0, "0.1", "0.00028", "3"), ("-1", "0.4", "0.7", 1.333334, NONE0, "0.3", "0.00044", "1.333334"),
+                ("-1", "0.5", "0.81", 1.618, NONE0, "0.31", "0.000524", "1.613"), ("-1", "0.8", "0.9", 10, NONE0, "0.1", "0.00068", "8"),
                 ("-1", "0.5", "0.749999995", 2, NONE0, "0.25", "0.0005", "2"), ("-1", "0.5", "0.7499", 2, "0.0002", "0.2499", "0.0005", None),
                 ("1", "0.0000000123", "0.000000012", 2, "0.0000000129", "0.0000000003", "0.00000000000972", None),
+                ("1", "0.0000987", "0.0000922", 2, "0.0001117", "0.0000065", "0.0000000764", None), ("-1", "0.000012", "0.00001234", 2, "0.00001132", "0.00000034", "0.00000000974", None),
                 ("1", "31", "30.75", 1.25, "31.31", "0.25", "0.0247", None), ("1", "77872", "77303.5", 1.25, "78,582.63", "568.5", "62.0702", None)]:
             got, info = target(side, entry, stop, tR, tgt, dist, fu, NOTE.format(r=tR, most=most) if most else None)
             ok(f"a {'long' if side == '1' else 'short'} from {entry} with a stop at {stop}: the {tR}R target is {tgt}, the stop distance {dist} and the fee per unit {fu}, wherever the desk "
@@ -905,26 +907,30 @@ def main():
            r["v"] == "vREDUCE" and " × 0.00001234 ÷ 1× = " in how and "÷ 0.00001234 = " in how, (r["v"], how))
         # the same target as ask troid's size_trade, which web/test_fee_parity.js holds to the MCP server's
         grid = []
-        for e in ["79812.5", "2455.31", "117.47", "31", "13.205", "1.2345", "1.0465", "0.5", "0.38215", "0.0821", "0.012345", "0.001234", "0.0000987", "0.00001234", "0.00000512", "0.0000000123"]:
+        for e in ["79812.5", "2455.31", "117.47", "31", "13.205", "1.2345", "1.0465", "0.5", "0.38215", "0.0821", "0.012345", "0.001234", "0.000225", "0.0000987", "0.00001234", "0.00000512", "0.00000037", "0.0000000123"]:
             for pct in (0.1, 0.4, 0.9, 2.5, 8, 45):
                 grid += [["long" if s > 0 else "short", e, f"{float(e) * (1 - s * pct / 100):.{len(e.partition('.')[2]) + 3}f}", tR] for s in (1, -1) for tR in (0.5, 1, 1.25, 2, 3.3)]
-        ask = json.loads(subprocess.run(["node", "-e", """const H=require(process.argv[1]),T=JSON.parse(require("fs").readFileSync(0,"utf8")),B={firm:"bitfunded",product:"1step",quota:100000,equity:100000,day_start:100000,risk_pct:0.5,leverage:5};
+        node = subprocess.run(["node", "-e", """const H=require(process.argv[1]),T=JSON.parse(require("fs").readFileSync(0,"utf8")),B={firm:"bitfunded",product:"1step",quota:100000,equity:100000,day_start:100000,risk_pct:0.5,leverage:5};
           console.log(JSON.stringify(T.map(([side,e,s,target_r])=>{const r=H._runTool("size_trade",{...B,side,entry:+e,stop:+s,target_r},"live");return [r.target,(r.notes||[]).filter(n=>/can't be reached/.test(n))]})))""",
-                                         str(ROOT / "web" / "api" / "troid.js")], input=json.dumps(grid), capture_output=True, text=True, check=True).stdout)
+                                         str(ROOT / "web" / "api" / "troid.js")], input=json.dumps(grid), capture_output=True, text=True)
+        ask = json.loads(node.stdout) if node.returncode == 0 else []
         mine = pg.evaluate("""g=>{const F={quota:100000,equity:100000,daystart:100000,hwm:'',hirollover:'',riskPct:0.5,capPct:35,lev:5,mode:'cross'},$=i=>document.getElementById(i);for(const k in F)$(k).value=F[k];
           return g.map(([side,e,s,r])=>{$('side').value=side==='long'?1:-1;$('entry').value=e;$('stop').value=s;$('targetR').value=r;$('quota').dispatchEvent(new Event('input'));
             const row=[...document.querySelectorAll('#result details.work tr')].map(t=>[...t.children].map(c=>c.textContent)).find(t=>t[0]===T.st_target);
-            return [row&&row[2],[...document.querySelectorAll('#result .cell .s')].map(c=>c.textContent).find(t=>t.startsWith(T.s_tgt.split('{')[0])),[...document.querySelectorAll('#result .notes > div')].map(d=>d.textContent)]})}""", grid)
+            return [row&&row[2],[...document.querySelectorAll('#result .cell .s')].map(c=>c.textContent).find(t=>t.startsWith(T.s_tgt.split('{')[0])),[...document.querySelectorAll('#result .notes > div')].map(d=>d.textContent),document.getElementById('gx-stopd').textContent]})}""", grid)
+        LINE = E("glossary.stopd.live").split("{pct}")[1]
 
         def same(a, d):
             said = [x.replace("’", "'").replace(" — ", ". ").lower() + "." for x in d[2] if x.startswith(words)]
+            if not d[3].endswith(LINE.format(target=d[0])):
+                return False
             if a[0] is None:
                 return d[0] == NONE0 and d[1] == E("index.js.s_tgt").format(price=NONE0) and said == [x.lower() for x in a[1]] and len(said) == 1
             return not said and float((d[0] or "nan").replace(",", "")) == a[0] and d[1] == E("index.js.s_tgt").format(price=d[0].replace(",", "")) and len(d[0].partition(".")[2]) >= 2
-        off = [(g, a, d[:2]) for g, a, d in zip(grid, ask, mine) if not same(a, d)]
+        off = [(g, a, d[:2] + d[3:]) for g, a, d in zip(grid, ask, mine) if not same(a, d)]
         none = sum(a[0] is None for a in ask)
-        ok(f"{len(grid)} trades, long and short, from $79,812.50 to a millionth of a cent: the desk's target is ask troid's, in its table and its readout; the {none} no short can reach are said in ask troid's words",
-           len(ask) == len(mine) == len(grid) == 960 and none == 16 and not off, (len(off), off[:3]))
+        ok(f"{len(grid)} trades, long and short, from $79,812.50 to a millionth of a cent: the desk's target is ask troid's, in its table, its readout and the stop's line; the {none} no short can reach are said in ask troid's words",
+           len(ask) == len(mine) == len(grid) == 1080 and none == 18 and not off, (len(off), off[:3]) if ask else node.stderr)
         wrong = [(g, d[0]) for g, d in zip(grid, mine) if d[0] != NONE0 and (float((d[0] or "nan").replace(",", "")) - float(g[1])) * (1 if g[0] == "long" else -1) <= 0]
         ok("  and none of them is at the entry or on the losing side of it", not wrong, (len(wrong), wrong[:3]))
         ok("no page error on a cheap coin", not errs, errs)

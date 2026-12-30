@@ -253,12 +253,16 @@ def regressions():
     t("long from 100 with a target of 0.003R: cents would put it at the entry", 100.003, entry=100, stop=99, targetR=0.003)
     # cheaper still, more decimals than the entry has, and where cents are enough
     t("long from 0.0000000123", 0.0000000129, entry=0.0000000123, stop=0.000000012)
+    t("long from 0.000225", 0.000235, entry=0.000225, stop=0.00022)
+    t("long from 0.00000037", 0.00000039, entry=0.00000037, stop=0.00000036)
+    t("long from 0.0000987: in six decimals its stop distance isn't 0, and is 8% short", 0.0001117, entry=0.0000987, stop=0.0000922)
+    t("short from 0.000012", 0.00001132, side=-1, entry=0.000012, stop=0.00001234)
     t("short from 0.61, stop at 0.6103: two decimals more than the stop has", 0.609625, side=-1, entry=0.61, stop=0.6103, targetR=1.25)
     t("long from 61,000.5, a stop 0.6 away", 61001.7, entry=61000.5, stop=60999.9)
-    t("long from 2,431.17: 2,455.4876, written to the cent", 2455.4876, entry=2431.17, stop=2422.13, targetR=2.69)
+    t("long from 2,431.17: 2,455.4876, where cents are close enough", 2455.4876, entry=2431.17, stop=2422.13, targetR=2.69)
     # the review of the same day: cents that move it by exactly a hundredth of the stop distance; and an R of three decimals just past
     # what a short can gain, where the note said "less than 1.24R" of a target 1.235R below that can't be reached
-    t("long from 31, stop at 30.75, 1.25R: 31.3125, written to the cent", 31.3125, entry=31, stop=30.75, targetR=1.25)
+    t("long from 31, stop at 30.75, 1.25R: 31.3125, where cents are just close enough", 31.3125, entry=31, stop=30.75, targetR=1.25)
     t("short from 0.5, stop at 0.905, 1.235R: a hair under zero", -0.000175, side=-1, entry=0.5, stop=0.905, targetR=1.235)
     # the second review: an R of six decimals, where the note said "less than 2.999997R" for 3R
     t("short from 0.3, stop at 0.4, 3.333333R", -0.0333333, side=-1, entry=0.3, stop=0.4, targetR=3.333333)

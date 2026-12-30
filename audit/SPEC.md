@@ -240,18 +240,22 @@ a fee per unit to six decimals, whatever the coin cost: a long from 0.0821 with 
 under its own entry, for 0.0833; one from 0.00001234 had a target of 0.00, a stop distance of 0 and a fee per unit of 0; and
 a short from 0.5 with a stop at 0.9 had a target of −0.30.
 - The target: to cents where those move it by no more than a hundredth of the least of dist, |target − E| (dist where that
-  is 0) and the target itself, exactly a hundredth included; otherwise to as many decimals as E or S has (read to 12 digits), and to more while it is
-  still moved further. Two decimals at least. The same figure in the working table (index.js.st_target), under the
-  readout's stop (index.js.s_tgt) and in the stop's glossary live line.
+  is 0) and the target itself, exactly a hundredth included; otherwise to as many decimals as E or S has, whichever has
+  more (read to 12 digits), and to more while it is still moved further. Two decimals at least. An exact half goes up, as
+  Math.round has it. The same figure in the working table (index.js.st_target), under the readout's stop (index.js.s_tgt)
+  and in the stop's glossary live line.
 - target ≤ E · 1e-7: no price is zero or less. index.js.v_target_none = "none above zero" in place of the figure in those
   three places and, on a short, the note index.js.n_target_none = "this target can’t be reached: {r}R below the entry is at
-  or under zero, and no price is — with this stop a short can gain less than {most}R, before fees" ({r} = tR and {most} = E ÷
-  dist, both in the page's number format; {most} less a millionth of it, for the arithmetic, rounded up to two decimals, or to as many as tR has where that is more,
-  four at most, and never above tR). A long comes there only on a target R below zero, and gets no note.
+  or under zero, and no price is — with this stop a short can gain less than {most}R, before fees". Both are in the page's
+  number format. {r} = tR. {most} = E ÷ dist, less a millionth of it for the arithmetic, rounded up to two decimals, or to
+  as many as tR has where that is more, four at most, and never above tR. A long comes there only on a target R below zero,
+  and gets no note.
 - dist and fu, wherever they are shown: to six decimals, as before; to more, found the same way, where six move the figure
   by more than a thousandth of itself.
 - E and S, where the desk repeats them: to six decimals, as before; to as many as were typed where that is more (12 digits).
 ask troid's size_trade and the MCP server's round a target by the same rule, so the three give one target for one trade.
+The audit holds how far each of these figures may be moved, and that the stop's line repeats the table. That a target has no
+more decimals than it needs, and that a half goes up, web/test_desk.py holds (section 10), against ask troid's own figure.
 
 ## The audit's output (audit/run.py)
 

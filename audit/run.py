@@ -574,6 +574,14 @@ def compare(exp, got, L):
         elif norm((L.plain("index.js.n_cross") or "").translate(BIDI)) not in notes:
             bad.append(("note: n_cross", L.plain("index.js.n_cross"), " | ".join(notes)[:160]))
 
+    # the stop's glossary line repeats the trade (R10): the entry and the stop that were typed, the table's stop distance and its target
+    if sized:
+        cell = lambda k: rows.get(L.plain(k), ("", ""))[1].translate(BIDI)
+        line = fill(L("glossary.stopd.live"), got.get("gx")) or {}
+        if [parse(line.get(k), L.num) for k in ("entry", "stop")] != [entry, M.num(x.get("stop", ""))] or line.get("target") != cell("index.js.st_target") \
+                or f"{line.get('dist')} ({line.get('pct')})" != cell("index.js.st_dist"):
+            bad.append(("the stop's glossary line", f"{fmt_x(entry)}, {x.get('stop')}, {cell('index.js.st_dist')}, {cell('index.js.st_target')}", got.get("gx")))
+
     # a short's target at or under zero (R10): one note says why, and what a short can gain at most with this stop, the entry
     # over the stop distance, rounded up, in four decimals at most, never above the R that can't be reached; no other trade gets it
     tn = [f for f in (fill(L("index.js.n_target_none"), n) for n in notes) if f is not None]
@@ -623,7 +631,7 @@ DRIVE = """(cs)=>cs.map(([f,p,x])=>{
     text:R.textContent,vsent:tx(vd&&vd.querySelector('.vsent')),vtxt:tx(vd&&vd.querySelector('.vtxt')),
     read:[...R.querySelectorAll('.read .cell')].map(c=>['.k','.v','.s'].map(s=>tx(c.querySelector(s)))),
     notes:[...R.querySelectorAll('.notes > div:not(.brk)')].map(tx),
-    brk:[...R.querySelectorAll('.brk')].map(e=>e.textContent).join(' '),prov:(R.querySelector('.prov')||{}).textContent||'',
+    gx:tx(document.getElementById('gx-stopd')),brk:[...R.querySelectorAll('.brk')].map(e=>e.textContent).join(' '),prov:(R.querySelector('.prov')||{}).textContent||'',
     where:[document.getElementById('firm').value,document.getElementById('profile').value],err}})"""
 CHUNK = 25
 
