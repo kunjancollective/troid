@@ -105,7 +105,7 @@ def main():
     where = {k: {} for k in closed}                                          # firm -> the countries -> the platforms closed to them
     for k, v in closed.items():
         for platform, cc in v.items():
-            where[k].setdefault(" and ".join(SHORT[c] for c in cc), []).append(platform)
+            where[k].setdefault(" and ".join(SHORT.get(c, c) for c in cc), []).append(platform)
     said = "; ".join(f"at {FIRMS[k]['name']}, " + ", ".join(f"{' and '.join(ps)} for {cc} residents" for cc, ps in w.items()) for k, w in where.items())
     ok(f"the basis names every platform-only exclusion on record ({said}) and says where each is stated",
        closed and f"(availability.platform: {said}), which the compare and the firm's page state instead." in G["lists"]["firm_terms"]["basis"], said)
@@ -114,7 +114,7 @@ def main():
     rows = {k: [re.findall(row, t) for t in (col.partition(f'id="rows-{k}"')[2].partition('class="colfoot"')[0],
                                              (PUB / "firms" / (k.replace("_", "-") + ".html")).read_text())] for k in closed}
     ok("…and the compare's row and the firm's page do state it, each platform and country by name",
-       all(len(r) == 1 and re.search(rf"\b{platform}\b", r[0]) and all(re.search(rf"\b{SHORT[c]}\b", r[0]) for c in cc)
+       all(len(r) == 1 and re.search(rf"\b{platform}\b", r[0]) and all(re.search(rf"\b{SHORT.get(c, c)}\b", r[0]) for c in cc)
            for k, v in closed.items() for platform, cc in v.items() for r in rows[k]), rows)
     # none is recorded today, so a made-up one (BR); then the two ways a help centre's country could be left half recorded
     ok("a country only a third party lists (not_from_terms) hides nothing", recorded(lambda a, g: a["not_from_terms"].update(BR="listed by a directory")) == geo.hidden("brightfunded"))
