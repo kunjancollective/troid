@@ -818,6 +818,20 @@
           "read_on": "2026-12-29",
           "doc_dated": "2026-12-08",
           "read_via": "fetched by Claude for troid's owner on 2026-12-29 (no hash, as for the home page): the text doesn't name Flex. 'Challenge' means 'any paid simulated evaluation product offered by Bitfunded, including \u2026 any other evaluation product offered from time to time'. 12.1 'Entry Fees are non-refundable once an Account has been issued \u2026 except as set out in this Section'; 12.2 'For 2-Step Challenges only, the Entry Fee paid for that Challenge will be reimbursed'; 14.2 'currently 80% for 2-Step, 1-Step and 1-Step Express accounts and 60% for Instant Funding Accounts'."
+        },
+        "withdraw_1230": {
+          "doc": "Bitfunded help centre: How to withdraw?",
+          "url": "https://bitfunded.gitbook.io/support/common-questions/how-to-withdraw",
+          "read_on": "2026-12-30",
+          "doc_dated": null,
+          "read_via": "fetched by Claude for troid's owner on 2026-12-30 (sha256 of the page a672e7a95c42a20a, the same as on 2026-12-28): 'each user can request a maximum of two (2) payouts every 30 days using same Challenge and up to five (5) using different Challenges'; 'Users who reach a total of 10 or more payouts will then be eligible for a maximum of one (1) payout per month moving forward'. The two name no product; Instant alone has a section of its own, and the page doesn't name Flex."
+        },
+        "margin_mode_1230": {
+          "doc": "Bitfunded help centre: Margin Mode",
+          "url": "https://bitfunded.gitbook.io/support/trading-module/margin-mode",
+          "read_on": "2026-12-30",
+          "doc_dated": null,
+          "read_via": "fetched by Claude for troid's owner on 2026-12-30 (sha256 of the page's .md f013853125f7fda7): 'Bitfunded has two different margin modes: \"Isolated\" and \"Cross\" margin modes. Users are free to use either margin mode.'"
         }
       },
       "fields": {
@@ -1006,7 +1020,8 @@
             "faq_1228",
             "withdraw_1228",
             "rtp_1228",
-            "tou_1228"
+            "tou_1228",
+            "withdraw_1230"
           ],
           "section": "Bitfunded FAQ; help centre \u2014 How to withdraw?, Restricted Trading Practices s.4; Terms of Use 14.1, 14.4, 14.5",
           "scope": "firm"
@@ -1044,6 +1059,13 @@
             "faq_1228"
           ],
           "section": "Bitfunded FAQ, What limits do I have to respect?",
+          "scope": "firm"
+        },
+        "margin_modes": {
+          "src": [
+            "margin_mode_1230"
+          ],
+          "section": "Bitfunded help centre \u2014 Margin Mode",
           "scope": "firm"
         }
       },
@@ -1812,7 +1834,7 @@
         "troid": "recorded as an offer that may end; no price or rule changes, since no public page states its terms"
       }
     ],
-    "payouts_note": "2-Step, 1-Step and Express: up to 2 per 30 days on one challenge and 5 across challenges; one a month after 10 in total. Instant: one a month from the start (FAQ; the help centre's 2 per 30 days doesn't except Instant, so this is the stricter); the first at any time with no minimum profit, 5% profit required from the second payout onward. Every payout but Instant's first waits for the Profit-Sharing Day: by default 30 days after the first trade, then 30 days after each withdrawal; the trader can set it from 2 to 60 days, and move it up to three times in any 30 days. All open trades are closed that day, and it moves 7 days later if the account is at a loss. Each payout also needs closed trades in its period, 2, or 3 on Instant, each open at least 10 minutes (Restricted Trading Practices s.4). Any identity check asked for must be complete, and a payout goes only to a wallet in the trader's own name (Terms 14.1, 14.4). The account's balance is adjusted after each payout (Terms 14.5).",
+    "payouts_note": "2-Step, 1-Step and Express: up to 2 per 30 days on one challenge and 5 across challenges; one a month after 10 in total. Instant: one a month from the start (FAQ; the help centre's 2 per 30 days doesn't except Instant, so this is the stricter); the first at any time with no minimum profit, 5% profit required from the second payout onward. Flex: at most 2 per 30 days on one challenge and 5 across challenges; one a month after 10 in total (the help centre's limits name no product, so troid applies them to Flex). Every payout but Instant's first waits for the Profit-Sharing Day: by default 30 days after the first trade, then 30 days after each withdrawal; the trader can set it from 2 to 60 days, and move it up to three times in any 30 days. All open trades are closed that day, and it moves 7 days later if the account is at a loss. Each payout also needs closed trades in its period, 2, or 3 on Instant, each open at least 10 minutes (Restricted Trading Practices s.4). Any identity check asked for must be complete, and a payout goes only to a wallet in the trader's own name (Terms 14.1, 14.4). The account's balance is adjusted after each payout (Terms 14.5).",
     "min_closed_trades_instant": 3
   },
   "brightfunded": {

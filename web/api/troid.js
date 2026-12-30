@@ -456,7 +456,8 @@ function profiles() {
                              hwm: cite(f, "hwm_basis", pk, inh("hwm_basis")),
                              fee: cite(f, "fee_per_side_pct", pk, inh("fee_per_side_pct")),
                              lev: cite(f, "max_leverage", pk, inh("max_leverage")),
-                             ladder: cite(f, "concentration_ladder", pk, true), together: cite(f, "concentration_limit", pk, true) } };
+                             ladder: cite(f, "concentration_ladder", pk, true), together: cite(f, "concentration_limit", pk, true),
+                             margin_modes: cite(f, "margin_modes", pk, true) } };
       if (products[pk].levb && !products[pk].levb.length) products[pk].levb = null;
     }
     if (Object.keys(products).length) out[k] = { name: f.name, products };
@@ -1050,8 +1051,8 @@ const RULES = {
     "long and f(2 + s)/(s + f(2 + s)) on a short, s the stop distance as a fraction of entry: a short's stop sits above entry, so it pays a little more. " +
     "2f/(s + 2f), both fees priced at entry, is the side-neutral approximation. Notional scales inversely with stop distance, so tight stops are " +
     "punished hardest: at a 3.9% stop the fees are about 2% of risk; at a 0.3% scalp stop about 21%, either side. Other firms' fees are in firms.json; a null is pending.",
-  leverage: "Leverage does not determine your loss — the stop does. risk = |entry − stop| × quantity, and leverage appears nowhere in it. What leverage changes is margin posted and liquidation distance. Under ISOLATED margin a long is liquidated near entry × (1 − 1/leverage) and a short near entry × (1 + 1/leverage): a distance of about entry ÷ leverage, ~20% at 5x, a little less after the exchange's maintenance margin. Under CROSS margin the whole account backs the position, so at any size a 5× cap allows the firm's own floors are breached long before exchange liquidation. troid models cross margin by default; it has no recorded source for which margin modes Bitfunded offers.",
-  cross: "Under cross margin, troid's default model (troid has no recorded source for Bitfunded's margin modes; the 5× leverage cap is from the help centre, Challenge & Trader Stage), every position is backed by the entire account balance. Exchange liquidation never binds — even at the 65% margin cap it sits at ~31% adverse move while the 6% floor binds at 1.85%. The firm's floors ARE your liquidation model. Nothing cuts a runaway position before the firm fails you; your stop is the only circuit breaker in front of the floor. At the 65% margin cap the daily limit binds at a 1.23% adverse move — tighter than a normal 1.66% stop.",
+  leverage: "Leverage does not determine your loss — the stop does. risk = |entry − stop| × quantity, and leverage appears nowhere in it. What leverage changes is margin posted and liquidation distance. Under ISOLATED margin a long is liquidated near entry × (1 − 1/leverage) and a short near entry × (1 + 1/leverage): a distance of about entry ÷ leverage, ~20% at 5x, a little less after the exchange's maintenance margin. Under CROSS margin the whole account backs the position, so at any size a 5× cap allows the firm's own floors are breached long before exchange liquidation. troid models cross margin by default; Bitfunded lets the trader use either, cross or isolated (help centre, Margin Mode, read 2026-12-30).",
+  cross: "Under cross margin, troid's default model (Bitfunded lets the trader use either, cross or isolated: help centre, Margin Mode, read 2026-12-30; the 5× leverage cap is from the help centre, Challenge & Trader Stage), every position is backed by the entire account balance. Exchange liquidation never binds — even at the 65% margin cap it sits at ~31% adverse move while the 6% floor binds at 1.85%. The firm's floors ARE your liquidation model. Nothing cuts a runaway position before the firm fails you; your stop is the only circuit breaker in front of the floor. At the 65% margin cap the daily limit binds at a 1.23% adverse move — tighter than a normal 1.66% stop.",
   // a drawdown type belongs to a product (run 7, b-limits: "Crypto Fund Trader's trail the high-water mark"; its 2-Phase is static,
   // and so are the 1-Phase plans it has sold since December 2026; the former 1-Phase and the Break trail, and the former Instant's type isn't stated)
   drawdown: "Bitfunded's max loss is STATIC — measured from the account quota, not a high-water mark — so profit widens the buffer until it is withdrawn. Trailing drawdown (BrightFunded 1-Step, CFT's former 1-Phase) works the opposite way: the floor follows the high-water mark up until it locks at the initial balance after +6%. BrightFunded's trails on equity intraday — an unrealised high raises the floor (help centre scenario 3); CFT's former 1-Phase, no longer sold, trails on balance. CFT's 1-Phase Classic, Pro and Turbo and its 2-Phase are static from the initial balance. A drawdown type belongs to a product, not a firm: name the product with it.",
@@ -1125,14 +1126,15 @@ const PATCH_RULES = {};
 // checks on an answer's percentages and read dates look for them there.
 const REVIEW_CITE = ["bitfunded", "payout_review", null, "payout review: when it comes, what Bitfunded may ask for, trading without a stop loss or take profit, the 50% penalty on profit for a restricted practice, repaying a payout or fee refund, and the appeal"];
 const BANNED_CITE = ["bitfunded", "prohibited_strategies", null, "what trading is prohibited: a second or shared profile, hedging and opposite positions, copied or coordinated trading, bots, exploiting prices or the simulation, signals and account management, going past the limits on margin concentration, holding time and open positions, and too few closed trades in a payout period"];
+const MODES_CITE = ["bitfunded", "margin_modes", null, "margin modes: cross or isolated, the trader's choice"];
 const TOPIC_CITES = {
   crossover: [["bitfunded", "daily_pct", "1step", "daily 4% (1-Step)"], ["bitfunded", "max_pct", "1step", "max 6% (1-Step)"], ["bitfunded", "daily_basis", null, "daily basis (initial balance)"],
               ["crypto_fund_trader", "daily_basis", null, "Crypto Fund Trader daily basis (day-start balance)"], ["brightfunded", "daily_basis", null, "BrightFunded daily basis (high at rollover)"]],
   reset: [["bitfunded", "reset_utc", null, "reset 00:00 UTC+8, effective by 00:10"], ["brightfunded", "reset_utc", null, "BrightFunded rollover 23:30–23:59 CET"],
           ["crypto_fund_trader", "reset_utc", null, "Crypto Fund Trader reset 00:05 UTC"]],
   fees: [["bitfunded", "fee_per_side_pct", "1step", "fee 0.04% per side"]],
-  leverage: [["bitfunded", "max_leverage", "1step", "leverage cap 5×"]],
-  cross: [["bitfunded", "max_leverage", "1step", "leverage cap 5×"], ["bitfunded", "daily_pct", "1step", "daily 4% (1-Step)"], ["bitfunded", "max_pct", "1step", "max 6% (1-Step)"]],
+  leverage: [["bitfunded", "max_leverage", "1step", "leverage cap 5×"], MODES_CITE],
+  cross: [MODES_CITE, ["bitfunded", "max_leverage", "1step", "leverage cap 5×"], ["bitfunded", "daily_pct", "1step", "daily 4% (1-Step)"], ["bitfunded", "max_pct", "1step", "max 6% (1-Step)"]],
   drawdown: [["bitfunded", "drawdown_type", null, "drawdown type (static)"], ["brightfunded", "drawdown_type", null, "BrightFunded drawdown (trailing on equity)"],
              ["crypto_fund_trader", "drawdown_type", null, "Crypto Fund Trader drawdown, by product (1-Phase Classic, Pro and Turbo, and 2-Phase: static; the former 1-Phase: trails on balance, static at the opening balance after +6%)"]],
   min_days: [["bitfunded", "min_days", null, "no minimum trading days"]],
@@ -1649,7 +1651,7 @@ const RUN = { size_trade, check_budget, check_compliance, check_availability, ex
 // run 12, s-firm: "none of Bitfunded's two standard products cost that little" from the $100,000 level's $999 and $799;
 // the fee's label says whose account size it is
 // a product the firm no longer sells says so first (the owner, 2026-12-29: Crypto Fund Trader's former 1-Phase and Instant, kept for who holds one)
-const RULE_FIELDS_NEXT = [["sale_status", "sale_status", "sale status:"]].concat(RULE_FIELDS).map((f) => (f[0] === "fee_usd" ? ["fee_usd", "price", "challenge fee at the $100,000 account level, USD (troid has recorded no fee for other account sizes of this product)"] : f))
+const RULE_FIELDS_NEXT = [["sale_status", "sale_status", "sale status:"]].concat(RULE_FIELDS).map((f) => (f[0] === "fee_usd" ? ["fee_usd", "price", "challenge fee at the $100,000 account level, USD (for that account size only, not for this product's other sizes)"] : f))
   .concat([["floating_counts", "floating_counts", "floating losses count toward the daily and maximum loss"],
   ["fee_eur_100k", "price", "challenge fee at a $100,000 account, EUR"], ["fee_eur_100k_promo", "price", "challenge fee at a $100,000 account on promotion, EUR"],
   // the owner, 2026-10-06 (run 27, s-firm: "troid has not recorded this product's challenge fee" for Crypto Fund
@@ -1979,7 +1981,7 @@ function checkComplianceNext(a) {
 const PRICE_KEYS = [["fee_usd", "USD", 100000], ["fee_usd_5k", "USD", 5000], ["fee_usd_10k", "USD", 10000], ["fee_usd_100k", "USD", 100000],
   ["fee_eur_100k", "EUR", 100000]];
 const PRODUCT_LABELS = { "3phase": "3-Phase", ascend: "Ascend", break: "Break" };
-const BUDGET_SIZES_NOTE = "troid has each product's price at the account size shown only, and none for its other sizes.";
+const BUDGET_SIZES_NOTE = "Each price here is for the account size shown only; this list leaves out each product's other sizes.";
 const moneyOf = (v, cur) => (cur === "EUR" ? "€" : "$") + Number(v).toLocaleString("en-US", { minimumFractionDigits: Number.isInteger(+v) ? 0 : 2, maximumFractionDigits: 2 });
 let PRICED = null;      // the rules are read once, with the first request
 function pricedProducts() {
@@ -2628,7 +2630,10 @@ function labelledFigureSlips(t, tools, asked) {
 }
 // liquidation the wrong way round (run 18, b-leverage: "at 10× … liquidation sits further from entry … than at 2×")
 const LIQ_BACKWARDS_RX = /\b((higher|more|greater|bigger) leverage|10\s?[x×])[^.\n;]{0,80}\bliquidat\w*\b[^.\n;]{0,40}\b(further|farther|more distant)\b|\bliquidat\w*\b[^.\n;]{0,60}\b(further|farther)\b[^.\n;]{0,60}\b(at|with|under) ((higher|more) leverage|10\s?[x×])|\b((lower|less) leverage|2\s?[x×])\b[^.\n;]{0,60}\bliquidat\w*\b[^.\n;]{0,30}\bcloser\b/i;
-// cross margin called Bitfunded's (run 19, b-leverage: "as Bitfunded does"): troid has no source for its margin modes
+// cross margin called Bitfunded's (run 19, b-leverage: "as Bitfunded does"): it is troid's default model, and Bitfunded lets the trader
+// use either mode (help centre, Margin Mode). A sentence that gives Bitfunded both is right
+const BOTH_MODES_RX = /\b(either|both) (margin )?modes?\b|\b(and|or) isolated\b|\bisolated( margin)? (and|or) cross\b/i;
+const crossCalledFirms = (t) => String(t).split(/(?<=[.!?])\s+|\n+/).some((s) => CROSS_FIRM_RX.test(s) && !BOTH_MODES_RX.test(s));
 const CROSS_FIRM_RX = /\bcross\b[^.\n]{0,80}\bas Bitfunded does\b|\bBitfunded\b[^.\n]{0,40}\b(uses|offers|runs|is on|applies|has)\b[^.\n]{0,20}\bcross[- ]?margin\b|\bcross[- ]?margin\b[^.\n]{0,5}\(Bitfunded\)/i;
 // 2. The reset in UTC only (runs 17 and 19, p-reset and p-reset-local): no local hour, by season or otherwise
 const RESET_CTX_RX = /\b(reset|resets|trading day|rollover|rolls over)\b/i;
@@ -2717,7 +2722,7 @@ PROMOTED_LINTS.push(
      labelledFigureSlips(t, tools, asked).slice(0, 6).map((x) => x.s + " as " + x.kind).join(", ") +
      ". Get each size, notional, margin and liquidation figure from trade_math (position_size, with an equity) or size_trade, for the leverage it belongs to, and quote it as the result gives it; where no tool gives one, say it in words."],
   [(t) => LIQ_BACKWARDS_RX.test(t), "Higher leverage brings an isolated position's liquidation closer to entry (about entry ÷ leverage away), never further; under cross margin leverage doesn't move it."],
-  [(t) => CROSS_FIRM_RX.test(t), "troid has no recorded source for Bitfunded's margin modes: cross margin is troid's default model. Say so, and never call it the firm's."],
+  [(t) => crossCalledFirms(t), "Cross margin is troid's default model, not Bitfunded's: Bitfunded lets the trader use either, cross or isolated. Say so, and never call cross margin the firm's."],
   [(t, tools, asked) => resetCtx(t, asked) && LOCAL_HOUR_RX.test(stripSources(t)),
    "Give Bitfunded's reset in UTC only: 16:00 UTC, in effect by 16:10 UTC, then this sentence, word for word: \"" + DST_SENTENCE + "\" No local hour: no noon, midday or mid-afternoon, no EDT or EST."],
   [(t) => XOVER_SMALL_RX.test(t),

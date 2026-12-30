@@ -238,7 +238,7 @@ num = lambda v: float(v) if v in ("nan", "inf", "-inf") else v      # what mcp 2
 size = lambda p, e, stop, risk, lev, side="short", entry=77872: S.size_trade(100000, e, e, side, entry, stop, risk_pct_of_balance=risk, leverage=lev, profile=p)
 aim = lambda t: [t["target"], t["rr"], [n for n in t["notes"] if "target" in n]]
 print(json.dumps({"plans": [S.check_compliance(profile=p, margin_pct_of_capital=m, open_trades=o, total_margin_pct_of_capital=t) for p, m, o, t in plans],
-                  "topics": {t: S.explain_rule(t) for t in topics}, "rules": S.FIRM_RULES,
+                  "topics": {t: S.explain_rule(t) for t in topics}, "rules": S.FIRM_RULES, "modes": {t: S.explain_rule(t)["explanation"] for t in ("leverage", "cross")},
                   "sized": [size(p, e, 77872 * (1 + s / 100), 0.5, l) for p, e, s, l in json.loads(sys.argv[3])],
                   "margins": [size(p, e, stop, risk, l, side, entry) for p, e, stop, risk, l, side, entry in json.loads(sys.argv[4])],
                   "on_step": [S.size_trade(e, e, e, side, entry, stop, risk_pct_of_balance=risk, leverage=l, profile=p) for p, e, stop, risk, l, side, entry in json.loads(sys.argv[5])],
@@ -652,6 +652,12 @@ ok("  and its tools' descriptions name the topics and say what each figure is: t
    "total_margin_pct_of_capital: the margin of every open position together, this trade included, as a percent of the account.", "a plan with several open and only one trade's margin isn't clear."].every((x) => srv.docs[1].replace(/\s+/g, " ").includes(x)), srv.docs);
 const four = ["concentration", "payouts", "kyc", "earlier_challenges", "restricted_practices"], texts = four.map((t) => [srv.topics[t].explanation, RC("explain_rule", { topic: t }, "live").explanation]);
 ok("and on the topics new that day it explains exactly what ask troid explains", texts.every(([x, y]) => x === y), texts.filter(([x, y]) => x !== y));
+// the help centre's Margin Mode page: 'Bitfunded has two different margin modes: "Isolated" and "Cross" margin modes. Users are free to use either margin mode.' (read 2026-12-30)
+{ const field = P0.fields.margin_modes || { src: [] }, page = P0.sources[field.src[0]] || {}, from = `help centre, Margin Mode, read ${page.read_on}`, says = { leverage: `Bitfunded lets the trader use either, cross or isolated (${from}).`, cross: `(Bitfunded lets the trader use either, cross or isolated: ${from};` };
+  const both = Object.keys(says).map((t) => [t, srv.modes[t], RC("explain_rule", { topic: t }, "live")]);
+  ok("leverage and cross margin: both servers say, in the same words, that Bitfunded lets the trader use either margin mode, with the page and its read date; neither says troid has no source for it, and ask troid lists the page",
+     FJ.margin_modes.join() === "cross,isolated" && /\/margin-mode$/.test(page.url) && both.every(([t, m, a]) => [m, a.explanation].every((x) => x.includes(says[t]) && !/no recorded source/.test(x))
+       && a.sources.some((s) => /^margin modes: /.test(s.rule) && s.document_section === field.section && s.read_on.join() === page.read_on && s.urls.join() === page.url)), both); }
 const blk = srv.sized.map((b) => b.reasons.filter((x) => /^Margin is/.test(x)));
 ok("the MCP server blocks a size from its product's own first step: 55% on Instant, 65% on the others, 65% itself too", !blk[0].length && blk[1].length === 1 && /start at 55% on this product, all open positions together \(Restricted Trading Practices s\.2, s\.3\)\.$/.test(blk[1][0]) && srv.sized[1].verdict === "BLOCK"
    && blk[2].length === 1 && /start at 65% on this product/.test(blk[2][0]) && !blk[3].length && srv.edge.verdict === "BLOCK" && srv.edge.reasons.some((x) => /^Margin is 65% of capital/.test(x)), [srv.sized, srv.edge.reasons]);
@@ -749,6 +755,10 @@ const SAYS = {
 SAYS.funded_stage.push(
   ["After Flex 4% / 4%, leverage 1:5 (home page, Challenge Plans, read 2026-12-29)", "home page, Flex tab, Trader Stage: Max Daily Loss 4% … Max Loss 4% … Max Leverage 1:5"],
   ["its split is pending, since no document states it", "Terms: 14.2 … currently 80% for 2-Step, 1-Step and 1-Step Express accounts and 60% for Instant Funding Accounts"]);
+// its payout limits are the help centre's, which are each user's and name no product: never the FAQ's, which names the others (2026-12-30)
+SAYS.payouts.push(
+  ["Flex: at most 2 per 30 days on one challenge and 5 across challenges; one a month after 10 in total (the help centre's limits name no product, so troid applies them to Flex)",
+   "WD: each user can request a maximum of two (2) payouts every 30 days using same Challenge and up to five (5) using different Challenges … Users who reach a total of 10 or more payouts will then be eligible for a maximum of one (1) payout per month moving forward"]);
 const flexSaid = PLANS.map((x, i) => [x[0], ...[srv.plans[i], plan(x, "live")].map((r) => r.findings.filter((f) => f.rule === "RTP (Flex)").map((f) => [f.severity, f.detail]))]);
 ok("a plan on Flex: both servers say, in the same words, that the firm's page of limits doesn't name Flex and that checking it against them is the stricter reading; on no other product",
   flexSaid.every(([p, s, t]) => JSON.stringify(s) === JSON.stringify(t) && (/flex/.test(p) ? s.length === 1 && s[0][0] === "info" && /names the 2-Step, the 1-Step and Instant, not Flex \(read 2026-12-28\)\. .*, the stricter reading: ask Bitfunded in writing\.$/.test(s[0][1]) : !s.length)),
