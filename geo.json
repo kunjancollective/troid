@@ -10,7 +10,7 @@
     "firm_terms": {
       "title": "The firm's own documents",
       "applies_to": "that firm's link",
-      "basis": "The countries each firm excludes in its own documents, its terms and its help centre, as troid recorded them in firms.json (availability.excluded), with the document and the date troid read it there. Where only one of the two lists a country, the stricter counts. A country troid hasn't read in the firm's own documents (availability.not_from_terms) never hides a link, and neither does an exclusion for one trading platform (availability.platform: MT5 for US residents), which the calculator states instead.",
+      "basis": "The countries each firm excludes in its own documents, its terms and its help centre, as troid recorded them in firms.json (availability.excluded), with the document and the date troid read it there. Where only one of the two lists a country, the stricter counts. A country troid hasn't read in the firm's own documents (availability.not_from_terms) never hides a link, and neither does an exclusion for some of a firm's trading platforms (availability.platform: MT5 for US and UAE residents at BrightFunded, MT5 and Bybit for US residents at Crypto Fund Trader): troid's compare and each firm's page state it instead.",
       "firms": {
         "bitfunded": [],
         "brightfunded": ["CU", "IR", "KP", "PK", "SY", "VN"],

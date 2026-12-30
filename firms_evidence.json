@@ -706,6 +706,7 @@
    "src": [
     "tc"
    ],
+   "superseded": "2026-12-29: Terms 7.3 and the FAQ were read again (firms.json provenance tc_1229b, faq_1229b). They close Bybit to US residents as well as MT5, and state no country restrictions on Match-Trader or the CFT Terminal, so both halves of the cell are sourced. A second FAQ page sets no country limit on Bybit (faq_updates_1229): logged as a conflict.",
    "evidence": "PARTIAL: this covers only the MT5 exclusion. firms.json us_available reads 'YES via Match-Trader only. MT5 not available to US residents (7.3, 7.1xvi).' The clause numbers follow the MT5 sentence only, and platforms.mt5 reads 'not for US residents'. The affirmative 'yes via Match-Trader' half, which is the main claim of compare_product.us_available 'yes, Match-Trader only', has no cite; it is under us_available in unmapped. Both skeptics' corrections applied: the section is scoped to the MT5 bar. [Updated 2026-09-23 after the review round: compare_product narrowed to what the clause covers: refund 'none if the evaluation is not completed'; us_available 'MT5 barred to US residents; Match-Trader access not yet sourced'.]"
   },
   {
@@ -811,6 +812,7 @@
    "src": [
     "tc"
    ],
+   "superseded": "2026-12-29: Terms 7.3 and the FAQ were read again (firms.json provenance tc_1229b, faq_1229b). The clause is recorded: 7.3 restricts by platform, US residents only, on MT5 and Bybit, and lists no excluded country.",
    "evidence": "MT5 bar for US residents: T&C 7.3 and 7.1(xvi). 'None listed' for other countries rests on the owner's statement in HANDOFF-global-launch §4 ('CFT: none listed, MT5 barred for US'); the repo's earlier 'none listed' echoed propfirmmatch (_leads_third_party). Clause not recorded."
   },
   {
@@ -884,6 +886,7 @@
   {
    "field": "us_available",
    "product": "*",
+   "superseded": "2026-12-29: Terms 7.3 and the FAQ were read again (firms.json provenance tc_1229b, faq_1229b). 7.3 states no country restrictions on Match-Trader or the CFT Terminal, and that Bybit is not available to US residents: the firm's own rule, not only Bybit's.",
    "why": "PARTIAL: this is the affirmative 'yes via Match-Trader' half of compare_product.us_available 'yes, Match-Trader only'; the MT5 bar is mapped under fields as T&C 7.3, 7.1(xvi). No clause is cited for Match-Trader being open to US residents. The records behind it name no document: platforms.match_trader 'no country restrictions', restricted_countries 'none listed' and _comparability_note 'clear US path via Match-Trader'. Their wording echoes _leads_third_party.note 'No restricted countries listed', from propfirmmatch, and backtest/HANDOFF.md says 'Do not fill a field from a review site, a comparison site'. The Bybit-route exclusion ('Bybit does not offer to US residents') is also uncited and is Bybit's own rule. Both skeptics' corrections applied."
   }
  ],
