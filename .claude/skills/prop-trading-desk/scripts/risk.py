@@ -200,6 +200,43 @@ def circuit_breakers(cfg: dict, side: int, entry: float, stop: float, qty: float
             "warnings": warnings}
 
 
+# ---------------------------------------------------------------------- prices
+
+
+def decimals(v: float, digits: int = 12) -> int:
+    """How many decimals v has, to 12 digits: 0.08149999999999999 has 4, as 0.0815 does."""
+    if not math.isfinite(v):
+        return 0
+    mantissa, exponent = f"{v:.{digits - 1}e}".split("e")
+    return max(0, len(mantissa.lstrip("-").rstrip("0")) - 2 - int(exponent))
+
+
+def priced(x: float, d: int, far: float, *given: float) -> float:
+    """x to d decimals where that moves it by no more than far; else to as many as the given prices have, and more while
+    it is still moved further. troid's desk, ask troid and the MCP server round a target the same way. Until 2026-12-29
+    this script printed every price to cents: a long from 0.0821 with a stop at 0.0815 read "Entry 0.08, Stop 0.08,
+    Target 0.08", for a 2R target of 0.0833."""
+    if not math.isfinite(x):
+        return x
+
+    def to(n: int) -> float:
+        p = float(10 ** n)
+        return (x * p // 1 + (x * p % 1 >= 0.5)) / p      # a tie up, as JavaScript's Math.round has it
+    v = to(d)
+    for n in range(max(d, *map(decimals, given)), 23):
+        if abs(v - x) <= far * (1 + 1e-6):                 # moved by exactly far is close enough
+            break
+        v = to(n)
+    return v
+
+
+def price(x: float, dist: float = 0.0, *given: float) -> str:
+    """A trade's price as it is printed: as it was typed, cents at least. A stop worked out from an ATR or a percent comes
+    with its distance: to cents, or to more where cents would move it by over a hundredth of that."""
+    v = priced(x, 2, dist / 100, *given) if dist else x
+    return f"{v:,.{max(2, decimals(v))}f}"
+
+
 # ----------------------------------------------------------------- sizing math
 
 
@@ -239,11 +276,28 @@ def size_trade(cfg: dict, args) -> dict:
     notes: list[str] = []
     blocks: list[str] = []
 
+    # The target: as it was typed, or, worked out from an R or a percent, to within a hundredth of the least of the stop
+    # distance, its own distance from the entry and its price, so it stays on its own side of the entry. At or under zero
+    # there is no price: none is given, and a note says so.
+    goal = target
+    if target is not None and target <= entry * 1e-7:
+        way = "above" if args.side == "long" else "below"
+        what = f"{args.target:.15g}" if args.target is not None else \
+            f"{args.target_r:.15g}R {way} the entry" if args.target_r is not None else f"{args.target_pct:.15g}% {way} the entry"
+        p = 10 ** min(4, max(2, decimals(args.target_r or 0)))      # up to as many decimals as the R given has (four at most), and never above that R
+        most = f" With this stop a short can gain less than {min(args.target_r or math.inf, math.ceil(entry / stop_dist * (1 - 1e-6) * p) / p):.15g}R, before fees." \
+            if args.side == "short" and stop_dist > 0 and math.isfinite(entry / stop_dist * p) else ""
+        notes.append(f"This target can't be reached: {what} is at or under zero, and no price is.{most}")
+        target = None
+    elif target is not None and args.target is None:
+        target = priced(target, 2, min(stop_dist, abs(target - entry) or stop_dist, target) / 100, entry, stop)
+
     # Direction sanity — a stop on the wrong side silently inverts the trade.
+    shown = price(stop, 0 if args.stop is not None else stop_dist, entry, stop)
     if args.side == "long" and stop >= entry:
-        blocks.append(f"Stop {stop:,.2f} is at or above entry {entry:,.2f} on a long.")
+        blocks.append(f"Stop {shown} is at or above entry {price(entry)} on a long.")
     if args.side == "short" and stop <= entry:
-        blocks.append(f"Stop {stop:,.2f} is at or below entry {entry:,.2f} on a short.")
+        blocks.append(f"Stop {shown} is at or below entry {price(entry)} on a short.")
     if stop_dist <= 0:
         blocks.append("Stop distance is zero.")
 
@@ -279,6 +333,7 @@ def size_trade(cfg: dict, args) -> dict:
         "entry": entry,
         "stop": stop,
         "target": target,
+        "target_unreachable": goal is not None and target is None,
         "stop_distance": stop_dist,
         "stop_distance_pct": (stop_dist / entry * 100) if entry else 0,
         "intended_risk": intended,
@@ -330,9 +385,8 @@ def size_trade(cfg: dict, args) -> dict:
         )
 
     rr = None
-    if target is not None:
-        reward = abs(target - entry)
-        rr = reward / stop_dist if stop_dist else None
+    if goal is not None:
+        rr = abs(goal - entry) / stop_dist if stop_dist and target is not None else None
         min_rr = risk_cfg.get("min_rr")
         if min_rr and rr is not None and rr < min_rr:
             notes.append(f"R:R {rr:.2f} is below the {min_rr} minimum in config.")
@@ -405,19 +459,23 @@ def print_budget(b: dict, name: str = "") -> None:
     print(f"BINDING: {b['binding']} — {money(b['effective_budget'])} of room")
 
 
-def print_size(r: dict) -> None:
+def print_size(r: dict, typed: bool = True) -> None:
+    """typed: the stop was given as a price, not worked out from an ATR or a percent."""
     print(f"{r['verdict']} — binding constraint is {r['budget_binding']}")
     print()
     if r["verdict"] != "BLOCK":
         print(f"Size        {r['quantity']:.6g} {r['symbol']}  "
               f"({money(r['notional'])} notional, "
               f"{money(r['margin'])} margin at {r['leverage']:g}x)")
-        print(f"Entry       {r['entry']:,.2f}")
-        print(f"Stop        {r['stop']:,.2f}  "
+        entry, stop, target = r["entry"], r["stop"], r.get("target")
+        print(f"Entry       {price(entry)}")
+        print(f"Stop        {price(stop, 0 if typed else r['stop_distance'], entry, stop)}  "
               f"({r['stop_distance_pct']:.2f}% away)")
-        if r.get("target") is not None:
+        if target is not None:
             rr = f"{r['rr']:.2f}R" if r.get("rr") else "—"
-            print(f"Target      {r['target']:,.2f}  ({rr})")
+            print(f"Target      {target:,.{max(2, decimals(target, 15))}f}  ({rr})")
+        elif r["target_unreachable"]:
+            print("Target      none above zero")
         print(f"Risk        {money(r['risk_amount'])}  "
               f"({money(r['loss_at_stop'])} at stop + "
               f"{money(r['fees'])} fees, {r['fee_share_of_risk']:.0f}% fees)")
@@ -466,7 +524,7 @@ def load_config(path: str, profile: str | None = None) -> dict:
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="risk.py")
     ap.add_argument("--config", default="config.json")
-    ap.add_argument("--profile", help="1step | 2step_s1 | 2step_s2 | express | instant | trader_1step | trader_express | trader_2step")
+    ap.add_argument("--profile", help="1step | 2step_s1 | 2step_s2 | flex_s1 | flex_s2 | express | instant | trader_1step | trader_express | trader_2step | trader_flex")
     ap.add_argument("--json", action="store_true", help="machine-readable output")
     # also accepted after the subcommand; SUPPRESS keeps the subparser from
     # overwriting a flag given before it
@@ -507,7 +565,7 @@ def main(argv=None) -> int:
     if args.json:
         print(json.dumps(r, indent=2, default=str))
     else:
-        print_size(r)
+        print_size(r, args.stop is not None)
     return 1 if r["verdict"] == "BLOCK" else 0
 
 

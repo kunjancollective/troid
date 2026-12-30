@@ -68,7 +68,7 @@
       "profit_target_pct": 10,
       "min_trading_days": 5,
       "_room_before_maxloss_binds_pct": 2,
-      "_note": "Tightest structure Bitfunded offers. Sizing that clears this clears anything."
+      "_note": "The highest target, 10%. Not the tightest limits: the Express (3%, 3%), Flex (4%, 4%) and Instant (3%, 6%) are tighter."
     },
     "2step_s1": {
       "_name": "2-Step Stage 1 (Expert $100k, $799 covers both)",
@@ -87,6 +87,24 @@
       "min_trading_days": 5,
       "_room_before_maxloss_binds_pct": 3,
       "_note": "Shortest target. Cumulative with S1 is 13.4% compounded vs 10% for 1-Step."
+    },
+    "flex_s1": {
+      "_name": "Flex Stage 1 (Expert $100k, $599 covers both)",
+      "max_daily_loss_pct": 4,
+      "max_total_drawdown_pct": 4,
+      "profit_target_pct": 4,
+      "min_trading_days": 0,
+      "_room_before_maxloss_binds_pct": 0,
+      "_note": "Home page, Challenge Plans (read 2026-12-29), the only document that names Flex. Daily = max: both bind from the first dollar lost. Profit split, fee refund and margin limit not stated: ask Bitfunded in writing."
+    },
+    "flex_s2": {
+      "_name": "Flex Stage 2",
+      "max_daily_loss_pct": 4,
+      "max_total_drawdown_pct": 4,
+      "profit_target_pct": 8,
+      "min_trading_days": 0,
+      "_room_before_maxloss_binds_pct": 0,
+      "_note": "Twice Stage 1's target inside the same limits. Cumulative with S1 is 12.3% compounded."
     },
     "trader_1step": {
       "_name": "Trader Stage after the 1-Step (funded)",
@@ -114,6 +132,15 @@
       "min_trading_days": 0,
       "_room_before_maxloss_binds_pct": 3,
       "_note": "Help centre, Challenge & Trader Stage (read 2026-09-23): 80% split, 1:5."
+    },
+    "trader_flex": {
+      "_name": "Trader Stage after Flex (funded)",
+      "max_daily_loss_pct": 4,
+      "max_total_drawdown_pct": 4,
+      "profit_target_pct": 0,
+      "min_trading_days": 0,
+      "_room_before_maxloss_binds_pct": 0,
+      "_note": "Home page, Challenge Plans (read 2026-12-29): 1:5, no split stated. Daily = max: both bind from the first dollar lost."
     },
     "express": {
       "_name": "1-Step Express ($39 at $5k)",

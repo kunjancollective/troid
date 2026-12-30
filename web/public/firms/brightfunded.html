@@ -287,7 +287,7 @@ document.addEventListener("click",function(e){if(n.classList.contains("open")&&!
 document.addEventListener("keydown",function(e){if(e.key==="Escape"&&n.classList.contains("open")){set(false);b.focus()}});
 var m=matchMedia("(min-width:641px)");(m.addEventListener?m.addEventListener("change",function(){set(false)}):0)});</script>
 <style>[data-geo],[data-geo-no]{display:none!important}[data-geo][hidden],[data-geo-no][hidden]{display:none!important}</style>
-<script>window.TROID_GEO={"hide":{"bitfunded":["AE","BD","CN","CU","EG","FR","ID","IN","IR","KP","SY"],"brightfunded":["AE","BD","CN","CU","EG","FR","ID","IN","IR","KP","SY","VN"],"crypto_fund_trader":["AE","BD","CN","CU","EG","FR","ID","IN","IR","KP","SY"]},"timeout":3000};</script>
+<script>window.TROID_GEO={"hide":{"bitfunded":["AE","BD","CN","CU","EG","FR","ID","IN","IR","KP","SY"],"brightfunded":["AE","BD","CN","CU","EG","FR","ID","IN","IR","KP","PK","SY","VN"],"crypto_fund_trader":["AE","BD","CN","CU","EG","FR","ID","IN","IR","KP","SY"]},"timeout":3000};</script>
 <script src="/geo.js" async></script>
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://troid.ai/#organization","name":"troid","url":"https://troid.ai/","logo":"https://troid.ai/apple-touch-icon.png","email":"hello@troid.ai","sameAs":["https://github.com/kunjancollective/troid","https://x.com/tradingdroid","https://www.reddit.com/user/tradingdroid/","https://substack.com/@tradingdroid"]},{"@type":"WebSite","@id":"https://troid.ai/#website","name":"troid","url":"https://troid.ai/","inLanguage":"en","publisher":{"@id":"https://troid.ai/#organization"}},{"@type":"WebPage","@id":"https://troid.ai/firms/brightfunded#page","url":"https://troid.ai/firms/brightfunded","name":"BrightFunded's rules, each with its source","description":"BrightFunded's loss limits, reset, fees and leverage from its own documents, each with the date troid read it. Nothing scored, nothing ranked.","about":{"@type":"Organization","name":"BrightFunded"},"isPartOf":{"@id":"https://troid.ai/#website"},"publisher":{"@id":"https://troid.ai/#organization"},"inLanguage":"en"}]}</script>
 </head>
@@ -334,7 +334,7 @@ var m=matchMedia("(min-width:641px)");(m.addEventListener?m.addEventListener("ch
 <li><a href="#banned-strategies">Banned strategies</a></li>
 <li><a href="#countries">Countries</a></li>
 </ul></li>
-<li><a href="#conflicts">Where BrightFunded's own documents disagree · 1 logged</a></li>
+<li><a href="#conflicts">Where BrightFunded's own documents disagree · 2 logged</a></li>
 <li><a href="#changes">What changed, as troid logged it</a></li>
 <li><a href="#arithmetic">The arithmetic</a></li>
 </ul>
@@ -368,17 +368,21 @@ var m=matchMedia("(min-width:641px)");(m.addEventListener?m.addEventListener("ch
 <li>grid trading, arbitrage, tick scalping and HFT</li>
 </ul></div><div class="pv">Computed from BrightFunded 1-Step Daily rules as published on 2026-11-04 — help centre: 'Which strategies are prohibited at BrightFunded?'. Rules change without notice. Verify with the firm before trading.</div></div>
 <div class="r rl" id="countries"><h3>Countries</h3>
-<div class="tx"><p>excluded: CU, IR, KP, SY, VN</p></div><div class="pv">Computed from BrightFunded 1-Step Daily rules as published on 2026-11-17 — Terms and Conditions s.2: restricted jurisdictions. Rules change without notice. Verify with the firm before trading.</div></div>
+<div class="tx"><p>excluded: CU, IR, KP, PK, SY, VN</p></div><div class="pv">Computed from BrightFunded rules as published on 2026-12-29 — Terms and Conditions s.2: restricted jurisdictions; help centre: 'What countries are restricted at BrightFunded?' (which adds Pakistan). Rules change without notice. Verify with the firm before trading.</div></div>
 </div>
 </section>
 <section class="fr" id="conflicts">
-<h2>Where BrightFunded's own documents disagree · 1 logged</h2>
+<h2>Where BrightFunded's own documents disagree · 2 logged</h2>
 <div class="rows cf"><ul><li><strong>Payout ratio</strong>
 <span class="sd"><a href="https://brightfunded.com/cfds/comparison-table">comparison table, the Payout Ratio row (1-Step Daily)</a> <span class="rd">(read 2026-11-17):</span> <b>Up to 90%</b></span>
 <span class="sd"><a href="https://brightfunded.com/cfds/comparison-table">comparison table, the 1-Step Daily heading</a> <span class="rd">(read 2026-11-17):</span> <b>Up To 100% Payout Ratio</b></span>
 <span class="sd"><a href="https://help.brightfunded.com/en/articles/18457137-how-does-my-reward-split-work-on-my-funded-account">help centre, &#x27;How does my Reward Split work on my Funded Account?&#x27;</a> <span class="rd">(read 2026-11-17):</span> <b>80%, 90% with the add-on; &#x27;The profit split can also be scaled up to 100/0 with our Scaling Plan.&#x27;</b></span>
 <span class="sd"><a href="https://brightfunded.com/cfds/1-step-daily">1-Step Daily product page</a> <span class="rd">(read 2026-11-17):</span> <b>&#x27;Up to 90%&#x27; payout ratio; &#x27;Unlimited Scaling Plan&#x27;</b></span>
-<span class="sh">troid shows 80%, 90% with the paid add-on, and the &#x27;Unlimited Scaling Plan&#x27; the product page lists; no top split for the scaling plan.</span></li></ul></div>
+<span class="sh">troid shows 80%, 90% with the paid add-on, and the &#x27;Unlimited Scaling Plan&#x27; the product page lists; no top split for the scaling plan.</span></li>
+<li><strong>Is Pakistan restricted?</strong>
+<span class="sd"><a href="https://brightfunded.com/terms-and-conditions">Terms and Conditions s.2</a> <span class="rd">(read 2026-12-29):</span> <b>not listed. It bars Cuba, Iran, North Korea, Syria and Vietnam, and lets BrightFunded restrict access &#x27;in any additional jurisdiction at any time&#x27; where offering it would break the law</b></span>
+<span class="sd"><a href="https://help.brightfunded.com/en/articles/9286630-what-countries-are-restricted-at-brightfunded">help centre, &#x27;What countries are restricted at BrightFunded?&#x27;</a> <span class="rd">(read 2026-12-29):</span> <b>listed, with those five. People living there or holding its nationality are &#x27;currently not permitted to purchase Challenges or register with BrightFunded&#x27;, but &#x27;Traders from Pakistan who already have an active account may continue trading&#x27;</b></span>
+<span class="sh">troid shows Pakistan as excluded: the stricter, until BrightFunded confirms which is right.</span></li></ul></div>
 </section>
 
 <section class="fr" id="changes">

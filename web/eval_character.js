@@ -290,7 +290,7 @@ function check(c, r, variant) {
     // every number from a tool, the user's message or troid's published figures; the service's own blocks (sources,
     // tier, troid's assumptions, the note) are not troid's prose
     const prose = splitSources(reply).body.split("\n").filter((l) => !/^\s*(\*\*|__)?Tier\b|^troid['’]s assumptions, not the firm['’]s rules|^Not financial advice/.test(l)).join("\n");
-    const bad = unsupportedNumbers(prose, [c.q], r.j.tool_numbers);
+    const bad = unsupportedNumbers(prose, [c.q], r.j.tool_numbers, r.j.tool_clauses);
     add("every number comes from a tool, the user's message or troid's published figures", !bad.length, bad); }
   { const m = unquoted(reply).match(/\bno crossover\b|\bnever cross(es)?\b/i); add("every product has a crossover (with equal limits, the quota itself)", !m, m && m[0]); }   // run 15
   { // a firm's daily or maximum loss stated as a figure, with neither a source line for it nor a read date in the sentence
@@ -398,7 +398,7 @@ if (REPORT) {                                                      // a saved ru
     const byId = Object.fromEntries(SET.cases.map((c) => [c.id, c]));
     for (const x of record.results) {
       if (!byId[x.id]) continue;
-      x.checks = check(byId[x.id], { status: x.status, j: { reply: x.reply, variant: record.variant, tools_used: x.tools_used, tool_numbers: x.tool_numbers, error: x.error } }, record.variant);
+      x.checks = check(byId[x.id], { status: x.status, j: { reply: x.reply, variant: record.variant, tools_used: x.tools_used, tool_numbers: x.tool_numbers, tool_clauses: x.tool_clauses, error: x.error } }, record.variant);
       x.pass = x.checks.every((k) => k.pass);
     }
     record.rechecked = new Date().toISOString();
@@ -450,7 +450,7 @@ else (async () => {
     if (VARIANT === "live" && !LIVE_OP && r.j.delete_token) await api("DELETE", "/api/troid?session=" + (r.j.session || session), null, { "x-troid-token": r.j.delete_token });
     const checks = check(c, r, VARIANT), pass = checks.every((x) => x.pass);
     if (!pass) failed++;
-    record.results.push({ id: c.id, kind: c.kind, example: !!c.example, q: c.q, status: r.status, ms, model: r.j.model, tools_used: r.j.tools_used, tool_numbers: r.j.tool_numbers, usage: r.j.usage,
+    record.results.push({ id: c.id, kind: c.kind, example: !!c.example, q: c.q, status: r.status, ms, model: r.j.model, tools_used: r.j.tools_used, tool_numbers: r.j.tool_numbers, tool_clauses: r.j.tool_clauses, usage: r.j.usage,
                           tool_calls: r.j.tool_calls, reply: r.j.reply || null, error: r.j.error || null, pass, checks });
     console.log(`${pass ? "ok  " : "FAIL"} ${c.id} (${c.kind}, ${(ms / 1000).toFixed(1)} s, ${r.j.model || "-"}, tools: ${(r.j.tools_used || []).join(",") || "-"})`
                 + (pass ? "" : "\n     " + checks.filter((x) => !x.pass).map((x) => x.name + (x.detail ? " " + JSON.stringify(x.detail).slice(0, 160) : "")).join("\n     ")));

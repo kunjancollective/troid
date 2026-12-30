@@ -9,8 +9,8 @@
      times     [data-utc] (an ISO instant) and [data-utc-hm] (a daily HH:MM or HH:MM–HH:MM in UTC) get the reader's local time
                before them, the UTC text staying beside it
      country   [data-country] becomes a country selector, preselected from the browser's language, never from
-               location; [data-avail=<firm>] shows "not available in <country> per the firm's terms" in place of
-               the firm's link ([data-avail-link]) when the firm's recorded terms exclude that country
+               location; [data-avail=<firm>] shows "not available in <country> per the firm's own documents" in place
+               of the firm's link ([data-avail-link]) when those documents, as troid recorded them, exclude that country
      share     [data-share] shares the page with its share line (Web Share, else copies the link) */
 (function () {
   "use strict";
