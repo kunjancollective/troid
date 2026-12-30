@@ -1708,7 +1708,7 @@
     },
     "integration_type": "simulated (per propfirmmatch; verify)",
     "execution_type": "simulated",
-    "restricted_countries": "Cuba, Iran, North Korea, Syria, Vietnam (T&C) + Pakistan (propfirmmatch); MT5 additionally barred to US and UAE",
+    "restricted_countries": "Cuba, Iran, North Korea, Syria, Vietnam (T&C s.2 and help centre) + Pakistan (help centre only: no new purchase or registration, an account already active may continue); MT5 additionally barred to US and UAE",
     "payment_methods": null,
     "trader_payout_methods": "bank transfer, crypto (propfirmmatch; verify)",
     "rule_changes": [
@@ -2260,6 +2260,20 @@
           "doc_dated": null,
           "read_via": "fetched from a sandbox on 2026-11-17 at 00:40 UTC (sha256 of the page fce35b42c62f9273): text unchanged from the 2026-11-16 read: s.2, 5.4(g), 5.6-5.8, 6.6(c), 6.14, 7.7b and 17.4-17.5 as firms.json cites them; no maximum holding time and no cap on profit stated."
         },
+        "tc_s2_1229": {
+          "doc": "BrightFunded Terms and Conditions",
+          "url": "https://brightfunded.com/terms-and-conditions",
+          "read_on": "2026-12-29",
+          "doc_dated": null,
+          "read_via": "fetched from a sandbox on 2026-12-29 at 21:46 UTC, for the countries it bars (no hash: the page's code differs at each fetch, its text doesn't): s.2 'The Services are not available to residents, citizens, or persons located in the following jurisdictions: Cuba, Iran, North Korea, Syria, and Vietnam. BrightFunded further reserves the right to restrict access to the Services, or specific products or Trading Platforms, in any additional jurisdiction at any time where such offering would contravene applicable laws or regulations.' The Terms name Pakistan nowhere."
+        },
+        "help_countries_1229": {
+          "doc": "BrightFunded help centre article 9286630, 'What countries are restricted at BrightFunded?'",
+          "url": "https://help.brightfunded.com/en/articles/9286630-what-countries-are-restricted-at-brightfunded",
+          "read_on": "2026-12-29",
+          "doc_dated": "2026-09-15",
+          "read_via": "fetched from a sandbox on 2026-12-29 at 21:46 UTC (no hash, as for the Terms); its dateModified is 2026-09-15T09:39:47Z: 'Individuals residing in or holding nationality from the following countries are currently not permitted to purchase Challenges or register with BrightFunded.' The list: Cuba, Iran, North Korea, Syria, Vietnam, Pakistan. 'Important: Traders from Pakistan who already have an active account may continue trading.' Three other articles, read the same day, name the same six: 8205805 ('Who can join BrightFunded?'), 12000749 ('The most frequently asked general questions') and 12656752 ('How to Claim Your Giveaway?')."
+        },
         "help_1step_old_1117": {
           "doc": "BrightFunded help centre article 14284743, 'BrightFunded 1-Step (OLD)'",
           "url": "https://help.brightfunded.com/en/articles/14284743-brightfunded-1-step-old",
@@ -2501,9 +2515,11 @@
         },
         "availability": {
           "src": [
-            "tc_1117"
+            "tc_s2_1229",
+            "help_countries_1229"
           ],
-          "section": "BrightFunded Terms and Conditions s.2: restricted jurisdictions"
+          "section": "BrightFunded Terms and Conditions s.2: restricted jurisdictions; help centre: 'What countries are restricted at BrightFunded?' (which adds Pakistan)",
+          "scope": "firm"
         },
         "availability_platform": {
           "src": [
@@ -2791,6 +2807,7 @@
         "CU",
         "IR",
         "KP",
+        "PK",
         "SY",
         "VN"
       ],
@@ -2800,9 +2817,10 @@
           "AE"
         ]
       },
-      "not_from_terms": {
-        "PK": "listed by propfirmmatch; not read in BrightFunded's terms"
-      }
+      "from_help_centre": {
+        "PK": "people living in Pakistan or holding its nationality are 'currently not permitted to purchase Challenges or register with BrightFunded'; 'Traders from Pakistan who already have an active account may continue trading.'"
+      },
+      "not_from_terms": {}
     },
     "reset_clock": {
       "time": "23:30",
@@ -2838,6 +2856,23 @@
           }
         ],
         "troid": "80%, 90% with the paid add-on, and the 'Unlimited Scaling Plan' the product page lists; no top split for the scaling plan"
+      },
+      {
+        "topic": "Is Pakistan restricted?",
+        "logged": "2026-12-29",
+        "sides": [
+          {
+            "src": "tc_s2_1229",
+            "doc": "Terms and Conditions s.2",
+            "says": "not listed. It bars Cuba, Iran, North Korea, Syria and Vietnam, and lets BrightFunded restrict access 'in any additional jurisdiction at any time' where offering it would break the law"
+          },
+          {
+            "src": "help_countries_1229",
+            "doc": "help centre, 'What countries are restricted at BrightFunded?'",
+            "says": "listed, with those five. People living there or holding its nationality are 'currently not permitted to purchase Challenges or register with BrightFunded', but 'Traders from Pakistan who already have an active account may continue trading'"
+          }
+        ],
+        "troid": "Pakistan as excluded: the stricter, until BrightFunded confirms which is right"
       }
     ]
   },
@@ -3579,7 +3614,7 @@
   "_disclaimer_rule": "Generic disclosure text lives in the pages and never names a firm. Anything firm-specific is generated from this file by gen_compare.py: the firms panel on the landing page, and every listed firm's required_disclaimer in the FAQ disclaimer and both footers. Adding or removing a firm is one edit here and one daily run.",
   "_calc_rule": "calc is the machine-readable form of the verified rule fields, for troid's desk and ask troid: daily_basis in {initial, day_start, max_balance_equity}, drawdown in {static, trailing}, locks_at_initial_after_pct, hwm_basis in {balance, equity}, fee_per_side_pct, max_leverage. A null is pending and troid's desk says so; it never guesses. Products carry only what their pages state; a product-level key overrides the firm-level one.",
   "_provenance_rule": "Every rule field that feeds a number on the site carries provenance: the document, the section, and the date troid read it. Where the repo records no source for a field, the site says 'source not yet recorded' beside it; it never invents one. The evidence for each mapping is in firms_evidence.json.",
-  "_availability_rule": "availability: the countries each firm's own terms exclude, as ISO 3166-1 alpha-2 codes. 'excluded' is the firm-wide list, 'platform' lists exclusions that apply to one platform only, 'not_from_terms' records countries a third party lists that troid has not read in the firm's terms (never used to exclude). recorded:false means troid has not extracted the firm's list: the country selector and ask troid say so instead of implying the firm is available. troid never states that a firm is available in a country, only what its record of the firm's terms excludes.",
+  "_availability_rule": "availability: the countries each firm's own documents (its terms and its help centre; the owner, 2026-12-29) exclude, as ISO 3166-1 alpha-2 codes. Where only one of them lists a country, the stricter counts, and the disagreement goes in _conflicts_found. 'excluded' is the firm-wide list, 'from_help_centre' gives the help centre's words for each country in it that the terms don't list, 'platform' lists exclusions that apply to one platform only, 'not_from_terms' records countries a third party lists that troid has not read in the firm's own documents (never used to exclude). recorded:false means troid has not extracted the firm's list: the country selector and ask troid say so instead of implying the firm is available. troid never states that a firm is available in a country, only what its record of the firm's documents excludes.",
   "_link_rule_impl": "backtest/gen_compare.py link_live(): the entry's link_live is true (set by a human once the affiliate terms exist and their conditions for linking are met) AND compare_product daily_pct, max_pct, target_pct and price each cite a recorded source in provenance. Not printed on the site.",
   "_asset_universe": {
     "_rule": "What troid's desk lets a trader pick as the asset (the Asset field, ticker v2 handoff section E): a symbol goes in only when a firm's own page names it, read with a date (ticker v2 handoff, section A; v3 keeps the rule for crypto and commodities). Each symbol records the firms that list it, the source (an id in that firm's provenance.sources) and the firm's own name for it. The header tape (_ticker_universe) shows these crypto and commodities, and five stocks as market context; a stock joins this list, and the Asset field, only once a firm is verified to offer it.",

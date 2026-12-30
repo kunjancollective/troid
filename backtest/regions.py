@@ -81,7 +81,7 @@ def panel_cell(k, f, T=None):
         # address where the firm puts it there, and is never printed as text)
         bits = [f'<a href="{html.escape(f["affiliate_url"])}" rel="sponsored noopener">{T("index.firms.challenges", firm=name)}</a>',
                 T("index.firms.affiliate")]
-        hold = " data-avail-link" if site_build.features_on(T) else ""       # i18n.js hides it where the terms exclude
+        hold = " data-avail-link" if site_build.features_on(T) else ""       # i18n.js hides it in a country the firm excludes
         inner = f'\n      <div class="s aff" style="margin-top:8px"{hold}>{" · ".join(bits)}</div>'
         if (f.get("required_disclaimer") or "").strip():                # the firm's own wording, beside its link (2d)
             inner += f'\n      <div class="s req"{hold}>{required_span(T, f)}</div>'

@@ -1192,8 +1192,9 @@ function firm_rules(a, fields) {
            tier: "SOURCED — each rule as troid has recorded it, with the document and the date troid read it; a rule marked pending or not yet recorded is not filled in. The firm's own documents govern." };
 }
 
-// What each firm's own terms exclude, by country (firms.json availability). troid never says a firm is available
-// in a country: it reports what its record of the firm's terms excludes, or that it has not recorded the list.
+// What each firm's own documents exclude, by country (firms.json availability): its terms, and its help centre where only
+// that lists the country (from_help_centre). troid never says a firm is available in a country: it reports what its record
+// of those documents excludes, and which of them says so, or that it has not recorded the list.
 function check_availability(a) {
   const F = JSON.parse(context().firms), key = String(a.firm || ""), cc = String(a.country || "").toUpperCase().trim();
   if (!Object.hasOwn(F, key) || key.startsWith("_") || !F[key].availability) return { error: "unknown firm. troid covers: " + Object.keys(profiles()).join(", ") };
@@ -1202,7 +1203,12 @@ function check_availability(a) {
   const src = (field) => { const c = cite(f, field, null, true); return c ? { document_section: c.section, read_on: c.read_on, urls: c.urls } : { source: "not yet recorded" }; };
   if (!av.recorded) return { ...out, status: "not_recorded", detail: av.basis || "troid has not recorded this firm's excluded countries.",
                              advice: "Check the firm's own terms before buying." };
-  if ((av.excluded || []).includes(cc)) return { ...out, status: "excluded", detail: f.name + "'s terms exclude " + cc + ".", sources: [src("availability")] };
+  if ((av.excluded || []).includes(cc)) {
+    const help = (av.from_help_centre || {})[cc];                // never "its terms exclude" where they don't
+    return { ...out, status: "excluded", detail: !help ? f.name + "'s terms exclude " + cc + "."
+      : f.name + "'s help centre excludes " + cc + ": " + help + " " + f.name + "'s terms do not list " + cc + "; troid counts it as excluded all the same, by the stricter of the firm's two documents.",
+      sources: [src("availability")] };
+  }
   const platforms = Object.entries(av.platform || {}).filter(([, list]) => list.includes(cc)).map(([p]) => p);
   const third = (av.not_from_terms || {})[cc];
   const res = { ...out, status: platforms.length ? "platform_excluded" : "not_excluded_in_record",
@@ -1210,7 +1216,7 @@ function check_availability(a) {
                              : (av.note ? av.note + " " : "") + "troid's record of " + f.name + "'s terms does not exclude " + cc + ". That is not a statement that the firm serves " + cc + ".",
     sources: [src("availability"), ...(platforms.length ? [src("availability_platform")] : [])],
     advice: "Check the firm's own terms before buying." };
-  if (third) res.not_in_terms = "A third party lists " + cc + " as excluded; troid has not read that in the firm's terms (" + third + ").";
+  if (third) res.not_in_terms = "A third party lists " + cc + " as excluded; troid has not read that in the firm's own documents (" + third + ").";
   return res;
 }
 

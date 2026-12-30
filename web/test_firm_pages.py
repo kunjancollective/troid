@@ -195,6 +195,10 @@ for page, k in site_build.FIRM_PAGES.items():
             "brightfunded": ["Funded stage", "Banned strategies", "Countries"]}.get(k, [])
     labels = [b[0] for b in rl.values()]
     ok(f"{page}: the rules no compare row holds, in order: {', '.join(want) or 'none'}", labels == want, labels)
+    if k == "brightfunded":      # written out: its Terms list five of them and its help centre Pakistan too (read 2026-12-29)
+        ok("firms/brightfunded: the countries, Pakistan among them, with both documents named, for the whole firm",
+           words(rl["countries"][1]) == "excluded: CU, IR, KP, PK, SY, VN" and rl["countries"][3].startswith("Computed from BrightFunded rules as published on ")
+           and "Terms and Conditions s.2: restricted jurisdictions; help centre: 'What countries are restricted at BrightFunded?' (which adds Pakistan)" in rl["countries"][3], rl["countries"])
     if k == "bitfunded":
         ok("firms/bitfunded: the hold limit is counted in exact hours, as its FAQ says", words(rl["hold-limit"][1]) == "in exact hours")
         # one product's payouts under that product's name: Instant's never read as the 2-Step's, or the other way round
@@ -247,6 +251,11 @@ for page, k in site_build.FIRM_PAGES.items():
             pay = [html.unescape(re.sub(r"<[^>]+>", "", li)) for li in re.findall(r"<li>(.*?)</li>", con, re.S) if "How often Instant Funding pays out" in li]
             ok("firms/bitfunded: how often Instant pays out: the FAQ's one a month, the help centre's two in 30 days, and troid's one a month, the stricter",
                len(pay) == 1 and all(w in pay[0] for w in ("'one payout a month from the start'", "'a maximum of two (2) payouts every 30 days using same Challenge', with no exception for Instant", "one a month: the stricter", "ask Bitfunded")), pay)
+        if k == "brightfunded":      # the one logged on 2026-12-29, whole, as above
+            pk = [words(li) for li in lis if "Pakistan" in li]
+            ok("firms/brightfunded: Pakistan: not in the Terms' list, in the help centre's, who may go on trading said, and troid shows it as excluded, the stricter",
+               len(pk) == 1 and all(w in pk[0] for w in ("not listed. It bars Cuba, Iran, North Korea, Syria and Vietnam", "'currently not permitted to purchase Challenges or register with BrightFunded'",
+                                                         "'Traders from Pakistan who already have an active account may continue trading'", "troid shows Pakistan as excluded: the stricter")), pk)
     else:
         ok(f"{page}: no conflicts logged, no conflicts section", 'id="conflicts"' not in s)
     ch = section(s, "changes")

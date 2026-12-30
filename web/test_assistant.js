@@ -308,13 +308,28 @@ for (const [q, lev, pend] of [[10000, 5, false], [25000, 5, false], [30000, 5, t
   ok(`CFT 1-Phase at $${q}: desk parity, ${lev}×${pend ? " held, cap pending" : ""}`, r.leverage_used === lev && r.pending.includes("max_leverage") === pend, [r.leverage_used, r.pending]);
 }
 
-// --- availability by country (firms.json availability): what the recorded terms exclude, never "available"
+// --- availability by country (firms.json availability): what the firm's own documents exclude, never "available"
 r = T.check_availability({ firm: "brightfunded", country: "ir" });
-ok("availability: BrightFunded excludes IR, cited to its T&C", r.status === "excluded" && /Terms and Conditions/.test(r.sources[0].document_section || ""), r);
+ok("availability: BrightFunded excludes IR, cited to its T&C", r.status === "excluded" && r.detail === "BrightFunded's terms exclude IR." && /Terms and Conditions/.test(r.sources[0].document_section || ""), r);
 r = T.check_availability({ firm: "brightfunded", country: "US" });
 ok("availability: BrightFunded excludes US from MT5 only, both sources", r.status === "platform_excluded" && /MT5/.test(r.detail) && r.sources.length === 2, r);
+// only its help centre lists Pakistan: excluded, by the stricter document, and never put on the Terms (the owner, 2026-12-29)
 r = T.check_availability({ firm: "brightfunded", country: "PK" });
-ok("availability: a directory-only exclusion never excludes, and says so", r.status === "not_excluded_in_record" && /third party/.test(r.not_in_terms) && /not a statement/.test(r.detail), r);
+ok("availability: BrightFunded excludes PK by its help centre, in its words, who may go on trading among them; its terms are said not to list it, and both documents are cited",
+   r.status === "excluded" && /^BrightFunded's help centre excludes PK: .*'currently not permitted to purchase Challenges or register with BrightFunded'/.test(r.detail)
+   && /'Traders from Pakistan who already have an active account may continue trading\.'/.test(r.detail) && /terms do not list PK; troid counts it as excluded/.test(r.detail) && !/terms exclude/.test(r.detail) && !r.not_in_terms
+   && r.sources.length === 1 && /Terms and Conditions s\.2.*help centre: 'What countries are restricted/.test(r.sources[0].document_section) && r.sources[0].read_on.every((d) => d >= "2026-12-29")
+   && r.sources[0].urls.some((u) => /\/terms-and-conditions$/.test(u)) && r.sources[0].urls.some((u) => /help\.brightfunded\.com.*9286630/.test(u)), r);
+// a country only a third party lists excludes nothing. None is recorded today: a made-up one, in a copy of the data
+{ const fs = require("fs"), path = require("path"), dir = fs.mkdtempSync(path.join(require("os").tmpdir(), "troid-avail-"));
+  const D = JSON.parse(fs.readFileSync(path.join(__dirname, "context", "firms.json"), "utf8"));
+  D.brightfunded.availability.not_from_terms = { BR: "listed by a directory" };
+  fs.mkdirSync(path.join(dir, "context")); fs.writeFileSync(path.join(dir, "context", "firms.json"), JSON.stringify(D));
+  r = JSON.parse(require("child_process").execFileSync(process.execPath, ["-e", "process.stdout.write(JSON.stringify(require(process.argv[1]).tools.check_availability({ firm: 'brightfunded', country: 'BR' })))",
+    path.join(__dirname, "api", "troid.js")], { cwd: dir, encoding: "utf8" }));
+  ok("availability: a country only a third party lists never excludes, and says so", r.status === "not_excluded_in_record" && /third party/.test(r.not_in_terms) && /not read that in the firm's own documents/.test(r.not_in_terms)
+     && /not a statement/.test(r.detail), r);
+  fs.rmSync(dir, { recursive: true }); }
 r = T.check_availability({ firm: "crypto_fund_trader", country: "US" });
 ok("availability: CFT excludes US from MT5 only", r.status === "platform_excluded", r);
 r = T.check_availability({ firm: "bitfunded", country: "FR" });
