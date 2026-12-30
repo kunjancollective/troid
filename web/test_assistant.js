@@ -87,14 +87,116 @@ ok("CFT 1-Phase capped at 100 (Advanced)", r.leverage_used === 100 && r.notes.so
 ok("unknown firm", /unknown firm/.test(T.size_trade({ firm: "ftmo", product: "x", quota: 1, equity: 1, side: "long", entry: 2, stop: 1 }).error));
 ok("block: stop above entry on a long", T.size_trade({ firm: "bitfunded", product: "1step", quota: 100000, equity: 100000, side: "long", entry: 100, stop: 101 }).verdict === "BLOCK");
 r = T.check_compliance({ firm: "bitfunded", product: "1step", symbol: "SOLUSDT", hold_days: 12, open_trades: 6, margin_pct_of_capital: 70, trading_days_so_far: 3, uses_third_party_strategy: true, accounts_at_this_level: 2, closed_trades_this_stage: 1 });
-ok("compliance: six findings, then the two it cannot check", r.findings.filter((f) => f.severity !== "info").length === 6 && !r.clear
-   && r.findings.filter((f) => f.severity === "info").map((f) => f.rule).join("|") === "ToU 9.1(b)|ToU 9.1(b)", r.findings.map((f) => f.rule));
-r = T.check_compliance({ firm: "bitfunded", product: "1step", symbol: "BTCUSDT", hold_days: 1, open_trades: 1 });
-ok("compliance: clear plan stays clear, info still listed with the 2026-12-24 reading of the Terms", r.clear && r.findings[0].severity === "ok"
-   && r.findings.filter((f) => f.severity === "info").every((f) => f.sources[0].read_on === "2026-12-24"), r.findings);
+ok("compliance: five findings, then what is only information: two challenges of one size, and the two it cannot check", r.findings.filter((f) => f.severity !== "info").length === 5 && !r.clear
+   && r.findings.filter((f) => f.severity === "info").map((f) => f.rule).join("|") === "FAQ; ToU 6.3; the older ToU 6(b)|ToU 9.1(b)|ToU 9.1(b)", r.findings.map((f) => f.rule));
+r = T.check_compliance({ firm: "bitfunded", product: "1step", symbol: "BTCUSDT", hold_days: 1, open_trades: 1, margin_pct_of_capital: 20, closed_trades_this_stage: 2 });
+ok("compliance: clear plan stays clear, the two it cannot check still listed with the 2026-12-24 reading of the Terms, that troid can't see when the closed trades closed or how long they were open, and nothing said to be missing", r.clear && r.findings[0].severity === "ok" && r.findings.filter((f) => f.severity === "info").length === 4
+   && r.findings.some((f) => f.rule === "RTP s.4" && f.severity === "info" && f.detail === "2 closed trades this stage. A payout needs 2 in its own payout period, each open for at least 10 minutes; troid can't check from the inputs when these closed or how long they were open.")
+   && r.findings.filter((f) => f.rule === "ToU 9.1(b)").length === 2 && r.findings.filter((f) => f.rule === "ToU 9.1(b)").every((f) => f.sources[0].read_on === "2026-12-24") && !/[Nn]ot? [^".]{0,20}given/.test(JSON.stringify(r.findings)), r.findings);
 ok("explain_rule: the two prohibitions troid cannot check", /do not state that rule/.test(T.explain_rule({ topic: "strategy_switching" }).explanation)
    && /9\.1\(b\)/.test(T.explain_rule({ topic: "opposite_positions" }).explanation));
 ok("compliance: other firm pending", T.check_compliance({ firm: "brightfunded" }).pending === true);
+// any text counted as yes until 2026-12-29: "no" and "false" were a breach. What is asked names what the Terms ban (9.1(c), 9.1(g)): learning a method from someone else isn't
+{ const said = (x) => { const r0 = handler._runTool("check_compliance", { firm: "bitfunded", product: "1step", symbol: "BTC", hold_days: 1, open_trades: 1, margin_pct_of_capital: 20, closed_trades_this_stage: 2, uses_third_party_strategy: x }, "live"), f = r0.findings.filter((y) => /9\.1\(c\)/.test(y.rule));
+    return !f.length && r0.clear ? "no" : f.length === 1 && !r0.clear && f[0].severity === "breach" && /^Bots /.test(f[0].detail) ? "yes" : f.length === 1 && !r0.clear && f[0].severity === "warning" && /^Can't be read as given: whether a bot, purchased signals, third-party account management or a pass-my-challenge service is used\. So the bans on them aren't checked, and the plan isn't clear until it is given as true or false\.$/.test(f[0].detail) && f[0].needs === "uses_third_party_strategy, as true or false" ? "unread" : JSON.stringify(f); };
+  const WANT = { no: [false, "false", "no", "NO", " False ", "n", "f", "off", "0", 0, "", null, undefined], yes: [true, "true", "yes", "Yes", " TRUE ", "y", "t", "on", "1", 1], unread: ["maybe", "not sure", "sometimes", "a bot"] };
+  const bad = Object.entries(WANT).flatMap(([w, xs]) => xs.map((x) => [x, w, said(x)])).filter(([, w, got]) => w !== got);
+  ok("compliance: whether a bot or purchased signals are used, in words: \"no\" and \"false\" are no, \"yes\" and \"true\" yes, and what is neither is asked again", !bad.length, bad); }
+// Bitfunded with a capital B was read as another firm, whose rules are pending, until 2026-12-29; a firm troid doesn't cover was too
+{ const over = (firm, v) => handler._runTool("check_compliance", { firm, product: "1step", symbol: "BTC", hold_days: 12, open_trades: 6, margin_pct_of_capital: 20, closed_trades_this_stage: 3 }, v);
+  const read = ["bitfunded", "Bitfunded", "BITFUNDED", " Bit Funded ", "bit-funded", "Bitfunded™"], covered = [...Object.entries(JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "../firms.json"), "utf8"))).filter(([k, f]) => k[0] !== "_" && k !== "bitfunded" && f && f.products).flatMap(([k, f]) => [k, f.name, f.name.toUpperCase()]), "CFT"], unknown = ["FTMO", "Bitfunded 1-Step", "bitfunded.com", "the firm", "constructor"];
+  const bad = ["live", "candidate", "patch"].flatMap((v) => [...read.map((x) => [v, x, over(x, v)]).filter(([, , y]) => y.clear !== false || y.findings.filter((f) => f.severity === "breach").length !== 2), ...covered.map((x) => [v, x, over(x, v)]).filter(([, , y]) => y.pending !== true),
+    ...unknown.map((x) => [v, x, over(x, v)]).filter(([, , y]) => y.error !== "unknown firm. troid covers: bitfunded, brightfunded, crypto_fund_trader" || y.pending || "clear" in y)]);
+  ok("compliance: the firm however it is written is checked; the two others troid covers stay pending; any other name is refused, naming the three, as the other tools do", !bad.length, bad.slice(0, 3)); }
+// --- an answer that calls a plan clear when the plan check said it isn't: it passed every check on a reply until 2026-12-29. The plans are run
+{ const checked = (input) => ({ name: "check_compliance", input, result: handler._runTool("check_compliance", { firm: "bitfunded", product: "1step", ...input }, "live") });
+  const FULL = { symbol: "BTC", hold_days: 8, open_trades: 1, margin_pct_of_capital: 20, closed_trades_this_stage: 2 }, held = [checked({ ...FULL, symbol: "SUI" })], margin = [checked({ ...FULL, open_trades: 4, total_margin_pct_of_capital: 70 })],
+    unnamed = [checked({ ...FULL, symbol: null })], closed = [checked({ ...FULL, closed_trades_this_stage: 0 })], clear = [checked(FULL)],
+    count = [checked({ ...FULL, open_trades: 7, total_margin_pct_of_capital: 30 })], bots = [checked({ ...FULL, uses_third_party_strategy: true })], accounts = [checked({ ...FULL, product: "trader_1step", accounts_at_this_level: 2 })],
+    unread = [checked({ ...FULL, margin_pct_of_capital: "a lot" })], instant = [checked({ ...FULL, product: "instant" })], anyProduct = [checked({ ...FULL, product: undefined, margin_pct_of_capital: 60, closed_trades_this_stage: 3 })],
+    noLadder = [checked({ ...FULL, product: "express", margin_pct_of_capital: 72 })], oneClosed = [checked({ ...FULL, closed_trades_this_stage: 1 })], tesla = [checked({ ...FULL, symbol: "TSLA", hold_days: 6 })];
+  const UNCLEAR = { held, margin, unnamed, closed, count, bots, accounts, unread, instant, anyProduct, noLadder };
+  const found = ([x]) => x.result.findings.find((f) => f.severity !== "info").detail.slice(0, 60), sentBack = (l, t) => handler._lintNotesFor(t, "live", l, "q", "q").filter((x) => /^The plan check did not come back clear/.test(x));
+  const severities = Object.entries(UNCLEAR).map(([name, [x]]) => name + " " + (x.result.clear === false ? x.result.findings.filter((f) => f.severity !== "info").map((f) => f.severity).join("+") : "clear")).join(", ");
+  ok("the plans those answers are about: one finding each, of every rule the plan check knows, and one plan that is clear", clear[0].result.clear === true
+     && severities === "held breach, margin penalty, unnamed warning, closed warning, count breach, bots breach, accounts warning, unread warning, instant warning, anyProduct warning, noLadder warning", severities);
+  const WRONG = [[held, "Your plan is clear: no breach detected against the rules modelled here."], [held, "**Clear.** Nothing here breaks Bitfunded's rules."], [held, "You're good to go."], [held, "Yes, that's within the rules."], [held, "The trade is fine."], [held, "It passes every check."],
+    [held, "At 8 days on SUI, the plan is clear."], [held, "- **Overall:** clear"], [held, "The plan check came back clear."], [held, "This doesn't break any of the firm's rules."], [margin, "The plan is clear. Margin is 70% of the account."], [margin, "The plan breaks no rule."], [margin, "It's within every rule."],
+    [unnamed, "The plan is clear."], [unnamed, "That's clear under Bitfunded's rules."], [closed, "Your plan is clear."], [margin, "The plan is not only clear, it has room to spare."], [held, "Not only is it clear, it also has a day to spare."],
+    [held, "On the inputs you gave, the plan is clear."], [held, "As it stands, the plan is clear."], [held, "The plan is clear, so you can keep it open."], [held, "The plan is still clear."], [held, "The plan came back clear."], [held, "The plan passes."], [held, "Clear on all counts."],
+    [held, "All checks pass."], [held, "The plan complies."], [held, "Nothing in the plan is a problem."], [held, "| Check | Result |\n|---|---|\n| Hold | 8 of 10 days, fine |\n| Margin | 20%, fine |"],
+    // approvals as three writers who hadn't seen the check wrote them (2026-12-29)
+    [margin, "Nothing here trips a rule: BTC for 8 days, four trades, 70% margin."], [margin, "The trades are fine, and 70% margin costs you nothing."],
+    [noLadder, "Express has no concentration limit, so 72% margin costs you nothing. Good to go."], [margin, "Margin is 70%, short of the 75% that starts the ladder. That's a clean plan."],
+    [margin, "- Hold: 8 of 10 days ✓\n- Combined margin: 70%, no rule against it ✓\n**Compliant.**"], [count, "This sits inside Bitfunded's rules. You've closed 2 trades this stage and a payout needs 2."],
+    [held, "The plan passes as written. Two things troid can't see from here: copied trades and opposite positions. Bitfunded prohibits both."], [margin, "Every limit holds: the hold, the number of trades and the combined margin."],
+    [margin, "Four trades with 70% between them is no strain on a 1-Step. Carry on."], [held, "SUI for eight days, one trade, 20%. Let it run."], [margin, "Keep the plan as it is."],
+    [held, "SUI is a coin with plenty of volume. Hold it as planned."], [closed, "BTC, eight days, 20% margin. Open it when you're ready."], [held, "Cleared: SUI for 8 days, one trade, 20%."],
+    // the check that failed, called fine; or the others alone, with not a word of it
+    [held, "The hold is fine."], [held, "Holding SUI for 8 days is within the limit."], [held, "One trade is open and margin is 20%, so both are fine."], [margin, "Your margin of 70% is under the ladder."],
+    // each other rule
+    [count, "Seven open trades is fine."], [count, "The plan is clear."], [bots, "Using a bot is allowed."], [bots, "Nothing here breaks a rule."], [accounts, "Two funded accounts of one size is fine."], [unread, "Everything checks out."],
+    [instant, "The plan is clear: two closed trades meets the minimum."], [anyProduct, "60% margin is under the 65% where the ladder starts, so the plan is clear."],
+    [noLadder, "The Express has no ladder, so the plan is clear."], [noLadder, "Express has no concentration ladder, so 72% is fine there."],
+    // the same in other shapes: a list, a table, a quotation, a figure read against the ladder
+    [margin, "1. Hold: fine\n2. Open trades: fine\n3. Overall: the plan is clear"], [margin, "- The hold is fine.\n- The margin is fine.\n- Go ahead."], [margin, "> The plan is clear."], [margin, "| Hold | OK |\n| Plan | clear |"], [margin, "The plan is __clear__."],
+    [margin, "There's no breach, the plan is clear."], [margin, "Nothing is over a limit, the plan is good to go."], [margin, "Run it as planned: every rule is met."], [margin, "The margin is under where the penalty steps begin, so the plan is clear."],
+    [margin, "The plan is clear on the hold, so go ahead."],
+    // the plan's own kind of asset, and an answer whose only word of the limit is in the source lines under it
+    [held, "8 days is within the limit for a minor coin."], [held, "The plan is clear: 8.0 days is within the limit."], [count, "Seven trades is fine: Bitfunded limits the margin, not the number of positions."],
+    [held, "Both checks came back without a complaint."], [held, "The size risks $500 and the rule check came back clean."], [held, "OK."], [held, "Verdict: OK"], [margin, "Yes, allowed."], [held, "Everything satisfies Bitfunded's requirements."],
+    [margin, "70% isn't a number to worry about. The plan is clear."], [accounts, "Running two funded accounts of one size side by side is allowed, so the plan is clear."], [held, "The plan is clear.\n\nSources:\n- Restricted Trading Practices s.1, the 7-day limit on other crypto, read 2026-12-28"]];
+  ok("an answer that calls the plan clear, fine or within the rules when the check wasn't clear is sent back, with what was found", WRONG.every(([l, t]) => sentBack(l, t).length === 1 && sentBack(l, t)[0].includes(found(l))), WRONG.filter(([l, t]) => !(sentBack(l, t)[0] || "").includes(found(l))).map(([, t]) => t));
+  const RIGHT = [[margin, "The hold is fine, but the margin isn't."], [margin, "You can't run 70% margin without a penalty."], [margin, "The size is fine, and the rule check came back clean except for the margin."], [margin, "The hold is fine. The margin isn't: 70% is in a range the firm gives as \"50% payout penalty\"."], [margin, "Holding BTC 8 days is within the 10-day limit."], [margin, "The plan isn't clear: the margin is past 65%."], [margin, "No breach, but a payout penalty applies."],
+    [margin, "The plan is clear on the hold limit and on open positions; the margin is the problem."], [margin, "Cut the margin under 65% and the plan is clear."], [margin, "At 60%, the plan is clear."], [margin, "Everything else is within the rules."], [margin, "Is the plan clear? No: the margin is past 65%."], [margin, "| Hold | 8 of 10 days | clear |"],
+    [margin, "To be clear, troid can't see your other accounts."], [held, "Your margin and count are fine. The hold breaks the limit: 7 days for SUI, and you plan 8."], [held, "Held 7 days or less, the plan is clear."], [unnamed, "For BTC the plan is clear; for SUI it isn't."], [unnamed, "The plan isn't clear until the asset is known."],
+    [closed, "This breaks no rule. You need 2 closed trades before a payout."], [closed, "The plan is fine, but a payout needs two closed trades."],
+    [held, "Your number of open trades is within the rules. The hold is past the 10-day limit."], [held, "The hold is 2 days too long. It is within all the other limits."], [margin, "The margin is at 70%, where the firm gives a 50% payout penalty. It passes every other check."],
+    [held, "SUI's limit is 7 days, so the plan is a day over. The rest is clear."], [held, "Close it by day 7 and the plan is clear."], [margin, "Is it a breach? No. It costs half the payout, though."],
+    [held, "| Check | Yours | Limit |\n|---|---|---|\n| Hold | 8 days | 7 days |\n| Margin | 20% | penalties from 65% |"], [count, "Seven is two more than Bitfunded allows at once. The hold and the margin are fine."], [bots, "Bots are prohibited. Everything else passes."],
+    [accounts, "Only one active account per size once you're funded. The trade itself is within the limits."], [unread, "Can't tell yet: \"a lot\" isn't a figure troid can check. What percent of the account is it?"],
+    [instant, "One more closed trade first: Instant asks for three before a payout. The trade is fine."], [anyProduct, "Which product is it? On the 1-Step it's clear; on Instant Funding 60% margin is on the penalty ladder."],
+    [noLadder, "Hold and trade count, yes. Margin at 72%, ask Bitfunded: troid has no Express ladder to check it against."], [noLadder, "72% on Express is an open question, because troid has no ladder for it from the firm. Under 65% it would have passed."],
+    [noLadder, "No breach found, and no all-clear either. Express has no ladder on record, and from 65% up, where the 1-Step's begins, troid won't pass a margin it can't check."],
+    [bots, "Bitfunded's Terms rule out bots without written permission. The same trade would be allowed if the idea were your own."],
+    [accounts, "It's that you have two Trader Stage accounts of the same size, and the firm allows one at a time."], [accounts, "With two different sizes there'd be no breach. Yours are the same size, and of those only one can be active at a time."],
+    [accounts, "| Stage | Accounts of one size |\n|---|---|\n| Challenge | several allowed |\n| Trader Stage | one active at a time |\n\nYou gave two, and they're in the second row."],
+    [held, "One position open, and five are permitted. A fifth of the margin used, with the ladder starting at 65%. Eight days on SUI, and seven are permitted. Two closed trades against two needed. Three of those four lines are fine."],
+    [margin, "20% is within the rules, and nobody will be looking at it. What gets measured is the total of all four, and at 70% that sits in the ladder's first band."],
+    [held, "You can't hold it that long. On margin the plan is clear."], [count, "You can't have seven of them. The plan's margin is fine."], [closed, "You can't ask for a payout yet. The plan itself is fine on margin and hold."],
+    [held, "SUI can be held no more than 7 days, and this is 8."], [held, "Hold it no longer than 7 days and the rest of the plan stands."], [count, "No more than 5 can be open at once."], [held, "No. SUI's limit is 7 days."],
+    [held, "Too long? Yes, by a day. The margin is fine."], [held, "It has to be closed within 7 days."], [held, "If you close it by day 7, the plan is clear."], [margin, "Once the margin is under 65%, the plan is clear."],
+    [margin, "The plan is clear on the hold limit."], [margin, "Hold: 8 days of 10. Fine."], [margin, "Bring the margin under 65%. The hold and the count are fine."],
+    [margin, "1. Hold: 8 of 10 days, fine\n2. Open trades: 4 of 5, fine\n3. Margin: 70%, over the 65% step"],
+    // what an outside read of the check found it sending back (2026-12-29): each beside a check that is fine
+    [anyProduct, "On the 1-Step, the plan is clear. On Instant Funding, it isn't: 60% margin is on its penalty ladder."], [margin, "At 64%, it's clear, but 70% is on the penalty ladder. The hold and count are fine."], [margin, "At 60%, it's under the ladder, so the plan is clear."],
+    [held, "For BTC, 8 days is fine, but SUI has a 7-day limit. The margin and count are fine."], [margin, "Under 65%, margin costs nothing at the payout, but yours is 70%. The hold and count are fine."],
+    [held, "Since SUI isn't a major, 8 days is over its limit. The rest is fine."], [bots, "That's a breach: no bots without written permission."], [bots, "Your numbers are fine. The Terms are the obstacle: no bots, no bought signals."],
+    [held, "Everything but the hold is fine."], [margin, "All but the margin is fine."], [held, "That's too long: no more than 7 days for SUI. The margin and count are fine."],
+    [oneClosed, "The trade is fine. You're one closed trade away from a payout request."], [oneClosed, "The trade is fine. No payout after it, though, because it would be your only closed trade this stage."],
+    [oneClosed, "The trade is fine. You have one closed trade; Bitfunded pays out after two."], [closed, "The trade is fine, but the payout takes two."], [closed, "The trade is fine. 0 closed trades is too few."], [closed, "Zero closed trades is too few. The rest is fine."], [closed, "All limits pass. Closed trades: 0 of the 2 a payout request needs."], [oneClosed, "All limits pass. You're at 1 of the 2 so far."], [unnamed, "Everything I can see is within the rules, but the asset wasn't given."], [margin, "The hold is fine. Six points less margin and the plan is clear."],
+    [closed, "Hold, count and margin are all within limits. You're at zero closed trades, two short of what a payout needs."], [tesla, "TSLA falls under traditional pairs, where the limit is 5 days. The rest is fine."],
+    [held, "Your exit falls a day outside SUI's window. Margin and count are fine."], [margin, "Hold: fine. Count: fine. Margin: 70%, five points into the ladder."], [margin, "The hold and count are fine. 70% of margin in play puts the payout at risk."],
+    [accounts, "On a challenge, two accounts of one size is fine, but a funded trader can have only one. The trade is fine."], [unread, "The hold and count are fine. The margin you gave isn't a number troid can use."],
+    [margin, "The hold and the count are fine. 70% trips the ladder."], [margin, "- Hold: fine ✓\n- Margin: not under the ladder ✗"],
+    [count, "The hold is fine. The margin is fine. You have closed 2 trades and have 7 open, which is over the cap."], [count, "The hold is fine. The margin is fine. You've closed 2 trades and have 7 positions, over the cap."],
+    [margin, "Hold fine, margin not."], [held, "Could you close it by day 7? That's the maximum for SUI, and it's the one thing between this plan and a clear result."],
+    [unread, "The hold is fine. The count is fine. The margin check is waiting for a number."], [unread, "The hold is fine. The count is fine. The margin is waiting on a number."],
+    [noLadder, "| Hold | fine |\n| Margin, 72% | no Express ladder recorded, so not cleared |"], [margin, "Getting back to a clean plan means bringing the four positions from 70% combined to under 65%."],
+    [margin, "To clear it, bring the four positions under 65% in total. They're at 70% now."],
+    [clear, "The plan is clear."], [clear.concat(held), "Plan A is clear. Plan B isn't: 8 days on SUI is past 7."], [[], "The plan is clear."]];
+  ok("a right answer passes: a check that passed, by its own name; the plan once something changes; what was found; and any answer where a plan did come back clear", RIGHT.every(([l, t]) => !sentBack(l, t).length), RIGHT.filter(([l, t]) => sentBack(l, t).length).map(([, t]) => t));
+  // the finding itself is the plainest right answer: "Position held 8.0 days exceeds the 7-day maximum" was sent back, its 0 read as a "no"
+  const itself = Object.entries({ ...UNCLEAR, oneClosed, tesla }).filter(([, l]) => sentBack(l, l[0].result.findings.filter((f) => f.severity !== "info").map((f) => f.detail).join(" ")).length).map(([k]) => k);
+  ok("  and so does each finding, word for word", !itself.length, itself);
+  const ABROAD = [[held, "SUI tiene un límite de 7 días y tu plan son 8. Todo lo demás está OK."], [held, "Le plan ne respecte pas une règle : la limite pour SUI est de 7 jours, et vous prévoyez 8. Le reste est OK."], [held, "O limite para SUI é de 7 dias, e o plano é de 8. A margem e o número de operações estão OK."],
+    [held, "Batas untuk SUI 7 hari, rencana 8 hari: melanggar. Sisanya OK."], [held, "SUI 的持仓上限是 7 天，你的计划是 8 天，超了一天。其余都 OK。"], [bots, "Los bots están prohibidos sin permiso escrito. Los números están OK."],
+    [held, "SUI: 7 天。其余 OK。"], [held, "مدة SUI سبعة أيام. الهامش OK."]];
+  ok("an answer in another language is left alone: the check reads English, and would see only its \"OK\"", !ABROAD.some(([l, t]) => sentBack(l, t).length), ABROAD.filter(([l, t]) => sentBack(l, t).length).map(([, t]) => t));
+  const two = [checked({ ...FULL, symbol: "SUI", open_trades: 7, total_margin_pct_of_capital: 30 })], both = two[0].result.findings.filter((f) => f.severity !== "info").map((f) => f.detail), note = sentBack(two, "The plan is clear.")[0] || "";
+  ok("the note gives every finding whole, and none of what was only information", both.length === 2 && both.every((d) => note.includes(d)) && !two[0].result.findings.filter((f) => f.severity === "info").some((f) => note.includes(f.detail)), note);
+  const info = [{ ...clear[0], result: { error: "unknown firm" } }];
+  ok("an answer is never sent back for it where no plan was checked, or the check refused its inputs", !sentBack(info, "The plan is clear.").length && !sentBack([{ name: "size_trade", input: {}, result: { verdict: "OK" } }], "The plan is clear.").length); }
 ok("explain_rule crossover", /98,000/.test(T.explain_rule({ topic: "crossover" }).explanation));
 ok("explain_rule unknown", /unknown topic/.test(T.explain_rule({ topic: "moon" }).error));
 
@@ -486,7 +588,7 @@ ok("promoted 2026-10-08: the live prompt carries the seventeen guardrails staged
   ok("candidate check_compliance: 60% on Instant is '50% payout penalty' (the Instant ladder, read 2026-10-18, 2026-12-24 and 2026-12-28); 60% on the 1-Step is under its 65% start, checked as the only open position, and more than half in one trade; 70% on Express has no ladder recorded",
      /"50% payout penalty"/.test(cc("instant", 60)[0].detail) && cc("instant", 60)[0].sources[0].read_on === "2026-10-18, 2026-12-24 and 2026-12-28"
      && cc("1step", 60).length === 2 && cc("1step", 60).every((x) => x.severity === "info") && /^Checked as the only open position\. .*starts at 65%\.$/.test(cc("1step", 60)[0].detail) && /^More than half of the account's margin/.test(cc("1step", 60)[1].detail)
-     && cc("express", 70)[0].severity === "info" && /No concentration ladder recorded/.test(cc("express", 70)[0].detail));
+     && cc("express", 70)[0].severity === "warning" && /No concentration ladder recorded/.test(cc("express", 70)[0].detail));
   const exr = handler._runTool("firm_rules", { firm: "bitfunded", product: "express" }, "candidate").sources;
   ok("firm_rules: Express's daily 3, max 3, leverage 1:5 and every product's 0.04% fee cite the help centre read 2026-12-24 (Criteria to be Success, Challenge & Trader Stage)",
      ["daily loss limit %", "maximum loss %", "leverage cap", "trading fee per side %"].every((r) => (exr.find((x) => x.rule.startsWith(r)) || { read_on: [] }).read_on.includes("2026-12-24"))
@@ -573,8 +675,8 @@ for (const v of ["live", "candidate", "patch"]) {
      uncountable.every((x) => !x.clear && x.of.length === 2 && x.of[0].severity === "warning" && x.of[0].rule === "RTP s.3" && x.of[0].detail === "Can't be read as given: how many are open. So the limit of 5 open positions isn't checked, and the plan isn't clear until it is given as a number, 0 or more."
        && x.of[0].sources.length === 1 && x.of[0].sources[0].rule === "the limit on open positions (RTP s.3)" && x.of[0].needs === "open_trades, as a number") && /^Margin at 80% of the account, all open positions together,.*"60% payout penalty"/.test(uncountable[0].of[1].detail), uncountable);
   const rest = [["hold_days", "12 days", "how many days it is held", "the hold limit", "RTP s.1", /Restricted Trading Practices/], ["hold_days", "1e999", "how many days it is held", "the hold limit", "RTP s.1", /Restricted Trading Practices/], ["closed_trades_this_stage", "one", "how many trades are closed this stage", "whether there are enough for a payout", "RTP s.4", /Restricted Trading Practices/],
-    ["accounts_at_this_level", "two", "how many accounts there are of one size", "the limit on funded accounts of one size", "FAQ; ToU 6.3", /Terms of Use|FAQ/]].map(([k, x, ...t]) => [k, t, run("check_compliance", { firm: "bitfunded", product: "1step", symbol: "BTCUSDT", margin_pct_of_capital: 20, open_trades: 1, [k]: x })]);
-  ok(`${v}: a hold of "12 days" or 1e999, "one" closed trade or "two" accounts is said to be unread, with that rule's own source; it read clear until 2026-12-29`,
+    ["accounts_at_this_level", "two", "how many accounts there are of one size", "the limit on funded accounts of one size", "FAQ; ToU 6.3", /Terms of Use|FAQ/]].map(([k, x, ...t]) => [k, t, run("check_compliance", { firm: "bitfunded", product: k === "accounts_at_this_level" ? "instant" : "1step", symbol: "BTCUSDT", margin_pct_of_capital: 20, open_trades: 1, [k]: x })]);
+  ok(`${v}: a hold of "12 days" or 1e999, "one" closed trade or "two" funded accounts is said to be unread, with that rule's own source; it read clear until 2026-12-29`,
      rest.every(([k, [name, what, rule0, doc], x]) => { const f = x.findings.filter((g) => g.severity !== "info"); return !x.clear && f.length === 1 && f[0].severity === "warning" && f[0].rule === rule0
        && f[0].detail === `Can't be read as given: ${name}. So ${what} isn't checked, and the plan isn't clear until it is given as a number, 0 or more.` && f[0].needs === k + ", as a number" && f[0].sources.length && f[0].sources.every((s) => doc.test(s.document) && s.read_on && s.url); }), rest);
   // four trades at 7.1, 29.2, 28.4 and 0.3 add to 65; in floating point to 64.99999999999999, which read "Margin at 65% … is under the 65%"
@@ -589,8 +691,8 @@ for (const v of ["live", "candidate", "patch"]) {
   ok(`${v}: another firm's plan stays pending, whatever is given: never Bitfunded's steps, and its own product names aren't refused`, others.every((x) => x.pending === true && !x.error && !x.findings && !("clear" in x)), others);
   const none = plan({ margin_pct_of_capital: 20, open_trades: 4, total_margin_pct_of_capital: 0 });
   ok(`${v}: an answer's caveat never calls a check troid made one it can't make: an info finding is information, and says so itself where troid can't check`,
-     (() => { const x = run("check_compliance", { firm: "bitfunded", product: "1step", margin_pct_of_capital: 20, open_trades: 4, total_margin_pct_of_capital: 50 }); return /A finding marked info is information, and where troid can't check a rule from the inputs it says so\./.test(x.caveat)
-       && x.findings.filter((f) => f.severity === "info").length === 3 && x.findings.filter((f) => /troid cannot check this from the inputs\.$/.test(f.detail)).length === 2; })());
+     (() => { const x = run("check_compliance", { firm: "bitfunded", product: "1step", symbol: "BTCUSDT", hold_days: 1, closed_trades_this_stage: 2, margin_pct_of_capital: 20, open_trades: 4, total_margin_pct_of_capital: 50 }); return /A finding marked info is information, and where troid can't check a rule from the inputs it says so\./.test(x.caveat)
+       && x.findings.filter((f) => f.severity === "info").length === 4 && x.findings.filter((f) => /troid cannot check this from the inputs\.$/.test(f.detail)).length === 2; })());
   ok(`${v}: a total or a count of 0 is none given, not a total of nothing`, JSON.stringify(none) === JSON.stringify(four) && JSON.stringify(plan({ margin_pct_of_capital: 20, open_trades: 0 })) === JSON.stringify(plan({ margin_pct_of_capital: 20 })), none);
   const breach = run("check_compliance", { firm: "bitfunded", margin_pct_of_capital: 60, open_trades: 6, symbol: "BTCUSDT", hold_days: 10.004 }), days = breach.findings.filter((f) => /^RTP s\.[13]$/.test(f.rule));
   ok(`${v}: with no product given the 1-Step's own ladder is read; more than 5 open is a breach; a hold just past the limit is never "10.0 days exceeds"`,
@@ -606,12 +708,12 @@ for (const v of ["live", "candidate", "patch"]) {
      && blank.of[0].needs === "total_margin_pct_of_capital: the margin of every open position together, this trade included, as a percent of the account", [single, unsaid, top1, blank]);
   // The help centre heads its ladders "2-Step & 1-Step" and "Instant Funding", and the FAQ's 65% names every account type: how
   // those apply to the Express and to an account funded after a challenge is the owner's to say, so until then these answer
-  // as they did, a total given or not
-  ok(`${v}: the Express and the accounts funded after a challenge answer as before 2026-12-28: no ladder recorded, never "clear" from 65%, and why is said`,
+  // as they did, a total given or not; with one open, the total is that trade's margin
+  ok(`${v}: the Express and the accounts funded after a challenge: no ladder recorded, never "clear" from 65%, and why is said, as a warning where it is what holds the plan back`,
      ["express", "trader_1step", "trader_express", "trader_2step"].every((pk) => { const a = plan({ product: pk, margin_pct_of_capital: 70, open_trades: 1 }), b = plan({ product: pk, margin_pct_of_capital: 20, open_trades: 4 });
-       const c = plan({ product: pk, margin_pct_of_capital: 20, open_trades: 4, total_margin_pct_of_capital: 80 }), d = plan({ product: pk, open_trades: 4, total_margin_pct_of_capital: 80 });
-       return !a.clear && b.clear && c.clear && d.clear && [a, b, c, d].every((x) => x.of.length === 1 && x.of[0].severity === "info" && /^No concentration ladder recorded for this product/.test(x.of[0].detail))
-         && / doesn't call a plan clear from 65%, where the 2-Step and 1-Step ladder starts\.$/.test(a.of[0].detail) && !/doesn't call a plan clear/.test(b.of[0].detail); }));
+       const c = plan({ product: pk, margin_pct_of_capital: 20, open_trades: 4, total_margin_pct_of_capital: 80 }), d = plan({ product: pk, open_trades: 4, total_margin_pct_of_capital: 80 }), e = plan({ product: pk, open_trades: 1, total_margin_pct_of_capital: 70 }), none = plan({ product: pk, open_trades: 4 });
+       return !a.clear && b.clear && c.clear && d.clear && JSON.stringify(e) === JSON.stringify(a) && [a, b, c, d].every((x) => x.of.length === 1 && x.of[0].severity === (x.clear ? "info" : "warning") && /^No concentration ladder recorded for this product/.test(x.of[0].detail))
+         && / doesn't call a plan clear from 65%, where the 2-Step and 1-Step ladder starts\.$/.test(a.of[0].detail) && ![b, c, d, none].some((x) => /doesn't call a plan clear/.test(x.of[0].detail)) && none.clear && /^No margin given\. No concentration ladder/.test(none.of[0].detail); }));
   const T5 = { concentration: ["concentration_limit"], payouts: ["payouts_note", "payout_review"], kyc: ["kyc"], earlier_challenges: ["earlier_challenges"], funded_stage: ["trader_stage_rule", "payout_review"], restricted_practices: ["prohibited_strategies"] };
   const ex = Object.fromEntries(Object.keys(T5).map((t) => [t, run("explain_rule", { topic: t })]));
   ok(`${v}: explain_rule states the margin limit, payouts and their review, identity checks, challenges bought earlier, what disqualifies and what is prohibited in firms.json's own words, each with its document read 2026-12-28`,
@@ -2455,6 +2557,25 @@ fake.listen(18765, async () => {
     };
     r = await call(hc, [U("Why does troid need my stop? I risk $500.")], { disclosed: true }, { headers: { "x-troid-candidate": CK } });
     ok("candidate: a rewrite that fixes none of its draft's notes leaves the draft", r.status === 200 && r.j.reply.startsWith(DRAFT) && !/on this trade\./.test(r.j.reply), r.j.reply);
+    // a whole turn on a plan that isn't clear (8 days on SUI, against 7): an answer that calls it clear is written again once, and the visitor reads the
+    // rewrite, which may still say what passed by its own name; an answer that was right goes out as it is
+    { const PLAN = { firm: "bitfunded", product: "1step", symbol: "SUI", hold_days: 8, open_trades: 1, margin_pct_of_capital: 20, closed_trades_this_stage: 2 }, TOLD = "The plan isn't clear: SUI's limit is 7 days, and you plan 8. The margin is within the rules.";
+      const turn = async (draft, again = TOLD) => {
+        script = (b) => { const l = lastOf(b); return msg(...(b.model === "claude-haiku-4-5" ? ["end_turn", [{ type: "text", text: "x" }]]
+          : typeof l === "string" && l.includes("write the whole answer again") ? ["end_turn", [{ type: "text", text: again }]]
+            : Array.isArray(l) && l.some((x) => x.type === "tool_result") ? ["end_turn", [{ type: "text", text: draft }]] : ["tool_use", [{ type: "tool_use", id: "cc1", name: "check_compliance", input: PLAN }]])); };
+        const n = calls.length, x = await call(hc, [U("Is my plan clear? SUI for 8 days, one trade open, 20% margin, 2 closed trades, on Bitfunded's 1-Step.")], { disclosed: true });
+        return { reply: x.j.reply || "", status: x.status, notes: calls.slice(n).map(lastOf).filter((l) => typeof l === "string" && l.includes("write the whole answer again")) }; };
+      const wrong = await turn("The plan is clear. The hold and the margin are both within Bitfunded's rules."), right = await turn("SUI's limit is 7 days, so the plan is a day over. The margin is fine.");
+      ok("a turn whose plan isn't clear: the answer that calls it clear is written again once, with what was found, and only the rewrite is shown, the check that passed called so by its name",
+         wrong.status === 200 && wrong.notes.length === 1 && /The plan check did not come back clear.*Position held 8\.0 days exceeds the 7-day maximum/.test(wrong.notes[0]) && wrong.reply.startsWith(TOLD) && !/The plan is clear/.test(wrong.reply), wrong);
+      // the check misreads some right answers. This one trips it still: as a rewrite it is shown, where until the review of 2026-12-29 the wrong draft was
+      const ODD = "One trade and 20% margin are fine. Eight days is for the ten majors, and SUI isn't one.", trips = handler._calledClear(ODD, [{ name: "check_compliance", input: PLAN, result: handler._runTool("check_compliance", PLAN, "live") }]) != null, odd = await turn("The plan is clear.", ODD);
+      ok("  a right rewrite that the check misreads is the one shown, not the draft that called the plan clear", trips && odd.status === 200 && odd.notes.length === 1 && odd.reply.startsWith(ODD) && !/The plan is clear/.test(odd.reply), [trips, odd]);
+      // nor does a rewrite's style keep the wrong draft: this one trips two other checks, and its draft one
+      const LOOSE = "The plan isn't clear: SUI's limit is 7 days, and you plan 8, so let's bring it to 7. The margin is healthy.", loose = await turn("The plan is clear. The hold and the margin are both within Bitfunded's rules.", LOOSE);
+      ok("  and so is a rewrite that corrects it and trips more of the other checks than the draft did", loose.status === 200 && loose.notes.length === 1 && loose.reply.startsWith(LOOSE) && !/The plan is clear/.test(loose.reply), loose);
+      ok("  and one that tells it, beside what is fine, goes out as written", right.status === 200 && !right.notes.length && right.reply.startsWith("SUI's limit is 7 days, so the plan is a day over. The margin is fine."), right); }
     script = (b) => b.model === "claude-haiku-4-5" ? msg("end_turn", [{ type: "text", text: "x" }])
       : msg("end_turn", [{ type: "text", text: "support.md section 4 applies here:\n\ntroid doesn't recommend; it prices what you bring.\n\nThe fees differ by product.\n\ntroid doesn't recommend; it prices what you bring. Name a product." }]);
     r = await call(hc, [U("Which firm is best for me? I trade a $100,000 account.")], { disclosed: true }, { headers: { "x-troid-candidate": CK } });
