@@ -92,6 +92,10 @@ Bitfunded rewrote its Terms on 2026-12-08 (read 2026-12-24): every older clause 
   blocks, was added to the handoff and stays. `test_levels.py` (run by `tests.yml`) makes `levels_test.py`'s hunts, bounces and
   breaks again from it, and holds it to a second reading of every definition: change a definition in both, and that is a new
   test, not a fix. No page of the site shows the studies; these files can be read in the public repository.
+  `DESIGN.md` is the full rules of the daily studies, fixed on 2026-12-30 before any run: `study.py` is the rules, `study_test.py`
+  the test, and `test_study.py` holds both to the words. The test runs on 2021 to 2024 once the owner has said so; its `load()`
+  returns no later bar. 2025 and 2026 are opened at most once, as `DESIGN.md` says, on the owner's written word. A rule changed
+  after a run is a new version, and every idea tried is a line in `IDEAS.csv`: its length sets how high question 1's bar is.
 - `.github/workflows/` — `shadow.yml` is the daily loop (16:20 UTC, commits the diff, only on `RESULT: 0 failed`);
   `tests.yml` runs every page and tool test (`web/test_*`, `backtest/test_shadow2.py`, `phone_check.py`) on every pull
   request and fails on a test file it does not list;

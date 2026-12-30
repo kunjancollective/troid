@@ -59,6 +59,7 @@ jobs:
         shell: bash
         run: |
           PY="backtest/test_shadow2.py backtest/phone_check.py backtest/studies/test_levels.py
+              backtest/studies/test_study.py
               web/test_audit_line.py web/test_calendar_fetch.py web/test_calendar_page.py web/test_chat_page.py
               web/test_risk.py
               web/test_compare_static.py web/test_desk.py web/test_desk_aff.py web/test_desk_links.py

@@ -2,6 +2,11 @@
 
 MEASURED, exploratory, 2026-12-24. Run from the repo root; the rules are fixed at the top of each script. 4h bars, api.binance.us, no volume.
 
+**The "random" rows on this page are not a fair comparison** (found on 2026-12-30). Their stops were carried over in per cent of the price, so on
+wilder days they are tighter than the setup's own, and a few were short on the day TRX or XRP came back to the exchange. They lost more than chance does.
+Against a fair one, none of the five setups at named levels can be told from chance: `DESIGN.md`, "What was wrong with the first tests' random
+entries". Every other row stands. The tests also left out each trade whose stop was within 0.2% of its entry.
+
 ```
 A sweep, all                 n=16216 mean=-0.081R CI[-0.110,-0.051] win=48%
 B sweep with trend           n= 5757 mean=-0.042R CI[-0.087,+0.002] win=49%
