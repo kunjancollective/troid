@@ -552,6 +552,7 @@
  "firm.products.h": "The other products troid holds",
  "firm.products.p": "The limits of each other {firm} product troid's desk sizes. A figure troid holds without a source recorded for that product is held back until one is.",
  "firm.products.held": "held: source not yet recorded",
+ "firm.products.unstated": "Not stated for this product in {firm}'s documents, read {dates}: {source}.",
  "firm.more.h": "More of {firm}'s rules",
  "firm.more.trader_stage": "Funded stage",
  "firm.more.margin": "Margin limit",

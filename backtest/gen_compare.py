@@ -690,7 +690,8 @@ render();
 # only with a source recorded for that product (the compare product may use the firm-wide one, as its column does); the
 # funded stage and countries; the conflicts between the firm's documents; the rule changes troid logged.
 PRODUCT_FIELDS = [("daily_pct", "row_daily_loss", "%"), ("max_pct", "row_max_loss", "%"), ("target_pct", "row_target", "%"),
-                  ("min_days", "row_min_days", ""), ("max_leverage", "row_leverage_cap", "×"), ("split", "row_split", "")]
+                  ("min_days", "row_min_days", ""), ("max_leverage", "row_leverage_cap", "×"), ("split", "row_split", ""),
+                  ("refund", "row_refund", "")]
 
 
 def firm_read(f):
@@ -701,7 +702,8 @@ def firm_read(f):
 def product_rows(k, f, T):
     """Each other product troid's desk sizes for the firm (calc.products; the compare product is the rules section's),
     its limits as rows with their provenance lines. A figure needs a source recorded for that product: the firm-wide
-    one would credit one product's source to another."""
+    one would credit one product's source to another. A rule the firm's documents give for its other products and not for
+    this one is a null in firms.json with the documents troid read for it: its row says pending, and where troid looked."""
     K_ = _Kit(T)
     cp = f["compare_product"].get("key")
     h = ""
@@ -712,10 +714,13 @@ def product_rows(k, f, T):
         d = {"name": f["name"], "label": T.data(meta.get("label") or pk), "p": {}, "prov": {}, "pt": {}}
         rows = ""
         for x, lab, unit in PRODUCT_FIELDS:
-            val = vals.get(x)
+            val, c = vals.get(x), cite(f, x, pk, fallback=False)
+            if x in vals and val is None and c:
+                rows += K_.row(K_.J[lab], K_.P, '<div class="pv">' + T("firm.products.unstated", firm=K_.esc(f["name"]), source=K_.esc(c["c"]),
+                                                                       dates=K_.andj(c["o"])) + '</div>')
+                continue
             if not isinstance(val, (int, float, str)) or isinstance(val, bool) or val == "":
                 continue
-            c = cite(f, x, pk, fallback=False)
             if c is None:
                 rows += K_.row(K_.J[lab], '<span class="pend">' + T("firm.products.held") + '</span>')
                 continue
@@ -807,12 +812,14 @@ def steps_html(f, T):
         return ""
     K_, cols, none = _Kit(T), [], []
     for pk, meta in ((f.get("calc") or {}).get("products") or {}).items():
-        label = html.escape(T.data(meta.get("label") or pk))
+        label = re.sub(r" · S\d$", "", html.escape(T.data(meta.get("label") or pk)))   # a challenge's stages share its ladder: name it once
         steps = ladder.get(pk)
         if not isinstance(steps, list):
-            none.append(f'<bdi>{label.replace(" · ", " ")}</bdi>')      # "Funded after 1-Step", as a sentence reads it
+            name = f'<bdi>{label.replace(" · ", " ")}</bdi>'      # "Funded after 1-Step", as a sentence reads it
+            if name not in none:
+                none.append(name)
             continue
-        label = "<bdi>" + re.sub(r" · S\d$", "", label) + "</bdi>"   # a challenge's stages share its ladder: name it once
+        label = f"<bdi>{label}</bdi>"
         col = next((c for c in cols if c[0] == steps), None)
         if col is None:
             cols.append((steps, [label]))

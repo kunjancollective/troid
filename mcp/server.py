@@ -36,6 +36,14 @@ PROFILES = {
                  "target": 8.0,  "min_days": 0},
     "2step_s2": {"name": "Bitfunded 2-Step Stage 2","daily": 5.0, "maxloss": 8.0,
                  "target": 5.0,  "min_days": 0},
+    # Flex is on Bitfunded's home page alone (Challenge Plans, read 2026-12-29): the Terms, the FAQ and the help centre don't
+    # name it. No document gives its profit split, whether its fee is refunded or which margin steps apply.
+    "flex_s1":  {"name": "Bitfunded Flex Stage 1", "daily": 4.0, "maxloss": 4.0,
+                 "target": 4.0,  "min_days": 0,
+                 "_note": "Daily and max are the SAME size, in both stages and once funded. Crossover is the "
+                          "starting balance: both ceilings bind from the first dollar lost, as on the Express."},
+    "flex_s2":  {"name": "Bitfunded Flex Stage 2", "daily": 4.0, "maxloss": 4.0,
+                 "target": 8.0,  "min_days": 0},
     # Trader Stage (funded) limits by path: help centre, Challenge & Trader Stage (read 2026-09-23 via the
     # owner's research session). 80% split and 1:5 leverage on each; what disqualifies: explain_rule, funded_stage.
     "trader_1step":   {"name": "Bitfunded Trader Stage after the 1-Step", "daily": 4.0, "maxloss": 6.0,
@@ -44,6 +52,8 @@ PROFILES = {
                        "target": 0.0, "min_days": 0},
     "trader_2step":   {"name": "Bitfunded Trader Stage after the 2-Step", "daily": 5.0, "maxloss": 8.0,
                        "target": 0.0, "min_days": 0},
+    "trader_flex":    {"name": "Bitfunded Trader Stage after Flex", "daily": 4.0, "maxloss": 4.0,
+                       "target": 0.0, "min_days": 0},       # its limits are the home page's too; no split stated
     "instant":  {"name": "Bitfunded Instant Funding", "daily": 3.0, "maxloss": 6.0,
                  "target": 0.0,  "min_days": 0,
                  "_note": "Confirmed from Bitfunded blog 2026-08-28: 3% daily, 6% static, no target, "
@@ -482,9 +492,9 @@ def _priced(x, d, far, *given):
 def _ladder(profile):
     """The margin steps troid checks a profile against, and whether troid has recorded them as that profile's own.
     The firm's page heads one ladder "2-Step & 1-Step" and one "Instant Funding". troid hasn't recorded which one applies
-    to the Express, or to an account funded after a challenge (its owner's to settle, asked 2026-12-28), so there it goes
-    on checking one trade's margin against the 2-Step & 1-Step's, and says so."""
-    return (PENALTY_LADDER_IF if profile == "instant" else PENALTY_LADDER), not (profile == "express" or profile.startswith("trader_"))
+    to the Express, or to an account funded after a challenge (its owner's to settle, asked 2026-12-28), and no document
+    says which applies to Flex, so there it goes on checking one trade's margin against the 2-Step & 1-Step's, and says so."""
+    return (PENALTY_LADDER_IF if profile == "instant" else PENALTY_LADDER), not (profile == "express" or profile.startswith(("flex_", "trader_")))
 
 
 def _budgets(quota, equity, day_start, prof):
@@ -523,7 +533,7 @@ def check_budget(quota: float, equity: float, day_start_balance: float,
     crossover equity the static max loss governs and the advertised daily limit is
     irrelevant.
 
-    profile: 1step | 2step_s1 | 2step_s2 | express | instant | trader_1step | trader_express | trader_2step
+    profile: 1step | 2step_s1 | 2step_s2 | flex_s1 | flex_s2 | express | instant | trader_1step | trader_express | trader_2step | trader_flex
     """
     if profile not in PROFILES:
         return {"error": f"unknown profile. options: {', '.join(PROFILES)}"}
@@ -921,6 +931,12 @@ def check_compliance(hold_days: float = NoDays(0), open_trades: int = 0,
     findings = findings or [{"severity": "ok", "rule": "—",
                              "detail": "No breach detected against the rules modelled here."}]
     findings += counts
+    # The firm's page names the 2-Step, the 1-Step and Instant above these limits, and Flex nowhere (ask troid says it in the same words)
+    if profile.startswith("flex_") or profile.endswith("_flex"):
+        findings.append({"severity": "info", "rule": "RTP (Flex)",
+            "detail": "Bitfunded's page of restricted practices names the 2-Step, the 1-Step and Instant, not Flex (read 2026-12-28). "
+                      "troid checks a Flex plan against that page's limits on holding time, open positions and closed trades all the "
+                      "same, the stricter reading: ask Bitfunded in writing."})
     # Prohibited practices a trade plan cannot show: stated every time, as information.
     findings += [{"severity": "info", "rule": "ToU 9.1(b)",
                   "detail": "Copied, mirrored or coordinated trading is prohibited, between accounts, between "
@@ -1045,13 +1061,14 @@ def explain_rule(topic: str) -> dict:
       "funded_stage": "Trader Stage limits depend on the path (help centre, Challenge & Trader "
         "Stage): after the 1-Step 4% daily / 6% max, after the Express 3% / 3%, after the "
         "2-Step 5% / 8%, each with an 80% split; Instant 3% / 6% with a 60% split; leverage "
-        "1:5 on each. " + FIRM_RULES["trader_stage_rule"] + " " + FIRM_RULES["payout_review"],
+        "1:5 on each. After Flex 4% / 4%, leverage 1:5 (home page, Challenge Plans, read 2026-12-29); "
+        "its split is pending, since no document states it. " + FIRM_RULES["trader_stage_rule"] + " " + FIRM_RULES["payout_review"],
       "concentration": "Bitfunded counts margin across the whole account, not one trade at a time "
         "(Restricted Trading Practices s.3). " + FIRM_RULES["concentration_limit"] + " Another is "
         "four positions of 2,000 USDT each, open at once on a 10,000 USDT account: 80% (s.2). The page "
         "also warns against several highly correlated positions (s.2). It heads its penalty steps 2-Step & "
-        "1-Step and Instant Funding: which apply to the Express, or to an account funded after a challenge, "
-        "troid hasn't recorded. It doesn't define exposure; troid reads it as margin posted.",
+        "1-Step and Instant Funding: which apply to the Express, to Flex, or to an account funded after a "
+        "challenge, troid hasn't recorded. It doesn't define exposure; troid reads it as margin posted.",
       "payouts": "Bitfunded's payouts, by product. " + FIRM_RULES["payouts_note"] + " On Instant "
         "no single pair may make up 60% or more of the period's net profit: one that does brings a 50% "
         "penalty on the withdrawable profit. " + FIRM_RULES["payout_review"],
@@ -1123,8 +1140,9 @@ def list_profiles() -> dict:
                   "crossover_pct_of_quota": round(cross * 100, 2),
                   "room_before_max_loss_binds_pct": round((1 - cross) * 100, 2)}
     out["_note"] = ("Express is the tightest structure (3% daily, 3% maximum: its crossover is the starting "
-                    "balance), then Instant (3% daily), then the 1-Step (4%, 6%, the highest target). Sizing that "
-                    "clears a tighter structure clears a looser one on the same account.")
+                    "balance). Instant (3%, 6%) and Flex (4%, 4%: its crossover is the starting balance too) come next, "
+                    "neither tighter than the other in both limits, then the 1-Step (4%, 6%, the highest target). Sizing "
+                    "that clears a structure clears one no tighter in either limit, on the same account.")
     return out
 
 

@@ -72,7 +72,8 @@ python3 scripts/risk.py size --symbol BTCUSDT --side long \
     --entry 78000 --stop-atr 1.5 --atr 2000 --target-r 2
 ```
 
-Profiles: `1step`, `2step_s1`, `2step_s2`, `express`, `instant`, `trader`.
+Profiles: `1step`, `2step_s1`, `2step_s2`, `flex_s1`, `flex_s2`, `express`, `instant`, and the funded accounts
+`trader_1step`, `trader_express`, `trader_2step`, `trader_flex`.
 
 ## Three numbers worth knowing
 

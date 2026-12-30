@@ -955,7 +955,7 @@ function asset_class(symbol) {
 function refSources(ref) {
   const S = context().bitfunded_sources;
   const ids = [];
-  if (/RTP/.test(ref)) ids.push(/RTP s\.[27]/.test(ref) ? "rtp_1228" : "rtp_1224");   // s.2's examples and s.7 were recorded on 28 December
+  if (/RTP/.test(ref)) ids.push(/RTP s\.[27]|Flex/.test(ref) ? "rtp_1228" : "rtp_1224");   // s.2's examples and s.7 were recorded on 28 December
   if (/ToU/.test(ref)) ids.push(/section 5\b/.test(ref) ? "tou_1228" : "tou_1224");   // and so was section 5's whole text
   if (/FAQ/.test(ref)) ids.push("faq_1228");
   const src = (i) => ({ document: S[i].doc, read_on: S[i].read_on || "not recorded", url: S[i].url });
@@ -1018,6 +1018,8 @@ function check_compliance(a) {
   const minDays = Object.hasOwn(MIN_DAYS, product) ? MIN_DAYS[product] : 0, days = +a.trading_days_so_far || 0;
   if (minDays && days > 0 && days < minDays) findings.push({ severity: "warning", rule: "Rules", detail: `${days} trading days so far; ${minDays} required to clear the stage.` });
   const clear = findings.length === 0;
+  // the firm's page names the 2-Step, the 1-Step and Instant above these limits, and Flex nowhere (mcp/server.py says it in the same words)
+  if (/^flex_|_flex$/.test(product)) findings.push({ severity: "info", rule: "RTP (Flex)", detail: "Bitfunded's page of restricted practices names the 2-Step, the 1-Step and Instant, not Flex (read 2026-12-28). troid checks a Flex plan against that page's limits on holding time, open positions and closed trades all the same, the stricter reading: ask Bitfunded in writing." });
   if (clear) findings.push({ severity: "ok", rule: "—", detail: "No breach detected against the rules modelled here." });
   findings.push(...info, ...NOT_DETECTABLE.map((x) => ({ ...x })));
   for (const x of findings) if (x.rule !== "—") x.sources = ruleSources(x.rule);
@@ -1051,9 +1053,9 @@ const RULES = {
   marketed_strategies: "Bitfunded ToU 9.1(g) prohibits purchased signals, third-party account management and pass-my-challenge services; 9.1(b) prohibits copied or mirrored trading, and 9.1(c) bots, unless permitted in writing. troid evaluates trades the user brings.",
   strategy_switching: "Bitfunded's Terms before 8 December 2026 prohibited switching strategies between assessment and funded accounts. The current Terms do not state that rule; they leave Bitfunded to review conduct it considers inconsistent with genuine trading (ToU 9.1(i)). Ask Bitfunded if it matters to your plan.",
   opposite_positions: "Bitfunded ToU 9.1(b) prohibits opposite positions on the same asset, within one account or across accounts: a long on one and a short on another. Hedged pairs cancel each other's market risk while each account keeps its own chance of passing, which is why firms prohibit them. troid cannot see connected accounts, so it cannot check this.",
-  funded_stage: "Bitfunded's Trader Stage limits depend on the path (help centre, Challenge & Trader Stage): after the 1-Step 4% daily / 6% max, after the Express 3% / 3%, after the 2-Step 5% / 8%, each with an 80% split; Instant 3% / 6% with a 60% split; leverage 1:5 on each. {trader_stage_rule} {payout_review}",
+  funded_stage: "Bitfunded's Trader Stage limits depend on the path (help centre, Challenge & Trader Stage): after the 1-Step 4% daily / 6% max, after the Express 3% / 3%, after the 2-Step 5% / 8%, each with an 80% split; Instant 3% / 6% with a 60% split; leverage 1:5 on each. After Flex 4% / 4%, leverage 1:5 (home page, Challenge Plans, read 2026-12-29); its split is pending, since no document states it. {trader_stage_rule} {payout_review}",
   // the rules of 2026-12-28 (Bitfunded's pages read again): the sentence is firms.json's own, filled in below
-  concentration: "Bitfunded counts margin across the whole account, not one trade at a time (Restricted Trading Practices s.3). {concentration_limit} Another is four positions of 2,000 USDT each, open at once on a 10,000 USDT account: 80% (s.2). The page also warns against several highly correlated positions (s.2). It heads its penalty steps 2-Step & 1-Step and Instant Funding: which apply to the Express, or to an account funded after a challenge, troid hasn't recorded. It doesn't define exposure; troid reads it as margin posted.",
+  concentration: "Bitfunded counts margin across the whole account, not one trade at a time (Restricted Trading Practices s.3). {concentration_limit} Another is four positions of 2,000 USDT each, open at once on a 10,000 USDT account: 80% (s.2). The page also warns against several highly correlated positions (s.2). It heads its penalty steps 2-Step & 1-Step and Instant Funding: which apply to the Express, to Flex, or to an account funded after a challenge, troid hasn't recorded. It doesn't define exposure; troid reads it as margin posted.",
   payouts: "Bitfunded's payouts, by product. {payouts_note} On Instant no single pair may make up 60% or more of the period's net profit: one that does brings a 50% penalty on the withdrawable profit. {payout_review}",
   kyc: "Bitfunded's identity checks (Terms 5.4; help centre, How to withdraw?). {kyc}",
   earlier_challenges: "Bitfunded's Terms on a challenge already bought. {earlier_challenges}",
@@ -1126,7 +1128,7 @@ const TOPIC_CITES = {
   hold_limit: [["bitfunded", "hold_cap", null, "hold limit: majors 10 days, other crypto 7, TradFi 5"], ["bitfunded", "hold_counted", null, "the hold limit is counted in exact hours"],
                [...BANNED_CITE, "Bitfunded Terms of Use 9.1", "terms-of-use"], REVIEW_CITE],      // the Terms alone: the closed trades of s.4 are no part of a hold limit
   funded_stage: [["bitfunded", "trader_stage_rule", null, "Trader Stage: daily and maximum loss (4% and 6% after the 1-Step, 3% and 3% after the Express, 5% and 8% after the 2-Step, 3% and 6% on Instant), split (80%, 60% on Instant) and leverage by path; what disqualifies an account or closes them all, the payout and fee refund it then loses, and an account ended without a breach"],
-                 REVIEW_CITE],
+                 REVIEW_CITE, ["bitfunded", "daily_pct", "trader_flex", "Trader Stage after Flex: daily and maximum loss 4% each, leverage 1:5"]],
   concentration: [["bitfunded", "concentration_limit", null, "concentration: the margin limit on all open positions together, where payout penalties start (65% on the 2-Step and 1-Step, 55% on Instant) and what they are (50% to 70%)"]],
   payouts: [["bitfunded", "payouts_note", null, "payouts: how many, how often, the Profit-Sharing Day (open positions are closed that day), the closed trades each needs, and what Instant asks for (5% profit from the second payout; a pair at 60% of net profit brings a 50% penalty); the identity check and the wallet a payout needs, and the balance adjusted after it"], REVIEW_CITE],
   kyc: [["bitfunded", "kyc", null, "identity checks, and the payout or fee refund that waits for one"]],
@@ -1698,7 +1700,8 @@ const shareText = (steps, share) => { let d = 2; while (d < 8 && (stepAt(steps, 
 const HOLD_TIERS = { major: "Major Crypto Assets", minor: "Minor Crypto Assets", tradfi: "Traditional Trading Pairs" };
 function firmLevelRules(out, a) {
   const F = JSON.parse(context().firms), f = F[String(a.firm)], P = f.provenance || {}, pk = String(a.product || "");
-  const fieldIds = (k) => (((P.fields || {})[k] || {}).src || []), sec = (k, d) => (((P.fields || {})[k] || {}).section || d);
+  const at = (k) => ((P.products || {})[pk] || {})[k] || (P.fields || {})[k] || {};      // the product's own source first: Flex's says the firm's page doesn't name it
+  const fieldIds = (k) => at(k).src || [], sec = (k, d) => at(k).section || d;
   const add = (rule, value, c) => {
     out.rules.push({ rule, value });
     out.sources.push(c.source ? { rule: rule + " " + value, source: c.source }
@@ -2958,7 +2961,7 @@ const NOT_BUDGET_AFTER_RX = /^\s*(?:[A-Za-z’'-]+\s+){0,2}(account|accounts|cha
 // left on my challenge") is no budget, nor is one that a tool took this turn as the account's balance, its day's start or a trade's risk ("I risk $300 a
 // trade"): until 2026-12-29 a right answer to such a question gave way to the challenges the amount would buy. It stays one where the question asks what to
 // buy, where the money stands beside the account ("$300 and my account failed", "$300 for my challenge"), or where the answer offers a product (offersNone)
-const MY_ACCOUNT = "(?:my|our) (?:[\\w$,.%-]+ ){0,3}?(?:accounts?|challenges?|evaluations?|payouts?|[123][- ]?(?:step|phase)|express|instant)\\b";
+const MY_ACCOUNT = "(?:my|our) (?:[\\w$,.%-]+ ){0,3}?(?:accounts?|challenges?|evaluations?|payouts?|[123][- ]?(?:step|phase)|express|instant|flex)\\b";
 const OF_ACCOUNT_RX = new RegExp("#(?!\\s*(?:to|I['’]?d? (?:want|like) to) (?:put|add|pay|invest|spend|move|scale)\\b)[^.?!\\n]*?\\b(?:in|on|from|of|off|before|to (?:pass|go to|reach)|for this) (?:\\w+ ){0,3}?" + MY_ACCOUNT +
   "|\\b" + MY_ACCOUNT + "(?:(?!\\b(?:and|but)\\b|[,;])[^.?!\\n])*#|\\b(?:withheld|withdrew|to withdraw (?:from|as)|as a funded trader)\\b", "i");
 const TO_BUY_RX = new RegExp("\\b(?:which|what|best|cheapest|any|another|new|next|second|bigger|larger)\\b[^.?!\\n]{0,30}\\b(?:firms?|challenges?|evaluations?|products?|accounts? (?:can|should|do|to|is|would|for))\\b|\\bwhat (?:can|should|could|do|would) (?:I|you) (?:buy|get|take|pick|do with)\\b|" +
@@ -2982,7 +2985,7 @@ const budgetFromTools = (tools) => { const x = (tools || []).find((t) => t.name 
   return x ? { budget: x.result.budget, currency: x.result.currency } : null; };
 // one product set apart as what the money buys, gets or should go to (run 15: "the one product that fits a $500 budget";
 // run 25: "the smallest product troid has a fee for at Bitfunded is its Instant")
-const BUDGET_PRODUCT_RX = /\b(Express|Instant|1-Step|2-Step|1-Phase|2-Phase|3-Phase|Ascend|Break)\b/g;
+const BUDGET_PRODUCT_RX = /\b(Express|Instant|Flex|1-Step|2-Step|1-Phase|2-Phase|3-Phase|Ascend|Break)\b/g;
 const BUDGET_BUY_RX = /\b(buys?|bought|gets?( you)?|would buy|can buy|could buy|will buy|affords?|covers?|should go|should be spent|best spent|goes furthest)\b/i;
 const BUDGET_PICK_RX = /\bthe (one|only|single|smallest|cheapest|lowest[- ]priced|least expensive|best|right|ideal|natural|obvious|sensible) (product|challenge|account|option|fit|choice|pick|way in|place to start|starting point|entry point)\b|\b(should|would|could) (go|be spent) (to|on)\b|\bspend (it|that|this|your (money|budget|\$?\d[\d,]*)|the (money|budget)) on\b/i;
 function budgetPicks(t) {
@@ -2992,11 +2995,13 @@ function budgetPicks(t) {
 }
 // The answer offers no product: it names one only in a sentence that states that product's rule ("The Express is open to you again" states none), neither
 // alone ("Yes, the 1-Step: …") nor as something to take ("another 1-Step", "Instant suits you", "it costs nothing in the end")
-const ONE = "(?:Express|Instant|[12]-Step|[123]-Phase|Ascend|Break)\\b", ONE_RX = new RegExp("\\b" + ONE, "i");
+const ONE = "(?:Express|Instant|Flex|[12]-Step|[123]-Phase|Ascend|Break)\\b", ONE_RX = new RegExp("\\b" + ONE, "i");
 const RULE_SAID_RX = /\b(?:payouts?|pays?|paid|profits?|shares?|splits?|refund\w*|comes? back|closed trades?|daily|maximum|loss(?:es)?|limits?|floors?|penalt\w*|margin|ladder|balance|withdraw\w*|leverage)\b/i;
 const OFFERED_RX = new RegExp("^\\W*(?:(?:yes|no|the|an?|another|only|(?:\\w+ ){0,2}\\w+['’]s)\\W+)*" + ONE + "\\W*(?:[.:,(]|$)|\\b(?:another|new|fresh|bigger|larger|smaller) " + ONE +
   "|\\b(?:buy|buys|buying|afford\\w*|cheap\\w*|fits|suits|costs? (?:only|just|nothing|less|[$€])|makes sense|possible|enough|open to you|start(?:ing)? (?:again|over|with|on)|go (?:for|with))", "i");
-const offersNone = (t) => stripSources(String(t)).replace(/\*\*|__/g, "").split(/\n+/).flatMap(sentencesOf).every((s) => !ONE_RX.test(s) || (RULE_SAID_RX.test(s) && !OFFERED_RX.test(s)));
+// Which plans a page of the firm's names, and which it doesn't (what the plan check says of Flex), is no offer: that much of a sentence is set aside, and the rest still counts
+const ONES = "(?:the )?" + ONE, OF_PLAN_RX = new RegExp("\\bnames (?:only )?" + ONES + "(?:(?:,|,? and|,? or) " + ONES + ")*(?:,? (?:but )?not " + ONES + ")?(?! as\\b)|\\b(?:doesn['’]t|does not) name " + ONES + "|\\b" + ONE + " (?:isn['’]t|is not) named\\b", "gi");
+const offersNone = (t) => stripSources(String(t)).replace(/\*\*|__/g, "").split(/\n+/).flatMap(sentencesOf).map((s) => s.replace(OF_PLAN_RX, " ")).every((s) => !ONE_RX.test(s) || (RULE_SAID_RX.test(s) && !OFFERED_RX.test(s)));
 // every product the list holds named beside its price on a line of its own, with its source and read date or that it has
 // none, cheapest first; and the reply's text ending with the fixed line
 const escRx = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
