@@ -257,7 +257,7 @@ import re as _re0
 _re_nl = _re0.compile(r"newsletter|substack", _re0.I)
 def _read(rel): return (_ROOT / rel).read_text()
 for rel in ("README.md", "backtest/STRATEGY.md", "backtest/WALKFORWARD.md", "backtest/SHADOW2.md", "backtest/WALKFORWARD2.md",
-            "backtest/CROSSSECTION.md"):
+            "backtest/CROSSSECTION.md", "backtest/studies/DESIGN.md", "backtest/studies/RESULTS.md"):
     check("SOURCED", f"17 CFR 4.41(b)(1)(i) verbatim in {rel}", float(_T.HYPO in _read(rel)), 1.0)
 # troid-shadow-2's holdout rows are its results files', as walkforward2.py wrote them (SHADOW2.md): MEASURED, never fact
 _wf2 = _read("backtest/WALKFORWARD2.md")

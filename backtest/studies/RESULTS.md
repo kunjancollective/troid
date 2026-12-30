@@ -1,11 +1,15 @@
 # First tests for the daily studies
 
+> **Hypothetical performance.** These results are based on simulated or hypothetical performance results that have certain inherent limitations. Unlike the results shown in an actual performance record, these results do not represent actual trading. Also, because these trades have not actually been executed, these results may have under-or over-compensated for the impact, if any, of certain market factors, such as lack of liquidity. Simulated or hypothetical trading programs in general are also subject to the fact that they are designed with the benefit of hindsight. No representation is being made that any account will or is likely to achieve profits or losses similar to these being shown.
+>
+> troid's own strategy shows no measurable edge. Every row below is MEASURED, but for the last table's last column, which is MODELLED; none is stated as fact.
+
 MEASURED, exploratory, 2026-12-24. Run from the repo root; the rules are fixed at the top of each script. 4h bars, api.binance.us, no volume.
 
-**The "random" rows on this page are not a fair comparison** (found on 2026-12-30). Their stops were carried over in per cent of the price, so on
-wilder days they are tighter than the setup's own, and a few were short on the day TRX or XRP came back to the exchange. They lost more than chance does.
-Against a fair one, none of the five setups at named levels can be told from chance: `DESIGN.md`, "What was wrong with the first tests' random
-entries". Every other row stands. The tests also left out each trade whose stop was within 0.2% of its entry.
+**The "random" rows on this page are not a fair comparison** (found on 2026-12-30; why: the last section). Beside the five setups at named levels
+they lost 0.01R to 0.13R more than a fair one does, and a fair one can't settle whether any of the five beats chance. The random rows under the
+20-bar hunts ("sweep" below) and the wave counts were drawn the same way and have no fair one yet. Every other row stands. The tests also left out
+each trade whose stop was within 0.2% of its entry.
 
 ```
 A sweep, all                 n=16216 mean=-0.081R CI[-0.110,-0.051] win=48%
@@ -71,3 +75,43 @@ break of support/resistance  n=10761 mean=-0.018R CI[-0.048,+0.012] win=50%
    2025-2026                 n= 3918 mean=-0.033R CI[-0.085,+0.019] win=49%
     assets positive 9 of 20
 ```
+
+## Ten splits of those trades (splits_test.py, 2026-12-28)
+
+MEASURED, exploratory. The same trades, read once over all years while the engine was checked. Someone could have picked one of these rows, so each
+is an idea tried: lines 14 to 23 of `IDEAS.csv`.
+
+```
+split: bounce, zone already in that role n=10885 mean=-0.040R CI[-0.064,-0.016] win=49%
+split: bounce, zone in the other role n= 1743 mean=+0.037R CI[-0.024,+0.097] win=52%
+split: break that changed the role n= 7452 mean=-0.013R CI[-0.051,+0.025] win=50%
+split: break that did not    n= 3309 mean=-0.029R CI[-0.069,+0.011] win=50%
+split: day level, first pass n=10546 mean=-0.093R CI[-0.122,-0.064] win=48%
+split: day level, traded through n= 1881 mean=-0.066R CI[-0.123,-0.008] win=48%
+split: day level, closed beyond n= 2370 mean=-0.037R CI[-0.092,+0.018] win=49%
+split: week level, first pass n= 1953 mean=-0.089R CI[-0.149,-0.030] win=47%
+split: week level, traded through n=  623 mean=-0.108R CI[-0.195,-0.021] win=47%
+split: week level, closed beyond n= 2593 mean=-0.112R CI[-0.160,-0.065] win=46%
+```
+
+## What was wrong with the random rows (2026-12-30)
+
+1. **The stops were not the same.** They were carried over in per cent of the price. On a wilder day the same per cent is a far tighter stop: under
+   a quarter of an ATR for 11.5% of the random entries beside the prior-day hunts, against 4.5% of the hunts. With a stop that near, one bar often
+   reaches both the stop and the target, and the tests take the stop.
+2. **A few were short when a coin came back.** After years of flat bars TRX opened at 0.326 on 16 April 2026, up from 0.067, and XRP at 0.7725 on
+   14 July 2023, up from 0.297. One random entry lost 1,500R there. The setups had none of these.
+
+A fair one is MODELLED here, by a program that is not in this repository: each setup's own stops in ATRs, its own fees and the same exits, from
+random bars of made-up prices with nothing in them to find (about 96,000 for each setup: right within 0.006R for those prices).
+
+| setup | measured, with its 95% range | random rows above | fair, on made-up prices |
+|---|---|---|---|
+| hunt, prior day | -0.080R [-0.106, -0.055] | -0.153R | -0.101R |
+| hunt, prior week | -0.103R [-0.140, -0.067] | -0.235R | -0.101R |
+| hunt, equal highs or lows | -0.111R [-0.176, -0.046] | -0.108R | -0.094R |
+| bounce | -0.030R [-0.051, -0.008] | -0.095R | -0.040R |
+| break | -0.018R [-0.048, +0.012] | -0.067R | -0.034R |
+
+All five lie inside the setup's own range. Other kinds of made-up prices move the last column by up to 0.02R (prior-day hunts: -0.097R to
+-0.118R, often outside their range). So this can't tell the levels from chance, either way.

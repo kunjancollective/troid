@@ -54,6 +54,7 @@ def look(e: L.Engine, did: list, btc: L.Engine, eth: L.Engine) -> dict:
     why = readable(B, i)
     if why:
         return dict(why=why)
+    did = did[-BACK:]                                                         # a caller may keep more than the six
     back = next((k for k in range(BACK) if did[-1 - k]), None)
     if back is None:
         return dict(why="nothing happened")
@@ -81,27 +82,27 @@ def look(e: L.Engine, did: list, btc: L.Engine, eth: L.Engine) -> dict:
 
 
 def parts(q: dict, did: list, levels: list, btc: L.Engine, eth: L.Engine) -> dict:
-    """1 agrees, -1 is against, 0 says nothing, None can't be read without volume. Red is the box from the stop to the price, green
-    the one from the price to TP1; what only touches a box's edge is in it."""
-    s, red, green = q["side"], sorted((q["stop"], q["price"])), sorted((q["price"], q["tp1"]))
+    """1 agrees, -1 is against, 0 says nothing, None can't be read without volume. The stop box runs from the stop to the price, the
+    target box from there to TP1; what only touches a box's edge is in it."""
+    s, stop_box, target_box = q["side"], sorted((q["stop"], q["price"])), sorted((q["price"], q["tp1"]))
     touches = lambda v, box: v["hi"] >= box[0] and v["lo"] <= box[1]
     inside = lambda v, box: box[0] <= v["price"] <= box[1]
     of = lambda kind: [v for v in levels if v["kind"] == kind]
     own = "support" if s > 0 else "resistance"
-    zone = any(v["event"] != "hunt" for v in q["events"]) or any(touches(v, red) for v in of(own))
+    zone = any(v["event"] != "hunt" for v in q["events"]) or any(touches(v, stop_box) for v in of(own))
     hunts = next((h for h in ([v for v in d if v["event"] == "hunt"] for d in reversed(did)) if h), [])
     ways = {v["direction"] for v in hunts}
     hunt = 0 if len(ways) != 1 else 1 if s in ways else -1
     aimed = any(v["kind"] == "liquidity" for v in q["aims"][0]["levels"])
-    behind = any(v["side"] == ("low" if s > 0 else "high") and v["taken"] is None and inside(v, red) for v in of("liquidity"))
+    behind = any(v["side"] == ("low" if s > 0 else "high") and v["taken"] is None and inside(v, stop_box) for v in of("liquidity"))
     majors = [L.shared(v, btc, eth)["shared"] for v in hunts] if hunt == 1 else []
     fib = of("fibonacci")
     leg = 0 if not fib else 1 if (fib[0]["leg"] == "up") == (s > 0) else -1
-    good = any((v["name"] == "bullish") == (s > 0) and touches(v, red) for v in of("order block"))
-    bad = any((v["name"] == "bullish") != (s > 0) and touches(v, green) for v in of("order block"))
+    good = any((v["name"] == "bullish") == (s > 0) and touches(v, stop_box) for v in of("order block"))
+    bad = any((v["name"] == "bullish") != (s > 0) and touches(v, target_box) for v in of("order block"))
     says = (int(zone), hunt, int(aimed) - int(behind),
             1 if "both" in majors else -1 if majors and set(majors) == {"neither"} else 0,
-            leg if any(inside(v, red if leg > 0 else green) for v in fib) else 0,
+            leg if any(inside(v, stop_box if leg > 0 else target_box) for v in fib) else 0,
             int(good) - int(bad), None, None)
     return dict(zip(PARTS, says))
 

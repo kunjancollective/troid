@@ -12,16 +12,16 @@ number,written,idea,bars,closed,average R after fees,95% from,95% to,where
 11,2026-12-28,Hunt of equal highs or lows,"2021 to 2026, 20 assets",1275,-0.111,-0.176,-0.046,RESULTS.md
 12,2026-12-28,Bounce off support or resistance,"2021 to 2026, 20 assets",12628,-0.030,-0.051,-0.008,RESULTS.md
 13,2026-12-28,Break of support or resistance,"2021 to 2026, 20 assets",10761,-0.018,-0.048,+0.012,RESULTS.md
-14,2026-12-28,Split of the trades above: bounces off a zone already in that role,"2021 to 2026, 20 assets",10885,-0.040,-0.064,-0.016,here only
-15,2026-12-28,Split of the trades above: bounces off a zone not yet in that role,"2021 to 2026, 20 assets",1743,+0.037,-0.024,+0.097,here only
-16,2026-12-28,Split of the trades above: breaks that changed the zone's role,"2021 to 2026, 20 assets",7452,-0.013,-0.051,+0.025,here only
-17,2026-12-28,Split of the trades above: breaks that did not,"2021 to 2026, 20 assets",3309,-0.029,-0.069,+0.011,here only
-18,2026-12-28,"Split of the trades above: day level, first pass","2021 to 2026, 20 assets",10546,-0.093,-0.122,-0.064,here only
-19,2026-12-28,"Split of the trades above: day level, traded through before","2021 to 2026, 20 assets",1881,-0.066,-0.123,-0.008,here only
-20,2026-12-28,"Split of the trades above: day level, closed beyond before","2021 to 2026, 20 assets",2370,-0.037,-0.092,+0.018,here only
-21,2026-12-28,"Split of the trades above: week level, first pass","2021 to 2026, 20 assets",1953,-0.089,-0.149,-0.030,here only
-22,2026-12-28,"Split of the trades above: week level, traded through before","2021 to 2026, 20 assets",623,-0.108,-0.195,-0.021,here only
-23,2026-12-28,"Split of the trades above: week level, closed beyond before","2021 to 2026, 20 assets",2593,-0.112,-0.160,-0.065,here only
+14,2026-12-28,Split of the trades above: bounces off a zone already in that role,"2021 to 2026, 20 assets",10885,-0.040,-0.064,-0.016,RESULTS.md
+15,2026-12-28,Split of the trades above: bounces off a zone not yet in that role,"2021 to 2026, 20 assets",1743,+0.037,-0.024,+0.097,RESULTS.md
+16,2026-12-28,Split of the trades above: breaks that changed the zone's role,"2021 to 2026, 20 assets",7452,-0.013,-0.051,+0.025,RESULTS.md
+17,2026-12-28,Split of the trades above: breaks that did not,"2021 to 2026, 20 assets",3309,-0.029,-0.069,+0.011,RESULTS.md
+18,2026-12-28,"Split of the trades above: day level, first pass","2021 to 2026, 20 assets",10546,-0.093,-0.122,-0.064,RESULTS.md
+19,2026-12-28,"Split of the trades above: day level, traded through before","2021 to 2026, 20 assets",1881,-0.066,-0.123,-0.008,RESULTS.md
+20,2026-12-28,"Split of the trades above: day level, closed beyond before","2021 to 2026, 20 assets",2370,-0.037,-0.092,+0.018,RESULTS.md
+21,2026-12-28,"Split of the trades above: week level, first pass","2021 to 2026, 20 assets",1953,-0.089,-0.149,-0.030,RESULTS.md
+22,2026-12-28,"Split of the trades above: week level, traded through before","2021 to 2026, 20 assets",623,-0.108,-0.195,-0.021,RESULTS.md
+23,2026-12-28,"Split of the trades above: week level, closed beyond before","2021 to 2026, 20 assets",2593,-0.112,-0.160,-0.065,RESULTS.md
 24,2026-12-30,The full rules,"2021 to 2024, 10 assets",,,,,not run yet
 25,2026-12-30,"The full rules, only: look at 00:00 UTC","2021 to 2024, 10 assets",,,,,not run yet
 26,2026-12-30,"The full rules, only: look at 04:00 UTC","2021 to 2024, 10 assets",,,,,not run yet
@@ -46,15 +46,21 @@ number,written,idea,bars,closed,average R after fees,95% from,95% to,where
 45,2026-12-30,"The full rules, only where it agrees: BTC and ETH","2021 to 2024, 10 assets",,,,,not run yet
 46,2026-12-30,"The full rules, only where it agrees: Fibonacci","2021 to 2024, 10 assets",,,,,not run yet
 47,2026-12-30,"The full rules, only where it agrees: order block","2021 to 2024, 10 assets",,,,,not run yet
-48,2026-12-30,Neighbour: swing of 2 bars,"2021 to 2024, 10 assets",,,,,not run yet
-49,2026-12-30,Neighbour: swing of 4 bars,"2021 to 2024, 10 assets",,,,,not run yet
-50,2026-12-30,Neighbour: zone width 0.33 ATR,"2021 to 2024, 10 assets",,,,,not run yet
-51,2026-12-30,Neighbour: zone width 0.67 ATR,"2021 to 2024, 10 assets",,,,,not run yet
-52,2026-12-30,Neighbour: both stops a third nearer,"2021 to 2024, 10 assets",,,,,not run yet
-53,2026-12-30,Neighbour: both stops a third farther,"2021 to 2024, 10 assets",,,,,not run yet
-54,2026-12-30,Neighbour: at most 28 bars,"2021 to 2024, 10 assets",,,,,not run yet
-55,2026-12-30,Neighbour: at most 56 bars,"2021 to 2024, 10 assets",,,,,not run yet
-56,2026-12-30,Neighbour: TP1 pays 0.67R or more,"2021 to 2024, 10 assets",,,,,not run yet
-57,2026-12-30,Neighbour: TP1 pays 1.33R or more,"2021 to 2024, 10 assets",,,,,not run yet
-58,2026-12-30,"Neighbour: starts at bar 2's open, whatever the price","2021 to 2024, 10 assets",,,,,not run yet
-59,2026-12-30,Neighbour: the stop stays where it was after TP1,"2021 to 2024, 10 assets",,,,,not run yet
+48,2026-12-30,"The full rules, only where it does not agree: support and resistance","2021 to 2024, 10 assets",,,,,not run yet
+49,2026-12-30,"The full rules, only where it does not agree: liquidity hunt","2021 to 2024, 10 assets",,,,,not run yet
+50,2026-12-30,"The full rules, only where it does not agree: liquidity levels","2021 to 2024, 10 assets",,,,,not run yet
+51,2026-12-30,"The full rules, only where it does not agree: BTC and ETH","2021 to 2024, 10 assets",,,,,not run yet
+52,2026-12-30,"The full rules, only where it does not agree: Fibonacci","2021 to 2024, 10 assets",,,,,not run yet
+53,2026-12-30,"The full rules, only where it does not agree: order block","2021 to 2024, 10 assets",,,,,not run yet
+54,2026-12-30,Neighbour: swing of 2 bars,"2021 to 2024, 10 assets",,,,,not run yet
+55,2026-12-30,Neighbour: swing of 4 bars,"2021 to 2024, 10 assets",,,,,not run yet
+56,2026-12-30,Neighbour: zones 1/3 ATR wide,"2021 to 2024, 10 assets",,,,,not run yet
+57,2026-12-30,Neighbour: zones 2/3 ATR wide,"2021 to 2024, 10 assets",,,,,not run yet
+58,2026-12-30,Neighbour: stops 1/15 and 1/3 ATR past their level,"2021 to 2024, 10 assets",,,,,not run yet
+59,2026-12-30,Neighbour: stops 2/15 and 2/3 ATR past their level,"2021 to 2024, 10 assets",,,,,not run yet
+60,2026-12-30,Neighbour: at most 28 bars,"2021 to 2024, 10 assets",,,,,not run yet
+61,2026-12-30,Neighbour: at most 56 bars,"2021 to 2024, 10 assets",,,,,not run yet
+62,2026-12-30,Neighbour: TP1 pays 2/3R or more,"2021 to 2024, 10 assets",,,,,not run yet
+63,2026-12-30,Neighbour: TP1 pays 4/3R or more,"2021 to 2024, 10 assets",,,,,not run yet
+64,2026-12-30,"Neighbour: starts at bar 2's open, whatever the price","2021 to 2024, 10 assets",,,,,not run yet
+65,2026-12-30,Neighbour: the stop stays where it was after TP1,"2021 to 2024, 10 assets",,,,,not run yet

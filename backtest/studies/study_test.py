@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """The test of the daily studies' rules, as DESIGN.md fixed it before any run. It prints everything, in a fixed order, whatever it says.
 
-  python backtest/studies/study_test.py --made-up 1 10          # the dry run: ten made-up markets with nothing in them to find
+  python backtest/studies/study_test.py --made-up 5101 5110     # the dry run: ten made-up markets with nothing in them to find
+  python backtest/studies/study_test.py --made-up 5101 5101 --near                                # the first again, with its neighbours
   python backtest/studies/study_test.py --history "<link>"      # the stored bars to 2024; the link is to the owner's word to run it
-  ... --save FILE                                               # every study and every wrong week too, to hold against a second program
+  ... --save FILE                                               # a new file: the figures the pages read, every study and every wrong week
 
 load() stops at the end of 2024: no bar of 2025 or later can be read from here.
 """
@@ -11,6 +12,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hashlib
 import json
 import math
 import random
@@ -40,11 +42,11 @@ KINDS = {"prior day": "a hunt of a day level", "prior week": "a hunt of a week l
          "bounce": "a bounce", "break": "a break"}             # by how the engine names the event
 LESS, MORE = 2 / 3, 4 / 3
 NEIGHBOURS = (("swing of 2 bars", dict(SWING=2)), ("swing of 4 bars", dict(SWING=4)),
-              ("zone width 0.33 ATR", dict(ZONE_ATR=L.ZONE_ATR * LESS)), ("zone width 0.67 ATR", dict(ZONE_ATR=L.ZONE_ATR * MORE)),
-              ("both stops a third nearer", dict(WICK_STOP_ATR=L.WICK_STOP_ATR * LESS, ZONE_STOP_ATR=L.ZONE_STOP_ATR * LESS)),
-              ("both stops a third farther", dict(WICK_STOP_ATR=L.WICK_STOP_ATR * MORE, ZONE_STOP_ATR=L.ZONE_STOP_ATR * MORE)),
+              ("zones 1/3 ATR wide", dict(ZONE_ATR=L.ZONE_ATR * LESS)), ("zones 2/3 ATR wide", dict(ZONE_ATR=L.ZONE_ATR * MORE)),
+              ("stops 1/15 and 1/3 ATR past their level", dict(WICK_STOP_ATR=L.WICK_STOP_ATR * LESS, ZONE_STOP_ATR=L.ZONE_STOP_ATR * LESS)),
+              ("stops 2/15 and 2/3 ATR past their level", dict(WICK_STOP_ATR=L.WICK_STOP_ATR * MORE, ZONE_STOP_ATR=L.ZONE_STOP_ATR * MORE)),
               ("at most 28 bars", dict(LIFE=28)), ("at most 56 bars", dict(LIFE=56)),
-              ("TP1 pays 0.67R or more", dict(MIN_PAYS=LESS)), ("TP1 pays 1.33R or more", dict(MIN_PAYS=MORE)),
+              ("TP1 pays 2/3R or more", dict(MIN_PAYS=LESS)), ("TP1 pays 4/3R or more", dict(MIN_PAYS=MORE)),
               ("starts at bar 2's open, whatever the price", dict(COMES_BACK=False)),
               ("the stop stays where it was after TP1", dict(STOP_MOVES=False)))
 OPEN = "the asset's last one was still open"
@@ -58,14 +60,14 @@ def load(asset: str) -> list:
         return [(int(r[0]), *map(float, r[1:])) for r in csv.reader(f) if len(r) == 5 and r[0].isdigit() and int(r[0]) < STOP]
 
 
-def made_up(seed: int, steps: int = 12) -> dict:
+def made_up(seed: int, steps: int = 12, stop: int = STOP) -> dict:
     """Ten made-up assets over the ten's own dates: random walks with changing volatility that share two thirds of each step, so no
     rule can have an edge. Each step's high and low come from their exact law: no price jumps a stop inside a bar."""
     first = {a: day(2021, 1, 1) for a in TEN} | dict(AVAX=day(2021, 11, 18), LINK=day(2022, 1, 14))
     g, out, p = random.Random(seed), {a: [] for a in TEN}, {a: math.log(100.0) for a in TEN}
     calm = v = math.log(0.035 / math.sqrt(6 * steps))
     shared, own = math.sqrt(0.67), math.sqrt(0.33)
-    for t in range(first["BTC"], STOP, L.BAR):
+    for t in range(first["BTC"], stop, L.BAR):
         v += 0.05 * (calm - v) + 0.12 * g.gauss(0, 1)
         s, at = math.exp(v), {a: [p[a]] * 3 for a in TEN}      # each asset's open, high and low so far, in logs
         for _ in range(steps):
@@ -92,6 +94,8 @@ def window(bars: list) -> tuple:
 def work(job) -> dict:
     asset, bars, btc, eth, change, weeks = job
     kept = [(m, k, getattr(m, k)) for k in change for m in (S, L) if hasattr(m, k)]
+    if len(kept) != len(change):
+        raise ValueError(f"not a setting of study.py or levels.py: {change}")
     for m, k, _ in kept:
         setattr(m, k, change[k])
     try:
@@ -193,25 +197,44 @@ def student(out: float, df: int) -> float:
     return (lo + hi) / 2
 
 
-def average(values: list, months: list, away: list | None = None) -> dict:
-    """The average and its 95% range. The studies of one calendar month are one group. away: the averages in the wrong weeks: where
-    they lie further apart than that allows, their spread is used instead."""
-    n, m, by = len(values), sum(values) / len(values), defaultdict(float)
-    for v, k in zip(values, months):
-        by[k] += v - m
+def figure(value: float, adds: list, months: list, away: list | None = None) -> dict:
+    """A figure and its 95% range. adds: what each study adds to it above or below its own average. The studies of one calendar month are
+    one group. away: the same figure in the wrong weeks: where those lie further apart than the months allow, their spread is used."""
+    by = defaultdict(float)
+    for x, k in zip(adds, months):
+        by[k] += x
     g = len(by)
     if g < 2:
-        return dict(n=n, months=g, mean=m, se=math.inf, lo=-math.inf, hi=math.inf)
-    se = math.sqrt(g / (g - 1) * sum(x * x for x in by.values())) / n
+        return dict(n=len(adds), months=g, mean=value, se=math.inf, lo=-math.inf, hi=math.inf)
+    se = math.sqrt(g / (g - 1) * sum(x * x for x in by.values()))
     if away and len(away) > 1:
         a = sum(away) / len(away)
         se = max(se, math.sqrt(sum((x - a) ** 2 for x in away) / (len(away) - 1)))
     w = student(0.025, g - 1) * se
-    return dict(n=n, months=g, mean=m, se=se, lo=m - w, hi=m + w)
+    return dict(n=len(adds), months=g, mean=value, se=se, lo=value - w, hi=value + w)
+
+
+def average(values: list, months: list, away: list | None = None) -> dict:
+    n, m = len(values), sum(values) / len(values)
+    return figure(m, [(v - m) / n for v in values], months, away)
+
+
+def difference(a: list, b: list, away: list | None = None) -> dict:
+    """The average of the studies a less that of the studies b."""
+    x, y = mean(a), mean(b)
+    return figure(x - y, [(net(q) - x) / len(a) for q in a] + [(y - net(q)) / len(b) for q in b], [q["month"] for q in a + b], away)
+
+
+def rise(qs: list, away: list | None = None) -> dict:
+    """R for each part more: the slope of the straight line through results against counts, by least squares."""
+    c, m = sum(q["count"] for q in qs) / len(qs), mean(qs)
+    wide = sum((q["count"] - c) ** 2 for q in qs)
+    b = sum((q["count"] - c) * (net(q) - m) for q in qs) / wide
+    return figure(b, [(q["count"] - c) * (net(q) - m - b * (q["count"] - c)) / wide for q in qs], [q["month"] for q in qs], away)
 
 
 def slope(n, c, cc, r, cr) -> float:
-    """R for each part more: the straight line through results against counts, by least squares."""
+    """The same slope from sums."""
     return (cr - c * r / n) / (cc - c * c / n)
 
 
@@ -220,7 +243,11 @@ def net(q) -> float:
 
 
 def mean(qs) -> float:
-    return sum(map(net, qs)) / len(qs)
+    return sum(map(net, qs)) / len(qs) if qs else math.nan          # nan is not above zero: no study, no yes
+
+
+def fees(qs) -> float:
+    return sum(q["fee"] for q in qs) / len(qs)
 
 
 def enough(qs: list) -> bool:
@@ -243,7 +270,9 @@ def gather(parts: list) -> dict:
                 w[r][0] += n
                 w[r][1] += x
         out["weeks"].append({r: (n, x / n) for r, (n, x) in w.items()})
-        out["slopes"].append(slope(*(sum(p["weeks"][k]["sums"][m] for p in parts) for m in range(5))))
+        n, c, cc, *rest = (sum(p["weeks"][k]["sums"][m] for p in parts) for m in range(5))
+        if n * cc > c * c:                                     # no slope where every count is the same
+            out["slopes"].append(slope(n, c, cc, *rest))
     return out
 
 
@@ -253,42 +282,46 @@ def away(res: dict, row: str) -> list:
 
 def judge(res: dict, near: list | None = None) -> dict:
     """The three questions, and the checks that can only turn the first answer from yes to no."""
-    closed, wrong = res["rows"]["all"], away(res, "all")
-    one = average([net(q) for q in closed], [q["month"] for q in closed], wrong)
+    rows = res["rows"]
+    closed, wrong = rows["all"], away(res, "all")
+    one, more = average([net(q) for q in closed], [q["month"] for q in closed], wrong), rise(closed, res["slopes"])
+    chance, level = sum(wrong) / len(wrong), sum(res["slopes"]) / len(res["slopes"])
     needs = student(0.05 / IDEAS, one["months"] - 1) * one["se"]
-    own = slope(len(closed), sum(q["count"] for q in closed), sum(q["count"] ** 2 for q in closed), sum(map(net, closed)),
-                sum(q["count"] * net(q) for q in closed))
-    assets = [mean(res["rows"][a]) for a in TEN if enough(res["rows"][a])]
-    checks = {f"above zero on two thirds of the {len(assets)} assets": sum(m > 0 for m in assets) >= 2 / 3 * len(assets),
+    assets = [mean(rows[a]) for a in TEN if enough(rows[a])]
+    checks = {f"above zero on two thirds of the {len(assets)} assets": 3 * sum(m > 0 for m in assets) >= 2 * len(assets),
               "above zero with any one year left out": all(mean([q for q in closed if q["year"] != y]) > 0
                                                             for y in {q["year"] for q in closed}),
+              "above zero on BTC, ETH and SOL together": mean([q for a in S.ORDER if a in TEN for q in rows[a]]) > 0,
+              "above zero in the 16:00 run": mean(rows["look at 16:00 UTC"]) > 0,
               "above zero without the studies that met a freak bar": mean([q for q in closed if not q["odd"]]) > 0}
     if near:
-        checks[f"above zero with two thirds of the {len(near)} neighbours"] = sum(a["mean"] > 0 for a in near) >= 2 / 3 * len(near)
-    beaten, steeper = sum(m >= one["mean"] for m in wrong), sum(b >= own for b in res["slopes"])
-    return dict(one=one, needs=needs, wrong=wrong, own=own, beaten=beaten, steeper=steeper, checks=checks,
-                yes=(one["mean"] > needs and all(checks.values()), beaten <= 1, own > 0 and steeper <= 1))
+        checks[f"above zero with two thirds of the {len(near)} neighbours"] = 3 * sum(a["mean"] > 0 for a in near) >= 2 * len(near)
+    return dict(one=one, more=more, needs=needs, chance=chance, level=level, checks=checks,
+                yes=(one["mean"] > needs and all(checks.values()), one["lo"] > chance, more["lo"] > max(0.0, level)))
 
 
 def label(j: dict) -> str:
-    """'positive so far' is not this program's to give: 2025 and 2026 must agree first."""
+    """'positive so far' is not this program's to give: 2025 and 2026 must agree first. "insufficient" is report()'s, before anything is
+    judged."""
     if j["yes"][0] and j["yes"][1]:
         return "positive on 2021 to 2024; 2025 and 2026 decide"
     return "no measured edge" + (", and it lost money after fees" if j["one"]["hi"] < 0 else "")
 
 
 # ---- the report ------------------------------------------------------------------------------------------------------
+def ranged(a: dict, wrong: list | None = None) -> str:
+    return f"{a['mean']:+.3f}R [{a['lo']:+.3f}, {a['hi']:+.3f}]" + (f"  wrong weeks {sum(wrong) / len(wrong):+.3f}R" if wrong else "")
+
+
 def line(name: str, qs: list, wrong: list | None = None, value=net) -> str:
     if not enough(qs):
         return f"{name:44s} n={len(qs):6d}  insufficient"
-    a = average([value(q) for q in qs], [q["month"] for q in qs], wrong)
-    return f"{name:44s} n={a['n']:6d}  {a['mean']:+.3f}R [{a['lo']:+.3f}, {a['hi']:+.3f}]" + (
-        f"  wrong weeks {sum(wrong) / len(wrong):+.3f}R" if wrong else "")
+    return f"{name:44s} n={len(qs):6d}  {ranged(average([value(q) for q in qs], [q['month'] for q in qs], wrong), wrong)}"
 
 
 def report(res: dict, near: list | None = None) -> str:
-    log, rows, why, out = res["log"], res["rows"], res["why"], []
-    closed, j, say, of, busy = rows["all"], judge(res, near), out.append, len(SHIFTS), why.pop(OPEN, 0)
+    log, rows, why, out = res["log"], res["rows"], Counter(res["why"]), []
+    closed, say, busy = rows["all"], out.append, why.pop(OPEN, 0)
     looks = sum(why.values())
     say(f"{looks:,} looks, and what each found:")
     for k, v in why.most_common():
@@ -300,47 +333,79 @@ def report(res: dict, near: list | None = None) -> str:
         total.update({k: w[k][0] for k in ways if k in w})
     for k in sorted(ways):
         say(f"  {k:62s} {ways[k] / len(log):6.1%}  wrong weeks {total[k] / sum(total.values()):6.1%}")
-    met = [q for q in closed if q["outcome"] != "expired"]
+    if not enough(closed):
+        return "\n".join(out + ["So: insufficient"])
+    j, met = judge(res, near), [q for q in closed if q["outcome"] != "expired"]
     came = average([float(q["outcome"] != "stopped") for q in met], [q["month"] for q in met])
     needed = sum(S.break_even(q["start"], q["stop"], q["tp1"]) for q in met) / len(met)
     say(f"  TP1 before the stop in {came['mean']:.1%} [{came['lo']:.1%}, {came['hi']:.1%}] of those that met either; from where they "
         f"started, {needed:.1%} needed")
-    one, yes = j["one"], lambda x: "YES" if x else "no"
-    say(f"\n1 money after fees?    {one['mean']:+.4f}R, 95% range [{one['lo']:+.4f}, {one['hi']:+.4f}]; "
-        f"a yes needs more than {j['needs']:+.4f}R ({IDEAS} ideas): {yes(one['mean'] > j['needs'])}")
-    for k, v in j["checks"].items():
+    say(f"  The fees are {fees(closed):.4f}R a study")
+    one, more, yes = j["one"], j["more"], lambda x: "YES" if x else "no"
+    say(f"\n1 money after fees?    {one['mean']:+.4f}R, 95% range [{one['lo']:+.4f}, {one['hi']:+.4f}]: {yes(j['yes'][0])}")
+    for k, v in {f"above {j['needs']:+.4f}R, the bar with {IDEAS} ideas": one["mean"] > j["needs"], **j["checks"]}.items():
         say(f"    {k}: {yes(v)}")
-    say(f"2 better than chance?  wrong weeks {sum(j['wrong']) / of:+.4f}R; {j['beaten']} of {of} do as well: {yes(j['yes'][1])}")
-    say(f"3 more agree, better?  {j['own']:+.4f}R for each part more; {j['steeper']} of {of} wrong weeks do as well: {yes(j['yes'][2])}")
+    say(f"2 better than chance?  the whole range above the wrong weeks' {j['chance']:+.4f}R: {yes(j['yes'][1])}")
+    say(f"3 more agree, better?  {more['mean']:+.4f}R for each part more, 95% range [{more['lo']:+.4f}, {more['hi']:+.4f}]; "
+        f"all of it above zero and above the wrong weeks' {j['level']:+.4f}R: {yes(j['yes'][2])}")
     say(f"So: {label(j)}\n")
+    say("Closed studies, their average R after fees and its 95% range. By luck alone about one range in twenty leaves its wrong weeks out.")
     for r in ("all", *ROWS):
-        if r in rows:
-            say(line(r, rows[r], away(res, r)))
+        say(line(r, rows[r], away(res, r)))
     for p in S.PARTS[:S.READ]:
         a, b = f"{p}: agrees", f"{p}: does not"
         for r in (a, b):
             say(line(r, rows[r], away(res, r)))
         if enough(rows[a]) and enough(rows[b]):
-            d, wrong = mean(rows[a]) - mean(rows[b]), [w[a][1] - w[b][1] for w in res["weeks"] if a in w and b in w]
-            say(f"  {'the difference':51s}  {d:+.3f}R; {sum(x >= d for x in wrong)} of {len(wrong)} wrong weeks do as well")
+            wrong = [w[a][1] - w[b][1] for w in res["weeks"] if a in w and b in w]
+            say(f"  {'the difference':51s}  {ranged(difference(rows[a], rows[b], wrong), wrong)}")
     say(line("counted from the look itself, all logged", log, away(res, "at once"), lambda q: q["once"] - q["fee"]))
     say(line("with twice the fees", closed, None, lambda q: q["gross"] - 2 * q["fee"]))
     say(line("without its five best", sorted(closed, key=net)[:-5]))
     for (name, _), a in zip(NEIGHBOURS, near or ()):
-        say(f"neighbour: {name:43s} n={a['n']:6d}  {a['mean']:+.3f}R [{a['lo']:+.3f}, {a['hi']:+.3f}]")
+        say(f"neighbour: {name:43s} n={a['n']:6d}  {ranged(a)}")
     return "\n".join(out)
 
 
 def ideas(res: dict, near: list) -> list:
-    """This test's lines for IDEAS.csv, in its order: the idea, its closed studies, their average and its 95% range."""
+    """This test's lines of IDEAS.csv, whole and in its order: each idea's closed studies, their average and its 95% range filled in."""
     named = [("The full rules", "all")] + [(f"The full rules, only: {r}", r) for r in ROWS if r.startswith(("look at", "made by", "count"))]
-    named += [(f"The full rules, only where it agrees: {p}", f"{p}: agrees") for p in S.PARTS[:S.READ]]
+    named += [(f"The full rules, only where it {w.replace('does not', 'does not agree')}: {p}", f"{p}: {w}")
+              for w in ("agrees", "does not") for p in S.PARTS[:S.READ]]
     out = []
     for name, r in named:
         qs = res["rows"].get(r, [])
         a = average([net(q) for q in qs], [q["month"] for q in qs], away(res, r)) if enough(qs) else None
         out.append((name, len(qs), *((f"{a[k]:+.3f}" for k in ("mean", "lo", "hi")) if a else ("insufficient", "", ""))))
-    return out + [(f"Neighbour: {name}", a["n"], *(f"{a[k]:+.3f}" for k in ("mean", "lo", "hi"))) for (name, _), a in zip(NEIGHBOURS, near)]
+    out += [(f"Neighbour: {name}", a["n"], *(f"{a[k]:+.3f}" for k in ("mean", "lo", "hi"))) for (name, _), a in zip(NEIGHBOURS, near)]
+    with open(HERE / "IDEAS.csv", newline="") as f:
+        was = {r["idea"]: r for r in csv.DictReader(f)}
+    return [(was[name]["number"], was[name]["written"], name, was[name]["bars"], *figures, "RESULTS.md") for name, *figures in out]
+
+
+def dry(ten: list) -> str:
+    """DESIGN.md's mark for the dry run. ten: for each market, whether minus the fees lies in its range, if question 1 or 2 got a yes, and how
+    far its average lies above minus the fees."""
+    inside, yes, off = (sum(m[k] for m in ten) for k in range(3))
+    good = "passed" if inside >= 8 and yes <= 1 and abs(off / 10) <= 0.025 else "NOT PASSED"
+    return (f"The dry run: minus the fees inside the 95% range in {inside} of 10 (8 needed), a yes to question 1 or 2 in {yes} (1 allowed), "
+            f"the ten averages together {off / 10:+.4f}R from minus the fees (0.025R allowed): {good}")
+
+
+def made_of(market: dict) -> str:
+    """What a run on history is made of: the Python, and the SHA-256 of each file and of the bars it was given."""
+    of = [(f, (HERE / f).read_bytes()) for f in ("DESIGN.md", "IDEAS.csv", "levels.py", "study.py", "study_test.py", "later_test.py")]
+    of += [(f"{a}, {len(b):,} bars", repr(b).encode()) for a, b in market.items()]
+    return "\n".join([f"Python {sys.version.split()[0]}"] + [f"  {hashlib.sha256(x).hexdigest()}  {f}" for f, x in of])
+
+
+def keep(res: dict, near: list) -> dict:
+    """What --save writes: each row's figures, then every study and every wrong week, to hold against a second program."""
+    rows = {}
+    for r, qs in res["rows"].items():
+        wrong = away(res, r)
+        rows[r] = dict(average([net(q) for q in qs], [q["month"] for q in qs], wrong), wrong=sum(wrong) / len(wrong)) if enough(qs) else None
+    return dict(rows=rows, near=near, log=res["log"], away=away(res, "all"), slopes=res["slopes"])
 
 
 def run(market: dict, pool, near: bool = True) -> tuple:
@@ -354,7 +419,7 @@ def run(market: dict, pool, near: bool = True) -> tuple:
 
 
 def main() -> None:
-    p = argparse.ArgumentParser()
+    p = argparse.ArgumentParser(allow_abbrev=False)
     p.add_argument("--made-up", nargs=2, type=int, metavar=("FROM", "TO"))
     p.add_argument("--history", metavar="LINK", help="where the owner said to run it")
     p.add_argument("--near", action="store_true", help="the neighbours on made-up markets too")
@@ -362,19 +427,30 @@ def main() -> None:
     a = p.parse_args()
     if bool(a.made_up) == bool(a.history):
         p.error("one of --made-up and --history")
-    kept = {}
+    if a.history and not a.history.startswith("https://"):
+        p.error("--history takes the link to the owner's word to run it")
+    kept, dried = {}, []
+    if a.save:
+        open(a.save, "x").close()                                            # refused now, not after the run, if it is there already
     with Pool(4) as pool:
         for name in range(a.made_up[0], a.made_up[1] + 1) if a.made_up else ("history",):
-            res, near = run(made_up(name) if a.made_up else {x: load(x) for x in TEN}, pool, a.near or not a.made_up)
+            market = made_up(name) if a.made_up else {x: load(x) for x in TEN}
             print((f"MADE-UP PRICES, market {name}: nothing in them to find" if a.made_up else
-                   f"MEASURED. 2021 to 2024, api.binance.us, 4-hour bars, 0.04% a side. The owner's word to run it: {a.history}")
-                  + f"\n\n{report(res, near)}\n", flush=True)
+                   f"MEASURED. 2021 to 2024, api.binance.us, 4-hour bars, 0.04% a side. The owner's word to run it: {a.history}\n"
+                   + made_of(market)) + "\n", flush=True)                    # first, so that a run that breaks off leaves its trace
+            res, near = run(market, pool, a.near or not a.made_up)
+            if a.save:                                                       # before the report, so that a broken print can't lose it
+                kept[name] = keep(res, near)
+                Path(a.save).write_text(json.dumps(kept))
+            print(report(res, near) + "\n", flush=True)
             if a.history:
                 print("For IDEAS.csv:")
                 csv.writer(sys.stdout, lineterminator="\n").writerows(ideas(res, near))
-            kept[name] = dict(log=res["log"], away=away(res, "all"), slopes=res["slopes"])
-    if a.save:
-        Path(a.save).write_text(json.dumps(kept))
+            else:
+                j, fee = judge(res, near), fees(res["rows"]["all"])
+                dried.append((j["one"]["lo"] <= -fee <= j["one"]["hi"], j["yes"][0] or j["yes"][1], j["one"]["mean"] + fee))
+    if len(dried) == 10:
+        print(dry(dried))
 
 
 if __name__ == "__main__":

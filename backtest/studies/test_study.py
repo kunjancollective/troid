@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""study.py's and study_test.py's tests, by DESIGN.md. Every rule on bars drawn by hand, longs and shorts alike; what follows a study against a
-second reading; the looks on stored bars before 2025, none of them followed; and the figures of the history test on made-up prices.
+"""study.py's, study_test.py's and later_test.py's tests, by DESIGN.md. Every rule on bars drawn by hand, longs and shorts alike; what follows a
+study against a second reading; the looks on stored bars before 2025, none of them followed; and the tests' figures on made-up prices.
 
   python backtest/studies/test_study.py
 Reads files only. No result of the rules on any year is computed here.
@@ -8,22 +8,27 @@ Reads files only. No result of the rules on any year is computed here.
 from __future__ import annotations
 
 import csv
+import hashlib
 import io
+import json
 import math
 import random
 import re
 import statistics
 import sys
-from contextlib import redirect_stdout
+import tempfile
+import time
+from collections import Counter, defaultdict
+from contextlib import redirect_stderr, redirect_stdout
 from multiprocessing import Pool
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parent)]
+sys.path.insert(0, str(HERE))
 import levels as L  # noqa: E402
 import study as S  # noqa: E402
 import study_test as H  # noqa: E402
-import site_text  # noqa: E402
+import later_test as N  # noqa: E402
 
 fails, n = [], 0
 MON = 1704067200                                               # Monday 1 January 2024, 00:00 UTC
@@ -159,6 +164,12 @@ def looks():
        and seen(events=((0, [hunt(price=99.9, stop=99.81)]),))["why"].startswith("the stop is within 0.2%"))
     ok("a level already taken is no target", seen(levels=[pool(103.0, taken=5), pool(105.0)]).get("tp1") == 105.0)
     ok("no second target is fine", (pays(103.0)["why"], pays(103.0)["tp2"]) == (None, None))
+    wild, level, two = (100.0, 201.0, 99.6, 100.0), hunt(price=100.0), [hunt(), zone(way=-1, lo=101.0, hi=102.0, stop=102.5)]
+    got = [S.readable(bars([nothing] * 20), 19), seen(rows=[wild, nothing])["why"], seen(events=(), rows=[wild])["why"],
+           seen(events=((1, two),), rows=[dip(98.5)])["why"], seen(events=((1, [level]),), rows=[dip(98.5)])["why"],
+           seen(events=((0, [level]),), levels=[])["why"]]
+    ok("where two reasons hold, the first in DESIGN.md's order is logged", got == ["too few bars", "a flat bar in the last 14",
+       "a freak bar in the last 84", "both ways on one bar", "its stop has traded", "back past its level"], got)
 
 
 def counted():
@@ -167,9 +178,10 @@ def counted():
     say = lambda part, levels=(), aim=AIM, **k: seen(levels=[*aim, *levels], **k)["parts"].get(part, "no study")  # noqa: E731
     for e, x in ((hunt(), 0), (zone(), 1), (zone("break"), 1)):
         ok(f"{P[0]}: a {e['event']} alone {'agrees' if x else 'says nothing'}", say(P[0], events=((0, [e]),)) == x)
+    ok(f"{P[0]}: a hunt and a bounce on one bar agree", say(P[0], events=((0, [hunt(), zone()]),)) == 1)
     got = [say(P[0], [area(*a)]) for a in (("support", 97.0, 98.5), ("support", 97.0, 98.49), ("support", 99.0, 99.5), ("zone", 99.0, 99.5),
                                            ("resistance", 99.0, 99.5))]
-    ok(f"{P[0]}: a support zone that touches the red box agrees, its edge enough; no other kind of zone does", got == [1, 0, 1, 0, 0], got)
+    ok(f"{P[0]}: a support zone that touches the stop box agrees, its edge enough; no other kind of zone does", got == [1, 0, 1, 0, 0], got)
     short = hunt(price=101.0, stop=101.5, name="prior day high", way=-1)
     z = 0, [zone()]                                            # the study is the zone's; the hunts are older
     got = [say(P[1], events=e) for e in (((0, [hunt()]),), (z,), (z, (2, [hunt()])), (z, (2, [short])), (z, (2, [hunt(), short])),
@@ -180,20 +192,25 @@ def counted():
     ok(f"{P[2]}: it agrees if TP1 is one, or one is part of it within 0.25 ATR", got == [1, 0, 1, 0], got)
     got = [say(P[2], [pool(x, "low", k)]) for x, k in ((99.0, None), (98.5, None), (98.4, None), (99.0, 5))] + [
         say(P[2], [pool(99.0, "low")], aim=[area("zone", 103.0, 104.0)])]
-    ok(f"{P[2]}: a low not yet taken in the red box is against; with a TP1 that agrees, nothing", got == [0, 0, 1, 1, -1], got)
+    ok(f"{P[2]}: a low not yet taken in the stop box is against; with a TP1 that agrees, nothing", got == [0, 0, 1, 1, -1], got)
     lines = lambda leg, *p: [dict(kind="fibonacci", name=str(k), price=x, leg=leg, bars=[]) for k, x in enumerate(p)]  # noqa: E731
     got = [say(P[4], lines(*a)) for a in (("up", 97.0, 99.0), ("up", 97.0, 98.0), ("up", 98.5), ("up", 101.0), ("down", 101.0),
                                           ("down", 99.0), ("down", 103.0), ("down", 103.1))]
-    ok(f"{P[4]}: a line of a leg up in the red box agrees, one of a leg down in the green box is against", got == [1, 0, 1, 0, -1, 0, -1, 0], got)
+    ok(f"{P[4]}: a line of a leg up in the stop box agrees, one of a leg down in the target box is against", got == [1, 0, 1, 0, -1, 0, -1, 0], got)
     block = lambda name, lo, hi: dict(kind="order block", name=name, lo=lo, hi=hi, bars=[])  # noqa: E731
     got = [say(P[5], [block(*x) for x in b]) for b in (
         [("bullish", 97.0, 98.5)], [("bullish", 97.0, 98.4)], [("bearish", 98.6, 99.0)], [("bearish", 103.0, 104.0)], [("bearish", 103.1, 104.0)],
         [("bullish", 99.0, 99.5), ("bearish", 102.0, 102.5)], [("bullish", 101.0, 102.0)])]
-    ok(f"{P[5]}: bullish touching the red box agrees, bearish touching the green box is against, both say nothing",
+    ok(f"{P[5]}: bullish touching the stop box agrees, bearish touching the target box is against, both say nothing",
        got == [1, 0, 0, -1, 0, 0, 0], got)
     q = seen(levels=[*AIM, area("support", 98.6, 99.0)])
     ok("the last two parts wait for volume, and the count is the parts that agree", q["parts"][P[6]] is q["parts"][P[7]] is None and q["count"] == 3
        and [k for k, v in q["parts"].items() if v == 1] == [P[0], P[1], P[2]], q["parts"])
+
+    q = seen(levels=[area("zone", 103.0, 104.0), area("support", 98.6, 99.0), pool(99.0, "low")])
+    ok("a part that is against is neither counted nor taken off", (q["parts"][P[2]], q["count"]) == (-1, 2), q["parts"])
+    q = S.look(Chart([QUIET] * (S.WARM + 1), AIM), [[short], *[[]] * 5, [zone()]], Chart([]), Chart([]))
+    ok("a bar before the last six is not read, though it is handed over", (q["parts"][P[1]], q["count"]) == (0, 2), q["parts"])
 
     t = MON + S.WARM * L.BAR
 
@@ -267,6 +284,8 @@ def followed():
     ok("with no TP2 all of it comes off at TP1", got == ("TP1", 2.0, 3, 100.0), got)
     late = after(*[wait] * 2, *[(100.0, 100.4, 99.6, 100.0)] * 39, (100.0, 103.0, 99.0, 102.0), (102.0, 110.0, 90.0, 95.0))
     ok("bar 42 is the last that counts", late == ("expired", 1.0, 42, 100.0), late)
+    got = S.follow(bars([QUIET, wait, (99.0, 101.0, 98.5, 101.0)]), 0, 1, 100.0, 98.0, 104.0, 106.0)
+    ok("while it is open it says where it started", got == ("open", None, None, 99.0), got)
     S.STOP_MOVES = False
     got = after(wait, (100.0, 104.0, 99.0, 101.0), (101.0, 102.0, 100.0, 101.0), (101.0, 102.0, 98.0, 99.0))
     S.STOP_MOVES, S.COMES_BACK = True, False
@@ -277,7 +296,7 @@ def followed():
        two == (("expired", 0.0, 42, 101.0), (stop, None, 2, None)), two)
 
 
-def second(b, i, way, price, stop, tp1, tp2):
+def second(b, i, way, price, stop, tp1, tp2, life=42):
     """What follows a study, read again from DESIGN.md's words in another way: as a long, from a list of the prices each bar shows in order."""
     turn = lambda x: x if way > 0 or x is None else -x  # noqa: E731
     price, stop, tp1, tp2 = map(turn, (price, stop, tp1, tp2))
@@ -314,7 +333,7 @@ def second(b, i, way, price, stop, tp1, tp2):
             if what == "high" and name == "TP1" and p >= tp2:
                 return "TP2", (won + rest * (tp2 - start)) / one, i + k, turn(start)
         guard = after_bar
-        if k == 42:
+        if k == life:
             return "expired" if name == "stopped" else name, (won + rest * (c - start)) / one, i + k, turn(start)
         k += 1
         o, h, lo, c = bar(k)
@@ -376,6 +395,10 @@ def stored(asset):
 
 
 # ---- the history test's figures ---------------------------------------------------------------------------------------
+def less(q):
+    return q["gross"] - q["fee"]
+
+
 def figures():
     known = [(0.025, 45, 2.0141), (0.025, 5, 2.5706), (0.001, 45, 3.2815), (0.05, 10, 1.8125), (0.0005, 30, 3.6460)]
     ok("Student's t is the tables'", all(abs(H.student(o, d) - x) < 2e-4 for o, d, x in known), [H.student(o, d) for o, d, _ in known])
@@ -385,79 +408,516 @@ def figures():
        and abs(a["hi"] - a["mean"] - 4.3027 * a["se"]) < 1e-3, a)
     b = H.average(v, m, [-3.0, 3.0, 0.0])
     ok("the wrong weeks' spread is used where it is larger, and only there", b["se"] == 3.0 and H.average(v, m, [0.1, 0.0])["se"] == a["se"], b)
-    x, y = [1, 2, 3, 4], [0.5, 0.1, 0.9, 1.3]
-    ok("the slope is least squares", abs(H.slope(4, sum(x), sum(k * k for k in x), sum(y), sum(p * q for p, q in zip(x, y)))
-                                         - statistics.linear_regression(x, y).slope) < 1e-12)
+    g = random.Random(4)
+    qs = [dict(count=g.randrange(1, 7), gross=g.gauss(0.1, 1.5), fee=0.04, month=g.randrange(9)) for _ in range(200)]
+    x, y = [k["count"] for k in qs], [less(k) for k in qs]
+    line, groups = statistics.linear_regression(x, y), lambda f: math.sqrt(9 / 8 * sum(  # noqa: E731
+        sum(f(k) for k in qs if k["month"] == m) ** 2 for m in range(9)))
+    wide, off = statistics.pvariance(x) * 200, lambda k: less(k) - line.intercept - line.slope * k["count"]  # noqa: E731
+    a, se = H.rise(qs), groups(lambda k: (k["count"] - statistics.fmean(x)) * off(k) / wide)
+    ok("the slope is least squares, its error the months'", abs(a["mean"] - line.slope) < 1e-12 and abs(a["se"] - se) < 1e-12
+       and abs(H.slope(200, sum(x), sum(k * k for k in x), sum(y), sum(p * q for p, q in zip(x, y))) - line.slope) < 1e-12
+       and abs(a["hi"] - a["mean"] - 2.3060 * se) < 1e-4 and abs(H.rise(qs, [-9.0, 9.0])["se"] - 9 * math.sqrt(2)) < 1e-12, a)
+    one, two = [k for k in qs if k["count"] > 3], [k for k in qs if k["count"] <= 3]
+    m, n2 = statistics.fmean(map(less, one)), statistics.fmean(map(less, two))
+    a, se = H.difference(one, two), groups(lambda k: (less(k) - m) / len(one) if k["count"] > 3 else (n2 - less(k)) / len(two))
+    ok("the difference of two groups, and its error by the same months", abs(a["mean"] - (m - n2)) < 1e-12 and abs(a["se"] - se) < 1e-12
+       and abs(H.difference(one, two, [-9.0, 9.0])["se"] - 9 * math.sqrt(2)) < 1e-12, (a, se))
     q = lambda k, month: dict(asset="BTC", event=k, month=month)  # noqa: E731
     ok("30 different events in 6 months are enough; 29, or 5 months, or one event 30 times are not",
        [H.enough([q(a * k, k % m) for k in range(many)]) for a, m, many in ((1, 6, 30), (1, 6, 29), (1, 5, 30), (0, 6, 30))]
-       == [True, False, False, False])
-    ok("the break-even rate is the plan's: (1 + fees) / (1 + reward), in R", abs(S.break_even(100.0, 98.0, 104.0) - (1 + 0.04) / 3) < 1e-12
+       == [True, False, False, False] and H.enough([dict(q(k // 2, k % 6), asset=H.TEN[k % 2]) for k in range(30)]))
+    ok("the break-even rate is DESIGN.md's: (1 + fees) / (1 + reward), in R", abs(S.break_even(100.0, 98.0, 104.0) - (1 + 0.04) / 3) < 1e-12
        and abs(S.break_even(100.0, 102.0, 96.0) - 1.04 / 3) < 1e-12 and abs(S.break_even(100.0, 98.0, 104.0, half=True) - 1.04 / 2) < 1e-12)
     day = {a: dict(why=None) for a in S.ORDER}
-    got = [S.shown(x) for x in (day, day | dict(BTC=dict(why="x")), {}, dict(ZEC=dict(why=None)))]
+    got = [S.shown(x) for x in (dict(reversed(day.items())), day | dict(BTC=dict(why="x")), {}, dict(ZEC=dict(why=None)))]
     ok("three are shown at most, in the fixed order", got == [["BTC", "ETH", "SOL"], ["ETH", "SOL", "HYPE"], [], ["ZEC"]], got)
-
-
-def made_up(seed):
-    """A small made-up market through the whole test: its figures against slower ones made here."""
-    market = H.made_up(seed, steps=3)
-    parts = [H.work((a, market[a], market["BTC"], market["ETH"], {}, True)) for a in ("BTC", "LINK")]
-    for a, p in zip(("BTC", "LINK"), parts):
-        yield a, market[a], p
-    yield None, None, H.gather(parts)
 
 
 def true_ranges(b, z):
     return statistics.fmean(max(b[x][2], b[x - 1][4]) - min(b[x][3], b[x - 1][4]) for x in range(z - 13, z + 1))
 
 
-def tested():
-    out = []
-    for a, b, p in made_up(5):
-        if a:
-            first, weeks = H.window(b)
-            log, bad = p["log"], []
-            runs = {}
-            for q in log:
-                bad += [q] if q["i"] < runs.get(q["i"] % 6, 0) or not first <= q["i"] < first + 42 * weeks else []
-                runs[q["i"] % 6] = q["end"]
-            ok(f"made-up {a}: six daily runs, none with two studies open at once, all inside its {weeks} weeks", not bad and len(runs) == 6, bad[:2])
-            for k in (8, 77, 132):
-                tot, cnt = 0.0, 0
-                for q in log:
-                    j = first + (q["i"] - first + 42 * k) % (42 * weeks)
-                    if S.readable(b, j):
-                        continue
-                    m, c = true_ranges(b, j) / true_ranges(b, q["i"]), b[j][4]
-                    at = [None if q[x] is None else c + m * (q[x] - q["price"]) for x in ("stop", "tp1", "tp2")]
-                    y = second(b, j, q["side"], c, *at) if min(x for x in at if x is not None) > 0 else (0, None)
-                    if y[1] is not None:
-                        tot, cnt = tot + y[1] - q["fee"], cnt + 1
-                got = p["weeks"][k]["rows"]["all"]
-                out.append(got[0] == cnt and abs(got[1] - tot) < 1e-6)
-        else:
-            res = p
-    ok("made-up: the same studies k weeks away, on the same weekday and hour, made again another way", out == [True] * 6, out)
-    closed = [q for q in res["log"] if q["gross"] is not None]
-    j = H.judge(res)
-    ok("made-up: the average is that of the closed studies less their fees",
-       abs(j["one"]["mean"] - statistics.fmean(q["gross"] - q["fee"] for q in closed)) < 1e-12)
-    waiting = [r["idea"] for r in csv.DictReader(open(HERE / "IDEAS.csv", newline="")) if r["bars"] == "2021 to 2024, 10 assets"]
-    lines = H.ideas(res, [j["one"]] * len(H.NEIGHBOURS))
-    ok("made-up: the test's own lines in IDEAS.csv are the ones it writes, in that order", [x[0] for x in lines] == waiting
-       and all(len(x) == 5 for x in lines) and lines[0][1:3] == (len(closed), f"{j['one']['mean']:+.3f}"), lines[:2])
-    ok("made-up: the slope is that of a straight line through them", abs(j["own"] - statistics.linear_regression(
-        [q["count"] for q in closed], [q["gross"] - q["fee"] for q in closed]).slope) < 1e-9)
-    ok("the bar for question 1 is 5% shared by every idea on the list",
-       abs(j["needs"] / j["one"]["se"] - H.student(0.05 / H.IDEAS, j["one"]["months"] - 1)) < 1e-12)
-    text = H.report(res)
-    ok("the report prints every row that has a study, and no label but the three answers'",
-       all(r in text for r in res["rows"] if r != "all") and "So: no measured edge" in text)
-    good = dict(one=dict(hi=0.2), yes=(True, True, False))
-    ok("'positive so far' is not the history test's to give", H.label(good) == "positive on 2021 to 2024; 2025 and 2026 decide"
-       and H.label(dict(one=dict(hi=-0.01), yes=(False, False, False))) == "no measured edge, and it lost money after fees"
-       and H.label(dict(one=dict(hi=0.1), yes=(True, False, True))) == "no measured edge")
+# ---- the history test's own work --------------------------------------------------------------------------------------
+def spoiled(seed):
+    """The small made-up market with flat bars and freak wicks in it, so that rule 3 and the check on freak bars have something to do."""
+    market, g = H.made_up(seed, steps=3), random.Random(seed)
+    for b in market.values():
+        for _ in range(8):
+            i = g.randrange(600, len(b) - 60)
+            b[i] = (b[i][0], *[b[i - 1][4]] * 4)
+            i = g.randrange(600, len(b) - 60)
+            t, o, h, lo, c = b[i]
+            b[i] = (t, o, 2.4 * max(o, c), lo, c)
+    return market
+
+
+def at_look(b, i, way, price, stop, tp1, tp2):
+    """R counted from the look's own close: second() on the same bars behind two that let it in at the price."""
+    pre = [b[i], (0, *[price + way * 1e-9] * 4), (0, price, *[price] * 3)]                    # bar 1 waits, bar 2 opens at the price
+    return second(pre + b[i + 1:i + 60], 0, way, price, stop, tp1, tp2, life=S.LIFE + 2)[1]
+
+
+def log_again(asset, b, majors):
+    """One asset's log, made again from DESIGN.md: a look at every close, six daily runs, each with one open study at most."""
+    first, weeks = H.window(b)
+    e, did, free, out, why = L.Engine(), [], [0] * 6, [], Counter()
+    wild = lambda x: x[2] > 2 * max(x[1], x[4]) or x[3] < min(x[1], x[4]) / 2  # noqa: E731
+    for i, x in enumerate(b[:first + 42 * weeks]):
+        did.append(e.add(x))
+        if i < first:
+            continue
+        q = S.look(e, did[-6:], *majors)
+        why[q["why"] or "a study"] += 1
+        if q["why"] or i < free[i % 6]:
+            continue
+        at = q["side"], q["price"], q["stop"], q["tp1"], q["tp2"]
+        outcome, r, end, start = second(b, i, *at)
+        free[i % 6] = end
+        made = {f"a {v['event']}" if v["event"] != "hunt" else "a hunt of a day level" if "day" in v["name"] else
+                "a hunt of a week level" if "week" in v["name"] else "a hunt of equal highs or lows" for v in q["events"]}
+        opened, closes = time.gmtime(x[0]), time.gmtime(x[0] + L.BAR)
+        rows = {"all", asset, time.strftime("look at %H:%M UTC", closes), time.strftime("%Y", opened), f"count {q['count']}",
+                *(f"made by {k}" for k in made), *(f"{p}: {'agrees' if q['parts'][p] == 1 else 'does not'}" for p in S.PARTS[:6])}
+        out.append(dict(asset=asset, i=i, event=i - q["back"], prices=at, outcome=outcome, r=r, end=end, start=start, rows=rows,
+                        once=at_look(b, i, *at), month=opened.tm_year * 12 + opened.tm_mon, year=opened.tm_year,
+                        odd=any(map(wild, b[i + 1:end + 1])), fee=0.0008 * at[1] / abs(at[1] - at[2]), count=q["count"], atr=true_ranges(b, i)))
+    return out, why
+
+
+def away_again(b, log, k):
+    """One wrong week of one asset's log: {row: results after fees}, the outcomes, and the pairs of count and result."""
+    first, weeks = H.window(b)
+    got, ways, pairs = defaultdict(list), Counter(), []
+    for q in log:
+        j = first + (q["i"] - first + 42 * k) % (42 * weeks)
+        if S.readable(b, j):
+            continue
+        way, price, *to = q["prices"]
+        c = b[j][4]
+        to = [None if x is None else c + (x - price) * true_ranges(b, j) / q["atr"] for x in to]
+        if min(x for x in to if x is not None) <= 0:
+            continue
+        outcome, r, *_ = second(b, j, way, c, *to)
+        ways[outcome] += 1
+        got["at once"].append(at_look(b, j, way, c, *to) - q["fee"])
+        if r is not None:
+            pairs.append((q["count"], r - q["fee"]))
+            for row in q["rows"]:
+                got[row].append(r - q["fee"])
+    return got, ways, pairs
+
+
+def less_fees(q):
+    return q["r"] - q["fee"]
+
+
+def logged():
+    """The log and every line of the report, worked out again another way."""
+    market, two = spoiled(6), ("BTC", "LINK")
+    majors = [H.engine(market[a]) for a in ("BTC", "ETH")]
+    parts, log, why = [], [], Counter()
+    for a in two:
+        parts.append(H.work((a, market[a], market["BTC"], market["ETH"], {}, True)))
+        theirs, (mine, found), bad = sorted(parts[-1]["log"], key=lambda q: q["i"]), log_again(a, market[a], majors), []
+        why += found
+        for x, y in zip(mine, theirs):
+            same = all(x[k] == y[k] for k in ("i", "event", "outcome", "end", "odd", "count", "year", "month")) and x["rows"] == set(y["rows"])
+            near = zip((*x["prices"], x["r"], x["start"], x["fee"], x["once"]),
+                       (y[k] for k in ("side", "price", "stop", "tp1", "tp2", "gross", "start", "fee", "once")))
+            if not same or any(u != v and (None in (u, v) or abs(u - v) > 1e-7) for u, v in near):
+                bad.append((x, y))
+        ok(f"made-up {a}, flat and freak bars in it: every study of the log is the look's, followed as the second reading does, in its own rows",
+           not bad and len(mine) == len(theirs) > 500, bad[:1] or (len(mine), len(theirs)))
+        log += mine
+    ok("made-up: some of them met a freak bar", sum(q["odd"] for q in log) > 5, sum(q["odd"] for q in log))
+    res = H.gather(parts)
+    near = [dict(n=1000 + k, months=46, mean=k / 100, se=1.0, lo=k / 100 - 1, hi=k / 100 + 2) for k in range(-3, 9)]
+    wants, text = report_again(market, two, log, near), "\n" + H.report(res, near) + "\n"
+    wants += [f"\nSo: {H.label(H.judge(res, near))}\n", f"\n{why.total():,} looks, and what each found:\n",
+              f"({why['a study'] - len(log):,} more left out: ", *(f"\n  {k:62s} {v / why.total():6.1%}\n" for k, v in why.items())]
+    missing = [w for w in wants if w not in text]
+    ok(f"made-up: {len(wants)} lines and figures of the report, each worked out again another way", not missing and len(wants) > 65, missing[:3])
+    judge, said, one_yes = H.judge, [], ((True, False, False), (False, True, False), (False, False, True))
+    for yes in one_yes:
+        H.judge = lambda *a: dict(judge(*a), needs=-9.0, yes=yes, checks=dict(one=True, two=False))
+        said.append([x.endswith("YES") for x in H.report(res, near).splitlines() if x.endswith((": YES", ": no"))])
+    H.judge = judge
+    ok("each answer stands on its own line of the report", said == [[a, True, True, False, b, c] for a, b, c in one_yes], said)
+    saved = json.loads(json.dumps(H.keep(res, near), allow_nan=False))
+    bad = [r for r, a in saved["rows"].items() if a and f"\n{r:44s} n={a['n']:6d}  {a['mean']:+.3f}R [{a['lo']:+.3f}, {a['hi']:+.3f}]  "
+           f"wrong weeks {a['wrong']:+.3f}R\n" not in text]
+    ok("made-up: --save's file is JSON, with the report's figures, every study and each wrong week", not bad and saved["rows"]["all"]
+       and saved["near"] == near and len(saved["log"]) == len(log) and saved["away"] == H.away(res, "all")
+       and saved["slopes"] == res["slopes"] and len(saved["away"]) == len(saved["slopes"]) == 125, bad[:3])
+    short = H.report(H.gather([dict(p, log=p["log"][:9]) for p in parts]))
+    ok("made-up: a log that is too short is insufficient, with no average", short.endswith("\nSo: insufficient") and "R [" not in short, short)
+    ideas = H.ideas(res, near)
+    listed = [tuple(r) for r in csv.reader(open(HERE / "IDEAS.csv", newline="")) if r[3] == "2021 to 2024, 10 assets"]
+    ok("made-up: the lines for IDEAS.csv are the list's own, in its order", [x[:4] for x in ideas] == [r[:4] for r in listed]
+       and all(len(x) == 9 and x[8] == "RESULTS.md" for x in ideas), ideas[:2])
+    lines, bad = {x[2]: tuple(x[4:8]) for x in ideas}, []
+    named = [("The full rules", "all"), *((f"The full rules, only: {r}", r) for r in H.ROWS if r[:5] in ("look ", "made ", "count")),
+             *((f"The full rules, only where it agrees: {p}", f"{p}: agrees") for p in S.PARTS[:6]),
+             *((f"The full rules, only where it does not agree: {p}", f"{p}: does not") for p in S.PARTS[:6])]
+    for name, r in named:
+        k, m, lo, hi = lines[name]
+        want = f"\n{r:44s} n={k:6d}  " + ("insufficient" if m == "insufficient" else f"{m}R [{lo}, {hi}]")
+        bad += [] if want in text or (k == 0 and r not in res["rows"]) else [want]
+    bad += [name for (name, _), a in zip(H.NEIGHBOURS, near)
+            if lines[f"Neighbour: {name}"] != (a["n"], *(f"{a[k]:+.3f}" for k in ("mean", "lo", "hi")))]
+    ok("made-up: each line for IDEAS.csv holds the figures of the report's own row", not bad, bad[:3])
+    for p in parts:
+        for q in p["log"]:
+            q["gross"] = None if q["gross"] is None else q["gross"] - 1.0
+    ok("made-up: where the whole range is below zero the report says that it lost money",
+       "\nSo: no measured edge, and it lost money after fees\n" in H.report(H.gather(parts)))
+
+
+def report_again(market, two, log, near) -> list:
+    """What the report must say of this log, by DESIGN.md: each line whole, or the part of it that holds figures."""
+    closed, wants = [q for q in log if q["r"] is not None], []
+    copies = [[away_again(market[a], [q for q in log if q["asset"] == a], k) for a in two] for k in range(8, 133)]
+    mean = {}
+    for r in {"at once"}.union(*(q["rows"] for q in log)):
+        mean[r] = [statistics.fmean(v) for v in ([x for got, *_ in w for x in got.get(r, ())] for w in copies) if v]
+
+    def row(name, qs, value=less_fees, wrong=None):
+        if len({(q["asset"], q["event"]) for q in qs}) < 30 or len({q["month"] for q in qs}) < 6:
+            return wants.append(f"\n{name:44s} n={len(qs):6d}  insufficient\n")
+        a = H.average([value(q) for q in qs], [q["month"] for q in qs], wrong)
+        wants.append(f"\n{name:44s} n={len(qs):6d}  {a['mean']:+.3f}R [{a['lo']:+.3f}, {a['hi']:+.3f}]"
+                     + (f"  wrong weeks {statistics.fmean(wrong):+.3f}R" if wrong else "") + "\n")
+    for name in mean.keys() - {"at once"}:
+        row(name, [q for q in closed if name in q["rows"]], wrong=mean[name])
+    row("counted from the look itself, all logged", log, lambda q: q["once"] - q["fee"], mean["at once"])
+    row("with twice the fees", closed, lambda q: q["r"] - 2 * q["fee"])
+    row("without its five best", sorted(closed, key=less_fees)[:len(closed) - 5])
+
+    def range_of(value, share, wrong):
+        """A figure's 95% range from what each closed study adds to it: by months, or by the wrong weeks where those lie further apart."""
+        by = defaultdict(float)
+        for q in closed:
+            by[q["month"]] += share(q)
+        se = max(math.sqrt(len(by) / (len(by) - 1) * sum(x * x for x in by.values())), statistics.stdev(wrong))
+        return value - H.student(0.025, len(by) - 1) * se, value + H.student(0.025, len(by) - 1) * se
+    for p in S.PARTS[:6]:
+        a, b = ([less_fees(q) for q in closed if f"{p}: {w}" in q["rows"]] for w in ("agrees", "does not"))
+        d, x, y = statistics.fmean(a) - statistics.fmean(b), statistics.fmean(a), statistics.fmean(b)
+        apart = [u - v for u, v in zip(mean[f"{p}: agrees"], mean[f"{p}: does not"])]
+        lo, hi = range_of(d, lambda q: (less_fees(q) - x) / len(a) if f"{p}: agrees" in q["rows"] else (y - less_fees(q)) / len(b), apart)
+        wants.append(f"\n  {'the difference':51s}  {d:+.3f}R [{lo:+.3f}, {hi:+.3f}]  wrong weeks {statistics.fmean(apart):+.3f}R\n")
+    ways, wrong = Counter(q["outcome"] for q in log), sum((c[1] for w in copies for c in w), Counter())
+    wants += [f"\n  {k:62s} {v / len(log):6.1%}  wrong weeks {wrong[k] / sum(wrong.values()):6.1%}\n" for k, v in ways.items()]
+    met = [q for q in closed if q["outcome"] != "expired"]
+    came = H.average([float(q["outcome"] in ("TP1", "TP2")) for q in met], [q["month"] for q in met])
+    rates = [(0.0008 * q["start"] + abs(q["start"] - q["prices"][2])) / abs(q["prices"][3] - q["prices"][2]) for q in met]
+    wants.append(f"\n  TP1 before the stop in {came['mean']:.1%} [{came['lo']:.1%}, {came['hi']:.1%}] of those that met either; "
+                 f"from where they started, {statistics.fmean(rates):.1%} needed\n")
+    one = H.average([less_fees(q) for q in closed], [q["month"] for q in closed], mean["all"])
+    line = lambda v: statistics.linear_regression(*zip(*v))  # noqa: E731
+    own, others = line([(q["count"], less_fees(q)) for q in closed]), [line([x for c in w for x in c[2]]).slope for w in copies]
+    middle = statistics.fmean(q["count"] for q in closed)
+    wide = sum((q["count"] - middle) ** 2 for q in closed)
+    lo, hi = range_of(own.slope, lambda q: (q["count"] - middle) * (less_fees(q) - own.intercept - own.slope * q["count"]) / wide, others)
+    needs, events = H.student(0.05 / H.IDEAS, one["months"] - 1) * one["se"], len({(q["asset"], q["event"]) for q in closed})
+    wants += [f"\n1 money after fees?    {one['mean']:+.4f}R, 95% range [{one['lo']:+.4f}, {one['hi']:+.4f}]: no\n",
+              f"\n    above {needs:+.4f}R, the bar with {H.IDEAS} ideas: no\n",
+              f"\n2 better than chance?  the whole range above the wrong weeks' {statistics.fmean(mean['all']):+.4f}R: ",
+              f"\n3 more agree, better?  {own.slope:+.4f}R for each part more, 95% range [{lo:+.4f}, {hi:+.4f}]; all of it above zero and above "
+              f"the wrong weeks' {statistics.fmean(others):+.4f}R: ",
+              f"\n  The fees are {statistics.fmean(q['fee'] for q in closed):.4f}R a study\n",
+              f"{len(log):,} studies logged", f"{len(closed):,} closed, from {events:,} events in {one['months']} months"]
+    wants += [f"\nneighbour: {name:43s} n={a['n']:6d}  {a['mean']:+.3f}R [{a['lo']:+.3f}, {a['hi']:+.3f}]\n"
+              for (name, _), a in zip(H.NEIGHBOURS, near)]
+    return wants
+
+
+def answered():
+    """The three answers on results made by hand, where each answer is known: one condition at a time."""
+    def judged(change=lambda q: None, wrong=(0.0,) * 125, slopes=(0.0,) * 125, near=None):
+        rows = defaultdict(list)
+        for k in range(960):                      # six assets, 48 months; 0.4R after fees, and 0.05R more for each part that agrees
+            q = dict(asset=H.TEN[k % 6], event=k, at=k % 48, month=2021 * 12 + 1 + k % 48, year=2021 + k % 48 // 12, count=1 + k % 4,
+                     gross=0.45 + 0.05 * (k % 4), fee=0.05, odd=k % 7 == 0, four=k // 48 % 6 == 4)
+            change(q)
+            for r in ("all", q["asset"], *(["look at 16:00 UTC"] if q["four"] else [])):
+                rows[r].append(q)
+        return H.judge(dict(rows=rows, weeks=[{"all": (900, x)} for x in wrong], slopes=list(slopes)), near)["yes"]
+
+    def only(key, values, inside=9.0, outside=-1.0):
+        return lambda q: q.update(gross=inside if q[key] in values else outside)
+
+    def near(k):
+        return [dict(mean=0.1, hi=1.0)] * k + [dict(mean=-0.1, hi=1.0)] * (12 - k)
+    zeros, half_years = [0.0] * 123, lambda x: lambda q: q.update(gross=0.15 + x * (q["at"] // 6 % 2 * 2 - 1))  # noqa: E731
+    big_three = lambda q: q.update(gross=dict(BTC=-1.0, ETH=-1.0, SOL=0.5).get(q["asset"], 9.0))  # noqa: E731
+
+    def few(q):                                                # DOGE and ADA keep 20 studies each, below zero
+        a = "BTC" if q["asset"] in ("DOGE", "ADA") and q["event"] >= 120 else q["asset"]
+        q.update(asset=a, gross=9.0 if a in ("BTC", "ETH", "BNB") else -1.0)
+    cases = [("everything holds", judged(near=near(12)), (True, True, True)),
+             ("3 of 6 assets above zero are too few", judged(only("asset", H.TEN[:3])), (False, True, None)),
+             ("4 of 6 are enough", judged(only("asset", H.TEN[:4])), (True, True, None)),
+             ("one year carries it", judged(only("year", (2022,), 9.0, 0.04)), (False, True, None)),
+             ("one bad year is allowed", judged(only("year", (2022, 2023, 2024))), (True, True, None)),
+             ("BTC, ETH and SOL together are below zero", judged(big_three), (False, True, None)),
+             ("one of the three below zero is allowed", judged(only("asset", H.TEN[1:])), (True, True, None)),
+             ("assets with too few studies have no vote", judged(few), (True, True, None)),
+             ("no study in the 16:00 run", judged(lambda q: q.update(four=False)), (False, True, None)),
+             ("the 16:00 run is below zero", judged(only("four", (False,))), (False, True, None)),
+             ("the studies that met a freak bar carry it", judged(only("odd", (True,), 5.0, 0.04)), (False, True, None)),
+             ("7 of 12 neighbours above zero are too few", judged(near=near(7)), (False, True, True)),
+             ("8 of 12 are enough", judged(near=near(8)), (True, True, True)),
+             ("above zero and above chance, but not by what 65 ideas ask", judged(half_years(0.28)), (False, True, None)),
+             ("the range reaches down to the wrong weeks", judged(half_years(1.0)), (False, False, None)),
+             ("the wrong weeks lie far apart", judged(wrong=[-9.0, 9.0] + zeros), (False, False, True)),
+             ("the whole range just above the wrong weeks", judged(wrong=[0.458] * 125), (True, True, True)),      # it begins at 0.4586R
+             ("not quite", judged(wrong=[0.459] * 125), (True, False, True)),
+             ("the slope just above the wrong weeks'", judged(slopes=[0.0499] * 125), (True, True, True)),
+             ("not quite, either", judged(slopes=[0.0501] * 125), (True, True, False)),
+             ("the wrong weeks' slopes lie far apart", judged(slopes=[-1.0, 1.0] + zeros), (True, True, False)),
+             ("a slope below zero is no", judged(lambda q: q.update(count=5 - q["count"]), slopes=[-1.0] * 125), (True, True, False))]
+    bad = [(name, got, want) for name, got, want in cases if any(w is not None and g != w for g, w in zip(got, want))]
+    ok(f"the three answers on {len(cases)} sets of results made by hand", not bad, bad)
+    says = lambda hi, *yes: H.label(dict(one=dict(hi=hi), yes=yes))  # noqa: E731
+    got = says(0.2, True, True, False), says(-0.01, False, False, False), says(0.1, True, False, True)
+    ok("'positive so far' is not the history test's to give", got == (
+        "positive on 2021 to 2024; 2025 and 2026 decide", "no measured edge, and it lost money after fees", "no measured edge"), got)
+    many = [H.dry([(k < inside, k < yes, off + 0.1 * (-1) ** k) for k in range(10)]) for inside, yes, off in (
+        (8, 1, 0.024), (8, 1, -0.024), (7, 0, 0.0), (10, 2, 0.0), (10, 0, 0.026), (10, 0, -0.026))]
+    ok("the dry run's mark: 8 of 10 with minus the fees in range, one yes at most, and the ten averages together within 0.025R of minus the fees",
+       [x.rsplit(": ", 1)[1] for x in many] == ["passed"] * 2 + ["NOT PASSED"] * 4 and "in 8 of 10" in many[0] and "+0.0240R" in many[0], many)
+
+
+def neighbours():
+    """Each neighbour's settings as the modules have them while its job runs, and that they are put back; then what run() hands out."""
+    third = 1 / 3
+    want = {"swing of 2 bars": dict(SWING=2), "swing of 4 bars": dict(SWING=4),
+            "zones 1/3 ATR wide": dict(ZONE_ATR=third), "zones 2/3 ATR wide": dict(ZONE_ATR=2 * third),
+            "stops 1/15 and 1/3 ATR past their level": dict(WICK_STOP_ATR=0.2 * third, ZONE_STOP_ATR=third),
+            "stops 2/15 and 2/3 ATR past their level": dict(WICK_STOP_ATR=0.4 * third, ZONE_STOP_ATR=2 * third),
+            "at most 28 bars": dict(LIFE=28), "at most 56 bars": dict(LIFE=56),
+            "TP1 pays 2/3R or more": dict(MIN_PAYS=2 * third), "TP1 pays 4/3R or more": dict(MIN_PAYS=4 * third),
+            "starts at bar 2's open, whatever the price": dict(COMES_BACK=False), "the stop stays where it was after TP1": dict(STOP_MOVES=False)}
+
+    def now():
+        return {k: float(v) for m in (S, L) for k, v in vars(m).items() if k.isupper() and isinstance(v, (int, float))}
+    fixed, kept, bad, jobs = now(), (H.studies, H.engine), [], []
+
+    class Hand:
+        def map(self, f, todo, chunk):
+            jobs.append((f, todo))
+            two = [dict(asset="BTC", t=k, month=k, rows=["all"], gross=1.0, fee=0.25) for k in (1, 2)]
+            return [dict(log=two, why=Counter())] * len(todo)
+    try:
+        H.studies, H.engine = (lambda *a: now()), (lambda b: None)
+        for name, change in H.NEIGHBOURS:
+            moved = {k: v for k, v in H.work((None, None, None, None, change, False)).items() if v != fixed[k]}
+            if moved.keys() != want[name].keys() or any(abs(moved[k] - v) > 1e-12 for k, v in want[name].items()) or now() != fixed:
+                bad.append((name, moved))
+        ok("each neighbour changes its own setting and no other while it runs, and leaves none behind",
+           not bad and [a for a, _ in H.NEIGHBOURS] == list(want), bad)
+        got = H.run({a: f"{a}'s bars" for a in H.TEN}, Hand())
+    finally:
+        H.studies, H.engine = kept
+    try:
+        H.work((None, None, None, None, dict(SWING=2, SWNG=3), False))
+        said = "nothing"
+    except ValueError as e:
+        said = str(e)
+    ok("a setting that neither module has is refused, and changes nothing", said.startswith("not a setting") and now() == fixed, said)
+    good = [[(a, f"{a}'s bars", "BTC's bars", "ETH's bars", c, not c) for a in H.TEN] for c in ({}, *(c for _, c in H.NEIGHBOURS))]
+    ok("run() gives every asset its own bars and BTC's and ETH's: first the rules with their wrong weeks, then the twelve neighbours in order, "
+       "each one's average after fees", [t for _, t in jobs] == good and all(f is H.work for f, _ in jobs) and len(got[1]) == 12
+       and all((a["n"], a["months"], a["mean"]) == (20, 2, 0.75) for a in got[1]), got[1])
+    short = with_settings(dict(LIFE=28), lambda: S.follow(bars([QUIET, (101.0, 101.4, 100.6, 101.0), *[(100.0, 101.4, 99.6, 101.0)] * 60]),
+                                                          0, 1, 100.0, 98.0, 104.0, 106.0))
+    ok("with 28 bars at most it comes off at bar 28's close", short == ("expired", 0.5, 28, 100.0), short)
+    poor = with_settings(dict(MIN_PAYS=4 / 3), lambda: seen(levels=[pool(100.0 + 1.2 * 1.5 + 0.08)]))
+    ok("with TP1 to pay 1.33R, one that pays 1.2R is no study, and has a reason", poor["why"] == "TP1 pays too little", poor)
+
+
+def next_door(which):
+    """Whether each neighbour's one change reaches the rules and the engine, and is undone after it. On 30 weeks of a made-up asset."""
+    market = {a: b[:1900] for a, b in H.made_up(5, steps=3).items() if a in ("BTC", "ETH", "SOL")}
+    names = {k: m for _, change in H.NEIGHBOURS for k in change for m in (S, L) if hasattr(m, k)}
+    before, last, H.LAST = {k: getattr(m, k) for k, m in names.items()}, H.LAST, H.day(2021, 10, 25)
+    run = lambda change: H.work(("SOL", market["SOL"], market["BTC"], market["ETH"], change, False))["log"]  # noqa: E731
+    base, bad = run({}), []
+    for name, change in H.NEIGHBOURS[which::2]:
+        got = run(change)
+        for k, v in change.items():
+            setattr(names[k], k, v)
+        byhand = run({})
+        for k in change:
+            setattr(names[k], k, before[k])
+        if got != byhand or got == base:
+            bad.append(name)
+    after = {k: getattr(m, k) for k, m in names.items()}
+    H.LAST = last
+    return not bad and after == before and len(base) > 100, (bad, after, len(base))
+
+
+def with_settings(change, f):
+    kept = {k: getattr(S, k) for k in change}
+    try:
+        for k, v in change.items():
+            setattr(S, k, v)
+        return f()
+    finally:
+        for k, v in kept.items():
+            setattr(S, k, v)
+
+
+def asked():
+    """main(): history only on its own flag, with a link and with its neighbours; nothing stored is read for a made-up market."""
+    names = ("load", "made_up", "run", "report", "ideas", "Pool", "judge", "keep")
+    kept, given, out, first, there = ({k: getattr(H, k) for k in names}, sys.argv), [], [], [], []
+
+    class None_:
+        def __init__(self, n): pass
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+    with tempfile.TemporaryDirectory() as home:
+        new = Path(home) / "new.json"
+        try:
+            H.load, H.made_up, H.Pool = (lambda a: f"stored {a}"), (lambda s: f"market {s}"), None_
+            H.run = lambda m, p, near: (given.append((m, near)), first.append(text.getvalue())) and (
+                dict(rows=dict(all=[dict(fee=0.04)])), "near")
+            H.report = lambda r, n: there.append(new.exists() and new.read_text()) or "the report"
+            H.ideas, H.keep = (lambda r, n: [("a", "line")]), (lambda r, n: n)
+            ends = {2: (-0.035, 0.1), 3: (-0.1, -0.045)}                      # the second and third market: minus the fees, -0.04, lies outside
+            H.judge = lambda r, n: dict(one=dict(zip(("lo", "hi"), ends.get(len(given), (-0.05, -0.035))), mean=-0.03),
+                                        yes=(len(given) == 4, len(given) == 1, True))
+            for args in ("--made-up 3 12", "--made-up 3 3 --near", "--history https://link", "", "--made-up 1 1 --history https://link",
+                         "--history yes", f"--made-up 5 6 --save {new}", f"--made-up 5 6 --save {new}"):
+                given.clear()
+                sys.argv, text = ["study_test.py", *args.split()], io.StringIO()
+                with redirect_stdout(text), redirect_stderr(io.StringIO()):
+                    try:
+                        H.main()
+                    except (SystemExit, FileExistsError) as e:
+                        given.append(getattr(e, "code", "there already"))
+                out.append((list(given), text.getvalue()))
+            saved = json.loads(new.read_text())
+        finally:
+            for k, v in kept[0].items():
+                setattr(H, k, v)
+            sys.argv = kept[1]
+    history = [({a: f"stored {a}" for a in H.TEN}, True)]
+    ok("main(): a made-up market is not history, history runs with its neighbours and a link, and one of the two must be asked for",
+       [x for x, _ in out[:6]] == [[(f"market {k}", False) for k in range(3, 13)], [("market 3", True)], history, [2], [2], [2]], out[:6])
+    ok("main(): each says at once whether it is made up or measured, and history ends with the lines for IDEAS.csv", out[0][1].startswith("MADE-UP")
+       and out[0][1].endswith(": NOT PASSED\n") and out[2][1].startswith("MEASURED") and "https://link" in out[2][1]
+       and out[2][1].endswith("the report\n\nFor IDEAS.csv:\na,line\n") and first[0].startswith("MADE-UP") and first[11].startswith("MEASURED"), out)
+    ok("main(): the dry run is ten markets: it counts those with minus the fees in range and those with a yes, and takes their averages together",
+       "range in 8 of 10 (8 needed), a yes to question 1 or 2 in 2 (1 allowed), the ten averages together +0.0100R" in out[0][1]
+       and "dry run" not in out[1][1], out[:2])
+    b = [(k, 2.0) for k in range(200)]
+    made = H.made_of(dict(BTC=b))
+    ok("history names its Python and hashes each file it is made of and the bars it was given", made.splitlines() == [
+        f"Python {sys.version.split()[0]}", *(f"  {hashlib.sha256((HERE / f).read_bytes()).hexdigest()}  {f}" for f in (
+            "DESIGN.md", "IDEAS.csv", "levels.py", "study.py", "study_test.py", "later_test.py")),
+        f"  {hashlib.sha256(repr(b).encode()).hexdigest()}  BTC, 200 bars"]
+       and "  study_test.py\n" in first[11], made)
+    ok("main(): --save writes a new file before each report is printed, and one that is there already is refused before anything runs",
+       saved == {"5": "near", "6": "near"} and there == [False] * 12 + ['{"5": "near"}', '{"5": "near", "6": "near"}']
+       and out[7][0] == ["there already"], (saved, there, out[7]))
+
+
+def fair():
+    """The made-up prices have no drift: a step is its draw, whose variance is s squared, less half of that, so that on average the price itself
+    stays where it was. With every draw one above its middle, for 50 bars, and with every draw at it, all of the prices can be worked out."""
+    kept, steps, far = H.random, 3, 0.0
+    for z, stop in ((1.0, H.day(2021, 1, 1) + 50 * L.BAR), (0.0, H.STOP)):
+        still = type("Still", (), dict(gauss=lambda self, m, d: z, random=lambda self: 1 - math.exp(-0.5)))
+        try:
+            H.random = type("still", (), dict(Random=lambda seed: still()))
+            market = H.made_up(1, steps=steps, stop=stop)
+        finally:
+            H.random = kept
+        for b in market.values():
+            for t, o, *hlc in b[:50]:
+                s = 0.035 / math.sqrt(18) * math.exp(2.4 * z * (1 - 0.95 ** ((t - market["BTC"][0][0]) // L.BAR + 1)))
+                d = s * z * (math.sqrt(0.67) + math.sqrt(0.33)) - s * s / 2
+                up, down, before = (d + math.sqrt(d * d + s * s)) / 2, (d - math.sqrt(d * d + s * s)) / 2, (steps - 1) * d
+                want = max(up, before + up), min(down, before + down), steps * d
+                far = max(far, *(abs(math.log(x / o) - w) for x, w in zip(hlc, want)))
+    many = [len(market[a]) for a in ("BTC", "AVAX", "LINK")]
+    ok("the made-up prices have no drift, each step's high and low follow their law, and each asset has its own dates", far < 1e-9
+       and many == [8766, 6840, 6498] and all(b[-1][0] == H.STOP - L.BAR for b in market.values()), (far, many))
+
+
+def later_years():
+    """2025 and 2026 on made-up prices: their looks and weeks, one asset's log and all its wrong weeks worked out again, each answer on results
+    made by hand; and that no stored bar can come in."""
+    market, whole = H.made_up(6, steps=3, stop=N.STOP), (H.window, H.SHIFTS)
+    b, (first, weeks) = market["LINK"], N.window(market["LINK"])
+    stamp = lambda t: time.strftime("%Y-%m-%d %H:%M", time.gmtime(t))  # noqa: E731
+    says = (f"Looks from 6 January 2025 to the close at 00:00 UTC on 14 September 2026: {weeks} weeks, with {len(N.SHIFTS)} copies, "
+            f"{N.SHIFTS[0]} to {N.SHIFTS[-1]} weeks later")
+    ok("2025 and 2026: the looks, the weeks and the wrong ones are DESIGN.md's, and every study is over by the last bar",
+       (stamp(b[first][0]), stamp(b[first + 42 * weeks][0]), stamp(b[-1][0] + L.BAR)) == ("2025-01-06 00:00", "2026-09-14 00:00", "2026-09-21 00:00")
+       and says in re.sub(r"\s+", " ", (HERE / "DESIGN.md").read_text()), says)
+    part = N.work(("LINK", b, market["BTC"], market["ETH"], {}, True))
+    ok("2025 and 2026: study_test.py keeps its own weeks", (H.window, H.SHIFTS) == whole)
+    with N.these_years():
+        log, why = log_again("LINK", b, [H.engine(market[a]) for a in ("BTC", "ETH")])
+        copies, res = [away_again(b, log, k) for k in range(8, 81)], H.gather([part])
+    closed, line = [q for q in log if q["r"] is not None], lambda v: statistics.linear_regression(*zip(*v)).slope
+    wrong, slopes = [statistics.fmean(got["all"]) for got, *_ in copies], [line(pairs) for *_, pairs in copies]
+    one, own = H.average([less_fees(q) for q in closed], [q["month"] for q in closed], wrong), line([(q["count"], less_fees(q)) for q in closed])
+    theirs = [dict(q, gross=q["r"]) for q in closed]
+    more = H.rise(theirs, slopes)
+    wants = [f"{why.total():,} looks, {len(log):,} studies logged, {len(closed):,} closed, from {len({q['event'] for q in closed}):,} events in 21 "
+             "months\n",
+             f"\nThe average: {one['mean']:+.3f}R [{one['lo']:+.3f}, {one['hi']:+.3f}]. Above zero and above the wrong weeks' "
+             f"{statistics.fmean(wrong):+.3f}R: {'YES' if one['mean'] > max(0, statistics.fmean(wrong)) else 'no'}\n",
+             f"\nFor each part more: {own:+.3f}R [{more['lo']:+.3f}, {more['hi']:+.3f}]. Above zero and above the wrong weeks' "
+             f"{statistics.fmean(slopes):+.3f}R: "
+             f"{'YES' if own > max(0, statistics.fmean(slopes)) else 'no'}\n"]
+    wants += ["\n" + H.line(r, [q for q in theirs if r in q["rows"]], [statistics.fmean(got[r]) for got, *_ in copies if got.get(r)]) + "\n"
+              for r in ("all", "2025", "2026", *(r for r in H.ROWS if not r.isdigit()))]
+    text = N.report(res) + "\n"
+    ok("2025 and 2026: one asset's log and its 73 wrong weeks, each figure worked out again another way",
+       not [w for w in wants if w not in text] and len(log) > 300, (text[:700], wants))
+
+    def judged(up, wrong, more, slopes, many=960):
+        qs = [dict(asset="BTC", event=k, month=k % 20, count=1 + k % 4, gross=up + more * (k % 4 - 1.5), fee=0.0) for k in range(many)]
+        return N.judge(dict(rows=dict(all=qs), weeks=[dict(all=(many, wrong))] * 73, slopes=[slopes] * 73))["yes"]
+    got = [judged(0.001, 0.0, 0.01, 0.0), judged(-0.01, -1.0, -0.01, -1.0), judged(0.01, 0.02, 0.01, 0.02), judged(1.0, 0.0, 1.0, 0.0, many=29)]
+    ok("2025 and 2026 agree if the average, and for question 3 the slope, is above zero and above the wrong weeks'; too few studies never do",
+       got == [(True, True), (False, False), (False, False), (False, False)], got)
+    judge, said = N.judge, []
+    for yes, hi in (((True, True), 1.0), ((True, False), 1.0), ((False, True), 1.0), ((False, False), 1.0), ((False, False), -0.1)):
+        N.judge = lambda r: dict(judge(r), yes=yes, one=dict(judge(r)["one"], hi=hi))
+        said.append(next(x for x in N.report(res).splitlines() if x.startswith("So")))
+    N.judge = judge
+    ok("2025 and 2026: what the label becomes, and what is said under the count",
+       [("positive so far" in x, "did better in both" in x, "lost money after fees" in x) for x in said]
+       == [(True, True, False), (True, False, False), (False, False, False), (False, False, False), (False, False, True)], said)
+
+    class Here:
+        def __init__(self, n): self.map = lambda f, jobs, size: list(map(f, jobs))
+        def __enter__(self): return self
+        def __exit__(self, *a): return False
+    kept, given, out = (N.Pool, N.work, H.load, H.made_up, sys.argv), [], []
+    try:
+        N.Pool, N.work, H.load = Here, lambda job: given.append(job) or part, None                   # a stored bar would end in an error
+        H.made_up = lambda name, stop: {a: (name, stop, a) for a in H.TEN}
+        for args in ("--made-up 3 4", "", "--history https://link", "--made-up 3 3 --history https://link"):
+            sys.argv, text = ["later_test.py", *args.split()], io.StringIO()
+            with redirect_stdout(text), redirect_stderr(io.StringIO()):
+                try:
+                    N.main()
+                    out.append(re.findall(r"^MADE-UP PRICES, market (\d+)", text.getvalue(), re.M))
+                except SystemExit as e:
+                    out.append(e.code)
+    finally:
+        N.Pool, N.work, H.load, H.made_up, sys.argv = kept
+    ok("2025 and 2026: only made-up markets can be asked for, whole", out == [["3", "4"], 2, 2, 2] and given == [
+        (a, *((name, N.STOP, x) for x in (a, "BTC", "ETH")), {}, True) for name in (3, 4) for a in H.TEN], (out, given[:1]))
 
 
 # ---- the papers -------------------------------------------------------------------------------------------------------
@@ -468,11 +928,12 @@ def papers():
     shown = {(int(a), *map(float, b)) for a, *b in re.findall(r"n= ?(\d+) mean=([+-][\d.]+)R CI\[([+-][\d.]+),([+-][\d.]+)\]", results)}
     mine = [r for r in rows if r["where"] == "RESULTS.md" and int(r["number"]) <= 23]
     bad = [r["number"] for r in mine if (int(r["closed"]), *(float(r[k]) for k in ("average R after fees", "95% from", "95% to"))) not in shown]
-    ok("IDEAS.csv: the first tests' figures are RESULTS.md's", len(mine) == 13 and not bad, bad)
+    ok("IDEAS.csv: the first tests' figures are RESULTS.md's", len(mine) == 23 and not bad, bad)
     said = (f"fewer than {S.WARM} bars", f"last {S.FLAT_BARS} bars", f"last {S.FREAK_BARS} bars", "last six bars",
             f"Bars {S.WAIT + 1} to {S.OPEN} can start it", f"close of bar {S.LIFE}", f"With {H.IDEAS} ideas", f"{len(H.SHIFTS)} copies",
             f"from {H.SHIFTS[0]} to {H.SHIFTS[-1]}", ", ".join(S.ORDER) + ". Fewer than three", ", ".join(H.TEN[:-1]) + " and " + H.TEN[-1])
-    ok("DESIGN.md holds the hypothetical-performance text, word for word", site_text.HYPO in design)
+    ok("the last look closes at 00:00 UTC on 16 December 2024, and no bar from 1 January 2025 on is read",
+       (H.LAST, H.STOP) == (1734307200, 1735689600))
     ok("DESIGN.md says the program's numbers", not [x for x in said if x not in design], [x for x in said if x not in design])
 
 
@@ -484,8 +945,9 @@ def main():
     papers()
     with Pool(4) as p:
         again = [p.apply_async(read_again, (s,)) for s in range(1, 5)]
+        near = [p.apply_async(next_door, (k,)) for k in (0, 1)]
         old = p.map(stored, SOME, 1)
-        again = [r.get() for r in again]
+        again, near = [r.get() for r in again], [r.get() for r in near]
     never = {f"never triggered: {k}" for k in ("stop first", "TP1 first", "price did not come back")}
     bad = [b for x, _ in again for b in x]
     ok("96,000 made-up studies followed as a second reading of the words follows them",
@@ -494,7 +956,14 @@ def main():
         want = dict(BTC=(1714, 1616976000, 194), ETH=(1937, 1616976000, 194), DOGE=(2107, 1616976000, 194), LINK=(1214, 1649635200, 140))[a]
         ok(f"{a}: {count:,} of its {42 * weeks:,} looks find a study, each in order, none changed by a later bar; {weeks} weeks",
            (count, first, weeks) == want and not wrong and last < 1735689600, (count, first, weeks, last, wrong[:2]))
-    tested()
+    ok("each neighbour changes what is found or how it ends, as the same change made by hand does, and leaves nothing behind",
+       all(x for x, _ in near), near)
+    logged()
+    answered()
+    neighbours()
+    asked()
+    fair()
+    later_years()
     print(f"\nRESULT: {len(fails)} failed, {n - len(fails)} passed")
     sys.exit(1 if fails else 0)
 
