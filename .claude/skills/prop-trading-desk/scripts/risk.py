@@ -203,11 +203,11 @@ def circuit_breakers(cfg: dict, side: int, entry: float, stop: float, qty: float
 # ---------------------------------------------------------------------- prices
 
 
-def decimals(v: float) -> int:
+def decimals(v: float, digits: int = 12) -> int:
     """How many decimals v has, to 12 digits: 0.08149999999999999 has 4, as 0.0815 does."""
     if not math.isfinite(v):
         return 0
-    mantissa, exponent = f"{v:.11e}".split("e")
+    mantissa, exponent = f"{v:.{digits - 1}e}".split("e")
     return max(0, len(mantissa.lstrip("-").rstrip("0")) - 2 - int(exponent))
 
 
@@ -284,8 +284,8 @@ def size_trade(cfg: dict, args) -> dict:
         way = "above" if args.side == "long" else "below"
         what = f"{args.target:.15g}" if args.target is not None else \
             f"{args.target_r:.15g}R {way} the entry" if args.target_r is not None else f"{args.target_pct:.15g}% {way} the entry"
-        p = 10 ** min(22, max(2, decimals(args.target_r or 0)))      # up to as many decimals as the R given has: never above that R
-        most = f" With this stop a short can gain less than {math.ceil(entry / stop_dist * (1 - 1e-6) * p) / p:.15g}R, before fees." \
+        p = 10 ** min(4, max(2, decimals(args.target_r or 0)))      # up to as many decimals as the R given has (four at most), and never above that R
+        most = f" With this stop a short can gain less than {min(args.target_r or math.inf, math.ceil(entry / stop_dist * (1 - 1e-6) * p) / p):.15g}R, before fees." \
             if args.side == "short" and stop_dist > 0 and math.isfinite(entry / stop_dist * p) else ""
         notes.append(f"This target can't be reached: {what} is at or under zero, and no price is.{most}")
         target = None
@@ -473,7 +473,7 @@ def print_size(r: dict, typed: bool = True) -> None:
               f"({r['stop_distance_pct']:.2f}% away)")
         if target is not None:
             rr = f"{r['rr']:.2f}R" if r.get("rr") else "—"
-            print(f"Target      {target:,.{max(2, decimals(target))}f}  ({rr})")
+            print(f"Target      {target:,.{max(2, decimals(target, 15))}f}  ({rr})")
         elif r["target_unreachable"]:
             print("Target      none above zero")
         print(f"Risk        {money(r['risk_amount'])}  "

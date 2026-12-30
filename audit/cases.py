@@ -260,6 +260,8 @@ def regressions():
     # what a short can gain, where the note said "less than 1.24R" of a target 1.235R below that can't be reached
     t("long from 31, stop at 30.75, 1.25R: 31.3125, written to the cent", 31.3125, entry=31, stop=30.75, targetR=1.25)
     t("short from 0.5, stop at 0.905, 1.235R: a hair under zero", -0.000175, side=-1, entry=0.5, stop=0.905, targetR=1.235)
+    # the second review: an R of six decimals, where the note said "less than 2.999997R" for 3R
+    t("short from 0.3, stop at 0.4, 3.333333R", -0.0333333, side=-1, entry=0.3, stop=0.4, targetR=3.333333)
     return R
 
 

@@ -575,12 +575,13 @@ def compare(exp, got, L):
             bad.append(("note: n_cross", L.plain("index.js.n_cross"), " | ".join(notes)[:160]))
 
     # a short's target at or under zero (R10): one note says why, and what a short can gain at most with this stop, the entry
-    # over the stop distance, rounded up, never above the R that can't be reached; no other trade gets it
+    # over the stop distance, rounded up, in four decimals at most, never above the R that can't be reached; no other trade gets it
     tn = [f for f in (fill(L("index.js.n_target_none"), n) for n in notes) if f is not None]
     if target_none(exp["target"], entry, L) and M.num(x.get("side", 1)) < 0:
         tR, most = M.num(x.get("targetR")), entry / exp["dist"]
         got_most = parse(tn[0]["most"], L.num) if tn else None
-        if len(tn) != 1 or parse(tn[0]["r"], L.num) != tR or got_most is None or not most * (1 - 2e-6) <= got_most <= min(most + 0.01, tR) + 1e-9:
+        if len(tn) != 1 or parse(tn[0]["r"], L.num) != tR or got_most is None or not most * (1 - 2e-6) <= got_most <= min(most + 0.01, tR) + 1e-9 \
+                or got_most not in (tR, round(got_most, 4)):
             bad.append(("note: n_target_none", f"{fmt_x(tR)}R · less than {fmt_x(most)}R", " | ".join(notes)[:160]))
     elif tn:
         bad.append(("note: n_target_none", "absent: a price reaches this target, or it isn't a short's", "shown"))

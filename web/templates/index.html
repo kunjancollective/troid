@@ -309,7 +309,7 @@ function n4(x){return tl(x,{maximumFractionDigits:6})}
    and more while it still moves x further. ask troid's size_trade and the MCP server's round the same way (`priced`), so the three give one target:
    web/test_desk.py holds the desk's to ask troid's, web/test_fee_parity.js the MCP server's. Until 2026-12-29 the desk wrote every target to cents: a long from 0.0821 with a stop at 0.0815 had a 2R target of 0.08, under
    its own entry, for 0.0833; and from 0.00001234 a stop distance and a fee per unit of 0 */
-function decs(x){var a=Math.abs(x).toExponential(11).split("e");return Math.max(0,a[0].replace(/0+$/,"").length-2-a[1]||0)}   // to 12 digits: 0.08149999999999999 has 4. One too large to hold: 0
+function decs(x,k){var a=Math.abs(x).toExponential(k||11).split("e");return Math.max(0,a[0].replace(/0+$/,"").length-2-a[1]||0)}   // to 12 digits (k+1, if given): 0.08149999999999999 has 4. One too large to hold: 0
 function rnd(x,d){var p=+("1e"+d);return Math.round(x*p)/p}
 function places(x,d,far,entry,stop){
   far*=1+1e-6;                       // moved by exactly far is close enough, whatever the arithmetic adds
@@ -532,7 +532,7 @@ function compute(rng){
   var notional=qty*entry,margin=notional/levUsed,fees=qty*fu,loss=qty*(dist+fu),fshare=fees/loss*100,target=entry+side*tR*dist;
   // the target: to cents where those move it by no more than a hundredth of the stop distance, of its own distance from the entry and of its own price, so
   // it stays on its own side of the entry. A short's can come out at or under zero, where no price goes: words then, and a note
-  var aim=target>entry*1e-7?rnd(target,places(target,2,Math.min(dist,Math.abs(target-entry)||dist,target)/100,entry,stop)):null,ap=aim==null?0:Math.max(2,decs(aim));
+  var aim=target>entry*1e-7?rnd(target,places(target,2,Math.min(dist,Math.abs(target-entry)||dist,target)/100,entry,stop)):null,ap=aim==null?0:Math.max(2,decs(aim,14));
   var tgt=aim==null?T.v_target_none:tl(aim,{minimumFractionDigits:2,maximumFractionDigits:ap});
   // losses left: those that leave equity above the floor (F7). A firm fails the account that reaches its limit, so the
   // loss that lands exactly on it isn't one of them
@@ -557,8 +557,8 @@ function compute(rng){
   steps.push([T.budget_used,T.f_used,fx(consumes,1)+"%"]);
   steps.push([T.st_left,T.f_left,String(left)]);
   steps.push([T.st_target,F(side>0?T.f_target_long:T.f_target_short,{r:tR}),tgt]);
-  if(aim==null&&side<0){var rp=Math.max(2,decs(tR));   // the most it can gain, up to as many decimals as the R given has: never above that R
-    notes.push(F(T.n_target_none,{r:tl(tR,{maximumFractionDigits:20}),most:tl(Math.ceil(entry/dist*(1-1e-6)*+("1e"+rp))/+("1e"+rp),{maximumFractionDigits:Math.min(20,rp)})}));}
+  if(aim==null&&side<0){var ten=Math.pow(10,Math.min(4,Math.max(2,decs(tR))));   // the most it can gain, up to as many decimals as the R given has (four at most), and never above that R
+    notes.push(F(T.n_target_none,{r:tl(tR,{maximumFractionDigits:20}),most:tl(Math.min(tR,Math.ceil(entry/dist*(1-1e-6)*ten)/ten),{maximumFractionDigits:20})}));}
   if(feeKnown&&fshare>15)notes.push(F(T.n_fees_high,{pct:fx(fshare,0)}));
   if(reduced)notes.push(cut?F(T.n_cut_margin,{from:$(intended),to:$(risk),bind:bind,loss:$(loss)}):F(T.n_cut,{from:$(intended),to:$(risk),bind:bind}));
   notes.push(F(T.n_left,{n:term("left",String(left)),bind:bind}));

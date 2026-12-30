@@ -143,7 +143,7 @@ def lines(out):
 
 for side, entry, stop, away, target in (("long", "0.0821", "0.0815", "0.73%", "0.0833"), ("short", "0.0821", "0.0827", "0.73%", "0.0809"),
                                         ("long", "0.00001234", "0.000012", "2.76%", "0.00001302"), ("long", "1.2345", "1.23", "0.36%", "1.2435"), ("long", "1.2345", "1.1", "10.90%", "1.5035"),
-                                        ("long", "0.0000000123", "0.000000012", "2.44%", "0.0000000129"), ("long", "77872", "77303.5", "0.73%", "79,009.00"),
+                                        ("long", "0.0000000123", "0.000000012", "2.44%", "0.0000000129"), ("long", "0.00763227069", "0.00603991189459", "20.86%", "0.01081698828082"), ("long", "77872", "77303.5", "0.73%", "79,009.00"),
                                         ("short", "0.5", "0.7499", "49.98%", "0.0002")):
     out, js = sized(side, entry, stop, "--target-r", "2")
     shown = {"77872": "77,872.00", "77303.5": "77,303.50", "1.1": "1.10", "0.5": "0.50"}         # cents at least
@@ -154,12 +154,13 @@ for side, entry, stop, away, target in (("long", "0.0821", "0.0815", "0.73%", "0
 # kunjancollective/troid#111 stops size on a target at or under zero, by the name of its flag, before any figure. This passes with that in the script or without
 STOPS, FAR = "def trade_figures(" in SCRIPT.read_text(encoding="utf-8"), " With this stop a short can gain less than 1.25R, before fees."
 for aim, what, stop in ((("--target-r", "2"), "2R below the entry", "0.9"), (("--target-r", "1.25"), "1.25R below the entry", "0.9"), (("--target-pct", "120"), "120% below the entry", "0.9"),
-                        (("--target", "-0.3"), "-0.3", "0.9"), (("--target", "0"), "0", "0.9"), (("--target-r", "1.235"), "1.235R below the entry", "0.905"), (("--target-r", "2"), "2R below the entry", "0.749999995")):
+                        (("--target", "-0.3"), "-0.3", "0.9"), (("--target", "0"), "0", "0.9"), (("--target-r", "1.235"), "1.235R below the entry", "0.905"),
+                        (("--target-r", "1.333333"), "1.333333R below the entry", "0.9"), (("--target-r", "1.333334"), "1.333334R below the entry", "0.875"), (("--target-r", "2"), "2R below the entry", "0.749999995")):
     out, js = sized("short", "0.5", stop, *aim)
     if STOPS and stop != "0.749999995":              # that one is a hair above zero: a hundred-millionth, which no market has as a price for a coin at 0.5
         ok(f"a short from 0.5 with a stop at {stop} and {' '.join(aim)} is stopped, by the name of {aim[0]}", js is None and out.startswith(aim[0] + " "), out)
         continue
-    most = {"0.9": FAR, "0.905": FAR.replace("1.25R", "1.235R"), "0.749999995": FAR.replace("1.25R", "2R")}[stop]
+    most = {"0.9": FAR, "0.905": FAR.replace("1.25R", "1.235R"), "0.875": FAR.replace("1.25R", "1.333334R"), "0.749999995": FAR.replace("1.25R", "2R")}[stop]
     note = f"This target can't be reached: {what} is at or under zero, and no price is.{most}"
     ok(f"a short from 0.5 with a stop at {stop} and {' '.join(aim)}: no target and no reward-to-risk; it says why, and how far a short can go",
        lines(out).get("Target") == "none above zero" and f"\n  note: {note}\n" in out and js["target"] is None and js["rr"] is None
