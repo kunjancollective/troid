@@ -1587,7 +1587,9 @@
     "products": {
       "1step": {
         "daily_pct": 3,
+        "daily_basis": "fixed amount = 3% of ORIGINAL size; floor = max(balance, equity) at rollover \u2212 that amount",
         "max_pct": 6,
+        "drawdown_type": "trailing, REAL-TIME on equity high-water mark (floating counts), locks static at initial after +6%",
         "target_pct": 10,
         "min_days": 0,
         "fee_eur_100k": 497,
@@ -1599,25 +1601,33 @@
       "_note": "2-Step Bright re-read 2026-11-17 from its own help articles (the plan sold from 16 Nov 2026: 3 profitable days per phase). 2-Step Classic is the OLD plan (accounts bought before 16 Nov 2026), as read 2026-11-04 from its own help article and the per-plan table. Prices for 2-Step not read.",
       "2step_bright_s1": {
         "daily_pct": 4,
+        "daily_basis": "fixed amount = 4% of ORIGINAL size; floor = max(balance, equity) at rollover \u2212 that amount",
         "max_pct": 8,
+        "drawdown_type": "static, fixed on the initial balance; never moves",
         "target_pct": 8,
         "min_days": "3 profitable days, each closed with at least 0.5% net profit"
       },
       "2step_bright_s2": {
         "daily_pct": 4,
+        "daily_basis": "fixed amount = 4% of ORIGINAL size; floor = max(balance, equity) at rollover \u2212 that amount",
         "max_pct": 8,
+        "drawdown_type": "static, fixed on the initial balance; never moves",
         "target_pct": 5,
         "min_days": "3 profitable days, each closed with at least 0.5% net profit"
       },
       "2step_classic_s1": {
         "daily_pct": 5,
+        "daily_basis": "fixed amount = 5% of ORIGINAL size; floor = max(balance, equity) at rollover \u2212 that amount",
         "max_pct": 10,
+        "drawdown_type": "static, fixed on the initial balance; never moves",
         "target_pct": 10,
         "min_days": 5
       },
       "2step_classic_s2": {
         "daily_pct": 5,
+        "daily_basis": "fixed amount = 5% of ORIGINAL size; floor = max(balance, equity) at rollover \u2212 that amount",
         "max_pct": 10,
+        "drawdown_type": "static, fixed on the initial balance; never moves",
         "target_pct": 5,
         "min_days": 5
       }
@@ -2565,6 +2575,22 @@
               "help_rules_1117"
             ],
             "section": "BrightFunded 1-Step Daily product page and help centre: '1-Step Daily: evaluation rules'"
+          },
+          "drawdown_type": {
+            "src": [
+              "help_1step_daily_1117",
+              "help_1step_daily_rules_1117",
+              "help_rules_1117"
+            ],
+            "section": "BrightFunded help centre \u2014 'What is 1-Step Daily?' and '1-Step Daily: evaluation rules': 6% trailing in real time on equity, locking at the starting balance"
+          },
+          "daily_basis": {
+            "src": [
+              "help_daily_loss_1117",
+              "help_1step_daily_rules_1117",
+              "help_1step_daily_1117"
+            ],
+            "section": "BrightFunded help centre \u2014 'How Does My Daily Permitted Loss Work?' and '1-Step Daily: evaluation rules'"
           }
         },
         "2step_bright_s1": {
@@ -2613,6 +2639,14 @@
               "comparison_1117"
             ],
             "section": "BrightFunded help centre: 'What is 2-Step Bright?', '2-Step Bright: evaluation rules' and the per-model table in 'What are the current rules for the evaluation process?'; the comparison table"
+          },
+          "drawdown_type": {
+            "src": [
+              "help_2step_bright_1117",
+              "help_2step_bright_rules_1117",
+              "help_rules_1117"
+            ],
+            "section": "BrightFunded help centre: 'What is 2-Step Bright?', '2-Step Bright: evaluation rules' and the per-model table in 'What are the current rules for the evaluation process?': 8% static"
           },
           "daily_basis": {
             "src": [
@@ -2672,6 +2706,14 @@
             ],
             "section": "BrightFunded help centre: 'What is 2-Step Bright?', '2-Step Bright: evaluation rules' and the per-model table in 'What are the current rules for the evaluation process?'; the comparison table"
           },
+          "drawdown_type": {
+            "src": [
+              "help_2step_bright_1117",
+              "help_2step_bright_rules_1117",
+              "help_rules_1117"
+            ],
+            "section": "BrightFunded help centre: 'What is 2-Step Bright?', '2-Step Bright: evaluation rules' and the per-model table in 'What are the current rules for the evaluation process?': 8% static"
+          },
           "daily_basis": {
             "src": [
               "help_2step_bright_1117",
@@ -2724,6 +2766,13 @@
             ],
             "section": "BrightFunded help centre: 'BrightFunded 2-Step' and the per-plan table in 'What are the current rules for the evaluation process?'"
           },
+          "drawdown_type": {
+            "src": [
+              "help_rules_1104",
+              "help_2step_classic_1104"
+            ],
+            "section": "BrightFunded help centre: 'BrightFunded 2-Step' and the per-plan table in 'What are the current rules for the evaluation process?': 10% static"
+          },
           "daily_basis": {
             "src": [
               "help_rules_1104",
@@ -2773,6 +2822,13 @@
               "help_2step_classic_1104"
             ],
             "section": "BrightFunded help centre: 'BrightFunded 2-Step' and the per-plan table in 'What are the current rules for the evaluation process?'"
+          },
+          "drawdown_type": {
+            "src": [
+              "help_rules_1104",
+              "help_2step_classic_1104"
+            ],
+            "section": "BrightFunded help centre: 'BrightFunded 2-Step' and the per-plan table in 'What are the current rules for the evaluation process?': 10% static"
           },
           "daily_basis": {
             "src": [
