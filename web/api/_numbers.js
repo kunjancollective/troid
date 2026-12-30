@@ -84,16 +84,16 @@ const CLAUSE_SUBJECT = {
   "4.4": /\b(?:VPNs?|prox(?:y|ies)|conceal\w*|mask\w*|disguis\w*|hid(?:e|es|ing|den)|location|restricted)\b/i,
   "5.1": /\b(?:profiles?|one (?:account|person)|per person|shar(?:e|es|ed|ing) (?:an?|the|your|their) (?:account|profile))\b/i,
   "5.4": /\b(?:KYC|identity|proof of (?:address|age|funds)|source of funds)\b/i,
-  "6.2": /\b(?:(?:time|date) of purchase|already (?:bought|purchased)|(?:bought|purchased) (?:before|earlier|under))\b/i,
-  "6.3": /\bTrader Stage accounts?\b|\bfunded accounts?\b|\b(?:per|each|every|same) (?:account )?size\b|\balready (?:bought|purchased)\b/i,
+  "6.2": /\b(?:(?:time|date) of purchase|(?:those|day|date|time) (?:of the|you|as you) (?:purchase|bought)|as you bought|already (?:bought|purchased)|(?:bought|purchased) (?:before|earlier|under))\b/i,
+  "6.3": /\bTrader Stage accounts?\b|\bfunded accounts?\b|\b(?:per|each|every|same) (?:account )?size\b|\balready (?:bought|purchased)\b|\b(?:legal|security) (?:and|or) (?:legal|security) reasons\b/i,
   "7.3": /\b(?:disqualif\w*|reinstat\w*|forfeit\w*|(?:end|close)[sd]? (?:an?|the|your) account)\b/i,
   "9.1": /\b(?:prohibit\w*|restricted practices?|signals?|bots?|automat\w+|cop(?:y|ied|ies|ying)|mirror\w*|coordinat\w+|opposite|hedg\w+|scalp\w*|arbitrage|high-frequency|exploit\w*|front-running|manipulat\w*|account management|abusive)\b/i,
   "10.1": /\breview(?:s|ed)?\b/i,
-  "10.2": /\b(?:payout penalt\w*|warnings?|cancel\w*|withh[eo]ld\w*|in proportion|any other breach|refus\w*|permanent(?:ly)?|ban(?:s|ned)?)\b/i,
-  "10.3": /\b(?:repa(?:y|ys|id|yment)|written demand)\b/i,
-  "10.4": /\b(?:expla(?:in|nation)\w*|rationale|documents?|respond\w*|asks? (?:about|for))\b/i,
+  "10.2": /\b(?:payout penalt\w*|left out of the calculation|finds? a breach|warnings?|cancel\w*|withh[eo]ld\w*|in proportion|any other breach|refus\w*|permanent(?:ly)?|ban(?:s|ned)?)\b/i,
+  "10.3": /\b(?:repa(?:y|ys|id|yment)|written demand|reclaim(?:s|ed)?|offset(?:s|ting)?|tak(?:e|es|en|ing) (?:[\w'’]+ ){1,3}back)\b/i,
+  "10.4": /\b(?:expla(?:in|nation)\w*|rationale|documents?|respond\w*|asks? (?:about|for|why))\b/i,
   "10.5": /\bappeal(?:s|ed)?\b/i,
-  "11.3": /\b(?:already (?:bought|purchased)|(?:bought|purchased) (?:before|earlier|under)|price (?:and|or) parameters?)\b/i,
+  "11.3": /\b(?:already (?:bought|purchased)|(?:bought|purchased) (?:before|earlier|under)|price (?:and|or) parameters?|your price)\b/i,
   "12.2": /\b(?:refund\w*|reimburs\w*|fees? (?:back|comes?)|third (?:successful )?payout)\b/i,
   "12.3": /\b(?:refund\w*|reimburs\w*|prevails?)\b/i,
   "14.1": /\b(?:KYC|identity (?:checks?|verification)|verif\w*)\b/i,
@@ -127,13 +127,17 @@ function clauseColumn(all, start, line) {
 // is a clause. "The largest position in ETH (6.3)" is a size, "under the Terms, 5.5 is the most ETH you can hold" too
 const TRADE = /\b(?:entry|stops?|stopped|quantity|margin(?! (?:limits?|penalt))|leverage|notional|(?<!\b(?:maximum|max|daily) )los(?:es?|ing|s|ses)(?! limits?)|risk(?:s|ed|ing)?(?! management)|reward|R-multiple|budget|room|units?|coins?|exposure|(?:your|(?:is|be) the) size)\b/i,
   COIN = /\b(?!VPN|KYC|FAQ|RTP|UTC|USA|UAE)[A-Z]{3,5}\b|\dR\b/;
-function inTrade(all, i, n) {
+function sentenceAt(all, i, n) {
   const line = all.slice(all.lastIndexOf("\n", i - 1) + 1, i), from = Math.max(0, ...[...line.matchAll(/[.!?] /g)].map((m) => m.index + 1));
-  const s = line.slice(from) + "#" + all.slice(i + n).match(/^(?:(?![.!?](?:\s|$))[^\n])*/)[0];
-  return TRADE.test(s) || COIN.test(s);
+  return line.slice(from) + "#" + all.slice(i + n).match(/^(?:(?![.!?](?:\s|$))[^\n])*/)[0];
 }
-function dropCitedClauses(text, asked) {
+const inTrade = (all, i, n) => { const s = sentenceAt(all, i, n); return TRADE.test(s) || COIN.test(s); };
+const IN_BRACKETS = /\((\d{1,2}\.\d{1,2}(?:(?:, | and |, and |; )\d{1,2}\.\d{1,2})*)(?=\)|,? read (?:on )?20\d\d)/g;
+function dropCitedClauses(text, asked, given) {
   let t = text.replace(/\[([^\]\n]{1,200})\]\([^)\s]{0,400}\)/g, "$1");   // a link is its words
+  // Alone in its brackets, or with its read date there, one that this turn's tools cite is a citation in a sentence about what it is about, whatever trade
+  // that names and though the answer names no Terms: "Yes, once, in writing (10.5).", "in USDT, to a wallet in your own name (14.4)" (2026-12-29)
+  if (given && given.length) t = t.replace(IN_BRACKETS, (m, list, i, all) => (list.match(/\d+\.\d+/g).every((k) => given.includes(k) && CLAUSE_SUBJECT[k] && CLAUSE_SUBJECT[k].test(sentenceAt(all, i, m.length))) ? "(" : m));
   const named = /\b(?:Terms|ToU)\b|(?:['’]s|\bits)(?: own)? terms\b/.test(t);
   const loose = (m) => /^\D*(?:[,:]|\b(?:at|in) )\D*\d/.test(m) || (/^\D/.test(m) && !m.match(/\d+\.\d+/g).every((k) => TERMS_CLAUSES.includes(k)));   // "Terms, 5.5", or no clause of the list
   for (const rx of CLAUSES) t = t.replace(rx, (m, i, all) => (loose(m) && inTrade(all, i, m.length) ? m : " "));
@@ -160,14 +164,16 @@ const numbersIn = (t) => [...String(t || "").matchAll(NUM_RX)].map((m) => ({ s: 
 // in another language, whose own way of citing isn't read here
 const TOOL_CLAUSES = [...CLAUSES, new RegExp(`\\(${ONE}(?=[),])`, "g")];
 const unquoted = (s) => (/bitfunded/i.test(s) ? TOOL_CLAUSES.reduce((x, rx) => x.replace(rx, (m) => m.replace(/\d+\.\d+/g, (n) => (TERMS_CLAUSES.includes(n) ? " " : n))), s) : s);
+const clausesCited = (log) => [...new Set((log || []).map((t) => JSON.stringify([t.input, t.result])).flatMap((s) => TOOL_CLAUSES.flatMap((rx) => s.match(rx) || [])).flatMap((m) => m.match(/\d+\.\d+/g)))];
 const toolNumbers = (log, answer) => { const english = answer == null || /\b(?:the|your?)\b/i.test(answer);
   return [...new Set((log || []).map((t) => JSON.stringify([t.input, t.result])).flatMap((s) => (english ? unquoted(s) : s).match(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/g) || [])
     .map((s) => s.replace(/,/g, "")))]; };
 
-function unsupportedNumbers(text, allowedTexts, allowedNums) {
+// given: the clauses this turn's tools cite (clausesCited)
+function unsupportedNumbers(text, allowedTexts, allowedNums, given) {
   // "min(480,700)" is two numbers, not 480,700
   let t = String(text || "").replace(/\*\*|__|`/g, "").replace(/\b(min|max)\((\d[\d.]*),(\d[\d.]*)\)/g, "$1($2, $3)");
-  t = dropCitedClauses(t, (allowedTexts || []).join(" "));
+  t = dropCitedClauses(t, (allowedTexts || []).join(" "), given);
   for (const rx of NOT_FIGURES) t = t.replace(rx, " ");
   const allowed = [...PUBLISHED_NUMBERS, ...(allowedNums || []).map((x) => +String(x).replace(/,/g, "")),
                    ...(allowedTexts || []).flatMap((x) => numbersIn(x).map((n) => n.v))].filter((v) => Number.isFinite(v));
@@ -187,4 +193,4 @@ function unsupportedNumbers(text, allowedTexts, allowedNums) {
   return out;
 }
 
-module.exports = { CLAUSES, arithTokens, arithParse, arithSides, arithHolds, MATHY, PUBLISHED_NUMBERS, TERMS_CLAUSES, numbersIn, toolNumbers, unsupportedNumbers };
+module.exports = { sentenceAt, clausesCited, CLAUSES, arithTokens, arithParse, arithSides, arithHolds, MATHY, PUBLISHED_NUMBERS, TERMS_CLAUSES, numbersIn, toolNumbers, unsupportedNumbers };

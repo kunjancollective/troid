@@ -110,43 +110,59 @@ FIRM_RULES = {
         "For a challenge bought before the Terms of 8 December 2026: a change to a product's price or "
         "parameters doesn't affect one already bought (Terms 11.3), except where legal, regulatory, security "
         "or integrity reasons require it (Terms 6.3), and targets, loss limits, leverage, instruments, profit "
-        "split and other parameters follow the Rules at the time of purchase (Terms 6.2). On the fee refund, "
-        "these Terms prevail over any earlier refund policy (Terms 12.3). An amendment to the Terms or the "
-        "Rules takes effect when published or on the date it states; using the service after that counts as "
-        "accepting it, and payouts already completed aren't affected (Terms 25.1, 25.2). The Terms don't say "
-        "whether the restricted practices, payout limits and identity checks count as parameters fixed at "
-        "purchase: ask Bitfunded in writing, and until it answers follow whichever rule is stricter, the older "
-        "or the current. Two places the older Terms were stricter: a minimum of 5 trading days, on the 1-Step "
-        "and on each stage of the 2-Step, and no change of strategy between the evaluation and the funded "
-        "account.",
+        "split and other parameters follow the Rules at the time of purchase (Terms 6.2). An amendment to the "
+        "Terms or the Rules takes effect when published or on the date it states; using the service after "
+        "that counts as accepting it, and payouts already completed aren't affected (Terms 25.1, 25.2). The "
+        "Terms don't say whether the restricted practices, payout limits and identity checks count as "
+        "parameters fixed at purchase: ask Bitfunded in writing, and until it answers follow whichever rule "
+        "is stricter, the older or the current. The older Terms were stricter in at least four places: a "
+        "minimum of 5 trading days, on the 1-Step and on each stage of the 2-Step; no change of strategy "
+        "between the evaluation and the funded account; no marketed strategy, or one from someone else, to "
+        "pass an evaluation; and one active account per challenge level (an account size) without written "
+        "consent. Ask Bitfunded about the fee refund too. The older Terms promised the whole fee back on every "
+        "challenge level they listed, once the trader completed it and reached the first profit split day; they "
+        "named neither the Express nor Instant, and the help centre and the FAQ gave the refund on the 2-Step "
+        "only. The current Terms pay it on the 2-Step only, with the third successful payout (Terms 12.2), "
+        "prevail over any earlier version of the Refund and Cancellation Policy (Terms 12.3) and are, with the "
+        "Rules and two policies, the entire agreement (Terms 28.1). Until Bitfunded answers, don't count on a "
+        "refund outside the 2-Step.",
     "prohibited_strategies":
         "more than one profile, or a shared account; hedging, including opposite positions on the same asset, "
-        "in one account or across accounts; coordinated, copied or mirrored trading, between accounts, between "
-        "traders or with any third-party account; bots, scripts, API automation or any other automated tool, "
-        "unless permitted in writing; exploiting pricing errors, delayed or off-market prices, latency or "
-        "malfunctions; high-frequency trading, tick-scalping, arbitrage, or any strategy aimed at exploiting "
-        "the simulation rather than at genuine trading; purchased signals, third-party account management, "
-        "pass-my-challenge services or anyone else trading the account; non-public information, front-running "
-        "or market manipulation; going past the limits on margin, holding time or open positions, or closing "
-        "fewer trades in a payout period than the Rules require (2, or 3 on Instant); and any other conduct "
-        "Bitfunded reasonably considers abusive, against genuine trading or the spirit of the Rules, or "
-        "harmful to it or to other traders",
+        "in one account or across accounts; coordinated, copied or mirrored trading, between accounts, "
+        "between traders or with any third-party account; bots, scripts, API automation or any other "
+        "automated trading tool, unless permitted in writing; exploiting pricing errors, delayed or "
+        "off-market prices, latency, malfunctions or any other system weakness; high-frequency trading, "
+        "tick-scalping, arbitrage, or any strategy aimed at exploiting the simulation rather than at genuine "
+        "trading; purchased signals, "
+        "third-party account management, pass-my-challenge services or anyone else trading the account; "
+        "non-public information, front-running or market manipulation; going past the limits on margin, "
+        "holding time or open positions, or closing fewer trades in a payout period than the Rules require "
+        "(2, or 3 on Instant, each open at least 10 minutes); and any other conduct Bitfunded reasonably "
+        "considers abusive, against genuine trading or the spirit of the Rules, or harmful to it or to other "
+        "traders",
 }
 # The documents behind them, as firms.json's provenance names them, all read on RULES_READ (the Terms before 8 December 2026
-# on the two days before it), and the rules each topic states.
-RULES_READ, EARLIER_READS = "2026-12-28", {"earlier_challenges": "2026-09-23, 2026-10-18 and "}
+# on the three days before it), and the rules each topic states.
+RULES_READ, EARLIER_READS = "2026-12-28", {"earlier_challenges": "2026-09-21, 2026-09-23, 2026-10-18 and "}
 RULE_SOURCES = {
     "concentration_limit": "Bitfunded help centre — Restricted Trading Practices s.2, s.3",
     "payout_review": "Bitfunded help centre — Restricted Trading Practices s.5, s.8, How to withdraw?; Terms of Use 10.1, 10.2, 10.3, 10.4, 10.5",
     "trader_stage_rule": "Bitfunded help centre — Challenge & Trader Stage; Terms of Use 7.3, 10.2, 23.2, sections 5 and 13",
     "payouts_note": "Bitfunded FAQ; help centre — How to withdraw?, Restricted Trading Practices s.4; Terms of Use 14.1, 14.4, 14.5",
     "kyc": "Bitfunded help centre — How to withdraw?; Terms of Use 5.4",
-    "earlier_challenges": "Bitfunded Terms of Use 6.2, 6.3, 11.3, 12.3, 25.1, 25.2; its Terms before 8 December 2026",
-    "prohibited_strategies": "Bitfunded Terms of Use 9.1",
+    "earlier_challenges": "Bitfunded Terms of Use 6.2, 6.3, 11.3, 12.2, 12.3, 25.1, 25.2, 28.1; its Terms before 8 December 2026; "
+                          "help centre — Challenge & Trader Stage; FAQ",
+    "prohibited_strategies": "Bitfunded Terms of Use 9.1; help centre — Restricted Trading Practices s.4",
+    # topics whose text is troid's own, not a sentence of firms.json
+    "accounts": "Bitfunded Terms of Use 4.4, 5.1, 6.3, section 5; help centre — Restricted Trading Practices s.7; FAQ",
+    "hold_limit": "Bitfunded help centre — Restricted Trading Practices s.1, s.8; Terms of Use 9.1, 10.2; FAQ",
+    "marketed_strategies": "Bitfunded Terms of Use 9.1",
+    "opposite_positions": "Bitfunded Terms of Use 9.1",
 }
 TOPIC_RULES = {"funded_stage": ("trader_stage_rule", "payout_review"), "concentration": ("concentration_limit",),
                "payouts": ("payouts_note", "payout_review"), "kyc": ("kyc",), "earlier_challenges": ("earlier_challenges",),
-               "restricted_practices": ("prohibited_strategies",)}
+               "restricted_practices": ("prohibited_strategies",), "accounts": ("accounts",), "hold_limit": ("hold_limit",),
+               "marketed_strategies": ("marketed_strategies",), "opposite_positions": ("opposite_positions",)}
 FEE_PER_SIDE = 0.0004        # 0.04% on notional, each side
 MAX_LEVERAGE = 5.0
 MAX_OPEN_TRADES = 5          # Restricted Trading Practices s.3
@@ -326,7 +342,7 @@ def size_trade(quota: float, equity: float, day_start_balance: float,
     # isn't one more left ($4,000 at $500 leaves 7, not 8). The epsilon reads 4.000000000000001 as 4.
     losses_left = math.ceil(b["effective_budget"] / risk - 1e-9) - 1 if risk > 0 else 0
 
-    margin_pct = margin / equity * 100
+    margin_pct = round(margin / equity * 100, 8)      # 64.99999999999997 is 65, where the first step starts
     ladder, listed = _ladder(profile)
     if margin_pct >= ladder[0][0]:
         blocks.append(f"Margin is {margin_pct:.0f}% of capital, and Bitfunded's payout penalties start at {ladder[0][0]}%"
@@ -399,6 +415,16 @@ def check_compliance(hold_days: float = 0.0, open_trades: int = 0,
         return {"error": f"unknown profile. options: {', '.join(PROFILES)}"}
     p = PROFILES[profile]
     findings = []
+    # a figure that can't be read, or is under 0, is said, never passed over: a hold of nan days read clear until 2026-12-29
+    cant = lambda names, what: (f"Can't be read as given: {' and '.join([', '.join(names[:-1])] * (len(names) > 1) + names[-1:])}. So {what}, and the plan "
+                                f"isn't clear until {'they are given as numbers' if len(names) > 1 else 'it is given as a number'}, 0 or more.")
+    unreadable = lambda v: not 0 <= v < math.inf
+    for v, name, what, rule in ((hold_days, "how many days it is held", "the hold limit", "RTP s.1"),
+                                (closed_trades_this_stage, "how many trades are closed this stage", "whether there are enough for a payout", "RTP s.4"),
+                                (accounts_at_this_level, "how many accounts there are of one size", "the limit on funded accounts of one size", "FAQ; ToU 6.3")):
+        if unreadable(v):
+            findings.append({"severity": "warning", "rule": rule, "detail": cant([name], what + " isn't checked")})
+    hold_days = 0.0 if unreadable(hold_days) else float(_fixed(hold_days, 8))
     cls = asset_class(symbol); cap_days = HOLD_DAYS[cls]
     if hold_days > cap_days:
         dec = 1
@@ -411,10 +437,12 @@ def check_compliance(hold_days: float = 0.0, open_trades: int = 0,
         findings.append({"severity": "breach", "rule": "RTP s.3",
             "detail": f"{open_trades} simultaneous trades exceeds the {MAX_OPEN_TRADES} cap."})
     # Bitfunded counts the margin of every open position together (RTP s.3, read 2026-12-28): 20% each with four open is
-    # 80%. A total smaller than one trade's own margin isn't all of them, whatever the count; 0 or less is no figure given.
-    (ladder, listed), given = _ladder(profile), {"this trade's margin": margin_pct_of_capital, "the total margin": total_margin_pct_of_capital}
-    unread = [k for k, v in given.items() if not math.isfinite(v)]
-    one, total = (v if math.isfinite(v) and v > 0 else 0.0 for v in given.values())
+    # 80%. A total smaller than one trade's own margin isn't all of them, whatever the count; 0 is no figure given. To eight
+    # decimals: 7.1 + 29.2 + 28.4 + 0.3 comes to 64.99999999999999, and that isn't under 65.
+    (ladder, listed), given = _ladder(profile), {"this trade's margin": margin_pct_of_capital, "the total margin": total_margin_pct_of_capital,
+                                                 "how many are open": open_trades}
+    unread = [k for k, v in given.items() if unreadable(v)]
+    one, total = (0.0 if unreadable(v) else float(_fixed(v, 8)) for v in (margin_pct_of_capital, total_margin_pct_of_capital))
     n, start, counts = max(open_trades, 0), ladder[0][0], []
     several = n > 1
     if listed and n == 1 and not one:      # one open: the total is its own margin
@@ -423,30 +451,40 @@ def check_compliance(hold_days: float = 0.0, open_trades: int = 0,
     whole, used = not less and (not several or total > one), max(one, total) if listed else one
     step = lambda m: next((pct for thr, pct in reversed(ladder) if m >= thr), None)
     top = lambda m: m > 100 or m >= ladder[-1][0]
-    def show(v):        # two decimals, or more where two would put the figure on the other side of a step, or of the whole account
-        d = 2           # (64.9998% isn't 65%)
-        while d < 8 and (step(float(_fixed(v, d))) != step(v) or (float(_fixed(v, d)) > 100) != (v > 100)):
+    between = lambda m: any(thr - 1 < m < thr for thr, _ in ladder[1:])        # past the last whole percent of one range, short of the next
+    def show(v):        # two decimals, or more where two would put the figure on the other side of a step, of a range's end or of the
+        d = 2           # whole account (64.9998% isn't 65%, and 74.001% isn't 74%)
+        while d < 8 and (step(float(_fixed(v, d))) != step(v) or between(float(_fixed(v, d))) != between(v) or (float(_fixed(v, d)) > 100) != (v > 100)):
             d += 1
         return _fixed(v, d).rstrip("0").rstrip(".") + "%"
-    says = lambda m: "more than the account has" if m > 100 else f'in a range the firm gives as "{step(m)}% payout penalty"'
+    def says(m):        # the firm prints whole percents (65-74%, then 75-89%): a share between two of its ranges is in neither
+        after = next(((thr, pct) for thr, pct in ladder if thr > m), None)
+        if m > 100:
+            return "more than the account has"
+        if after and m > after[0] - 1:
+            return f'between two of the firm\'s ranges, "{step(m)}% payout penalty" up to {after[0] - 1}% and "{after[1]}% payout penalty" from {after[0]}%'
+        return f'in a range the firm gives as "{step(m)}% payout penalty"'
     reads = lambda m: (f"{says(m)}; this product's ladder starts at {start}%" if step(m)
                        else f"under the {start}% where this product's ladder starts")
     begins, together = f"This product's ladder starts at {start}%.", "until the margin of all of them together is known"
     alone = f" If {show(one)} is already all of them together, give it there alone, without margin_pct_of_capital."
     added, each, every = float(_fixed(one + total, 8)), float(_fixed(n * one, 8)), "both" if n == 2 else f"all {n}"
     if unread:
-        findings.append({"severity": "warning", "rule": "RTP s.2",
-            "detail": f"Not a number as given: {' and '.join(unread)}. So the margin isn't fully checked, and the plan isn't "
-                      f"clear until it is given as a number."})
+        count = "how many are open" in unread
+        alone0 = count and len(unread) == 1 and (total or not listed)      # the count alone, and the margin doesn't wait for it
+        findings.append({"severity": "warning", "rule": "RTP s.3" if alone0 else "RTP s.2, s.3" if count else "RTP s.2",
+            "detail": cant(unread, f"the limit of {MAX_OPEN_TRADES} open positions isn't checked" if alone0 else f"neither the limit of {MAX_OPEN_TRADES} open "
+                           "positions nor the margin of all of them together is checked" if count else "the margin isn't fully checked")})
     if step(used) and not listed:
         findings.append({"severity": "penalty", "rule": "RTP s.2",
             "detail": f"Margin at {show(used)} of the account is {says(used)}" + ("" if used > 100 else f" on the 2-Step and 1-Step, "
                       f"whose ladder starts at {start}%") + ". troid hasn't recorded which of the firm's ladders applies to this profile."})
     elif listed and whole and step(used):
-        what = ", all open positions together," if several or total else "" if n else ", checked as the only open position,"
-        findings.append({"severity": "penalty", "rule": "RTP s.2" if n == 1 and not total else "RTP s.2, s.3",
-            "detail": f"Margin at {show(used)} of the account{what} is {says(used)}. {begins}" +
-                      (" Any other open position adds to it." if not n and not total and used <= 100 else "")})
+        # with one figure and at most one open, the answer says what it took it for: "1 open" can be the one already open
+        alone_or_all = "all open positions together" if several or total else "checked as the only open position"
+        findings.append({"severity": "penalty", "rule": "RTP s.2, s.3",
+            "detail": f"Margin at {show(used)} of the account, {alone_or_all}, is {says(used)}. {begins}" +
+                      (" Any other open position adds to it." if not several and not total and used <= 100 else "")})
     # past the first step with one figure that may be this trade's alone: the step it reaches is the least it can be
     elif listed and less and step(one):
         findings.append({"severity": "penalty", "rule": "RTP s.2, s.3",
@@ -464,28 +502,28 @@ def check_compliance(hold_days: float = 0.0, open_trades: int = 0,
                       f"trade alone, the other{'s add' if n > 2 else ' adds'} to it and the penalty can be higher: it isn't settled "
                       f"{together}: give total_margin_pct_of_capital.{alone}"})
     elif listed and less:
-        findings.append({"severity": "warning", "rule": "RTP s.3",
+        findings.append({"severity": "warning", "rule": "RTP s.2, s.3" if step(added) else "RTP s.3",
             "detail": f"The total given, {show(total)}, is less than this one trade's own {show(one)}, so it isn't the margin of "
                       f"every open position together. If it is what the other positions use, all of them together use {show(added)}, {reads(added)}. "
                       f"The plan isn't clear {together}: give total_margin_pct_of_capital."})
     elif listed and not whole and one:
-        findings.append({"severity": "warning", "rule": "RTP s.3",
+        findings.append({"severity": "warning", "rule": "RTP s.2, s.3" if step(each) else "RTP s.3",
             "detail": (f"The total given, {show(total)}, is no more than this one trade's margin, so it leaves nothing for the "
                        f"others. " if total else "") +
-                      f"Bitfunded counts the margin of every open position together: {n} are open, and only {show(one)} "
-                      f"is given. If that is one trade and the other{'s use' if n > 2 else ' uses'} the same, together "
+                      f"Bitfunded counts the margin of every open position together: {n} are open, this trade included, "
+                      f"and only {show(one)} is given. If that is one trade and the other{'s use' if n > 2 else ' uses'} the same, together "
                       f"they use {show(each)}, {reads(each)}. The plan isn't clear {together}: give total_margin_pct_of_capital."
                       f"{alone}"})
     elif listed and several and not used:
         if not unread:
             counts.append({"severity": "info", "rule": "RTP s.3",
                 "detail": f"No margin given, so concentration isn't checked. Bitfunded counts the margin of every open position "
-                          f"together, and this product's ladder starts at {start}%."})
+                          f"together, and this product's ladder starts at {start}%. To check it, give total_margin_pct_of_capital."})
     elif listed and (several or total) and used:
         counts.append({"severity": "info", "rule": "RTP s.2, s.3",
             "detail": f"Margin at {show(used)} of the account, all open positions together, is under the {start}% where this "
                       f"product's ladder starts."})
-    elif listed and not n and one:
+    elif listed and one:
         counts.append({"severity": "info", "rule": "RTP s.3",
             "detail": f"Checked as the only open position. Bitfunded counts the margin of every open position together, and this "
                       f"product's ladder starts at {start}%."})
@@ -505,17 +543,21 @@ def check_compliance(hold_days: float = 0.0, open_trades: int = 0,
                       f"(each open >= 10 min) before a payout request."})
     if uses_third_party_strategy:
         findings.append({"severity": "breach", "rule": "ToU 9.1(c), 9.1(g)",
-            "detail": "Bots, purchased signals, third-party account management and "
-                      "pass-my-challenge services are prohibited. Using one on a challenge "
+            "detail": "Bots (unless permitted in writing), purchased signals, third-party account "
+                      "management and pass-my-challenge services are prohibited. Using one on a challenge "
                       "may void the account regardless of result."})
     if accounts_at_this_level > 1:
-        findings.append({"severity": "warning", "rule": "ToU 6.3",
+        findings.append({"severity": "warning", "rule": "FAQ; ToU 6.3",
             "detail": f"{accounts_at_this_level} accounts of one size. Several challenges are "
                       f"allowed, but only one Trader Stage account per account size can be active."})
     if p["min_days"] and 0 < trading_days_so_far < p["min_days"]:
         findings.append({"severity": "warning", "rule": "Rules",
             "detail": f"{trading_days_so_far} trading days so far; {p['min_days']} required "
                       f"to clear the stage."})
+    for f in findings:      # the ladder isn't all that a share past its first step can bring; said only beside a penalty the finding names
+        if f["severity"] == "penalty" and listed and 'payout penalty"' in f["detail"]:
+            f["also"] = ("It is a restricted practice too (Terms 9.1(f)): besides the payout penalty, Bitfunded may leave the trade out of the "
+                         "calculation, cancel the payout or disqualify the account (Terms 10.2).")
     clear = not findings
     findings = findings or [{"severity": "ok", "rule": "—",
                              "detail": "No breach detected against the rules modelled here."}]
@@ -529,8 +571,8 @@ def check_compliance(hold_days: float = 0.0, open_trades: int = 0,
                             "accounts, such as a long on one and a short on another. troid cannot check this "
                             "from the inputs."}]
     return {"profile": p["name"], "clear": clear, "findings": findings,
-            "caveat": "Checks only the rules modelled above; findings marked info are rules troid "
-                      "cannot check from the inputs. Not a substitute for reading the firm's "
+            "caveat": "Checks only the rules modelled above. A finding marked info is information, and where troid "
+                      "can't check a rule from the inputs it says so. Not a substitute for reading the firm's "
                       "Terms. Verify anything material with the firm directly."}
 
 
@@ -620,9 +662,9 @@ def explain_rule(topic: str) -> dict:
         "TradFi 5, counted in exact hours (FAQ). The limit follows the asset, not the product. Holding "
         "longer is a restricted practice (Terms 9.1(f)): found at a payout review, it brings a 50% penalty "
         "on the profit the trader could withdraw (Restricted Trading Practices s.8), and Bitfunded may also "
-        "leave the trade out of the calculation, cancel the payout or disqualify the account (Terms 7.3, 10.2).",
+        "leave the trade out of the calculation, cancel the payout or disqualify the account (Terms 10.2).",
       "accounts": "One User Profile per person (ToU 5.1), and one active Trader Stage account per "
-        "account size (ToU 6.3). Across the seven sizes from $5,000 to $150,000 that caps funded capital at "
+        "account size (FAQ; ToU 6.3 lets Bitfunded set that limit). Across the seven sizes from $5,000 to $150,000 that caps funded capital at "
         "$355,000 — not ten copies of the largest account, which is what most multi-account plans assume. An "
         "account is personal: it can't be shared, sold or transferred, traded by or for someone else, or bought "
         "for or by someone else, and no device, IP address, payment method or wallet may be shared with another "
@@ -632,8 +674,8 @@ def explain_rule(topic: str) -> dict:
         "anyone (Restricted Trading Practices s.7). A VPN is allowed but discouraged: it can make activity look "
         "connected to another user, which triggers an account integrity review (FAQ). Using one to hide a "
         "location, or to reach Bitfunded from a restricted place, is prohibited (Terms 4.4).",
-      "marketed_strategies": "ToU 9.1 prohibits purchased signals, bots, copied or mirrored "
-        "trading, third-party account management and pass-my-challenge services. Using one on a "
+      "marketed_strategies": "ToU 9.1 prohibits purchased signals, bots (unless permitted in writing), copied or "
+        "mirrored trading, third-party account management and pass-my-challenge services. Using one on a "
         "challenge may place you in breach regardless of how it performs.",
       "strategy_switching": "The Terms before 8 December 2026 prohibited switching strategies "
         "between assessment and funded accounts. The current Terms do not state that rule.",

@@ -11,7 +11,7 @@ against the real rule set and check it for disqualification risk, in conversatio
 |---|---|
 | `check_budget` | Both loss ceilings, which one binds, the crossover equity |
 | `size_trade` | Verdict, size, margin, fee share, losses remaining — net of fees |
-| `check_compliance` | Tiered hold limit, the margin of every open position together, simultaneous trades, closed trades before a payout, account limits (ToU 6.3), bots and purchased signals (ToU 9.1(c), 9.1(g)) — each finding with its section; also states two prohibitions a plan cannot show (copied, mirrored or coordinated trading, and opposite positions on one asset, within one account or across accounts, both ToU 9.1(b)) |
+| `check_compliance` | Tiered hold limit, the margin of every open position together, simultaneous trades, closed trades before a payout, account limits (FAQ; ToU 6.3), bots and purchased signals (ToU 9.1(c), 9.1(g)) — each finding with its section; also states two prohibitions a plan cannot show (copied, mirrored or coordinated trading, and opposite positions on one asset, within one account or across accounts, both ToU 9.1(b)) |
 | `explain_rule` | Rule mechanics with the arithmetic. 20 topics |
 | `list_profiles` | Rule sets modelled, with room-before-max-loss for each |
 

@@ -119,8 +119,9 @@ above 15%.
 ## Rules a trade plan can't show
 
 Terms of 8 December 2026 (read 2026-12-24), 9.1(b): no opposite positions on one asset within or across
-accounts, and no copied, mirrored or coordinated trading. 9.1(c): no bots. 9.1(d), (e), (h): no exploiting of price
-errors, latency or the simulation (high-frequency trading, tick-scalping, arbitrage), and no manipulation. 9.1(g): no
+accounts, and no copied, mirrored or coordinated trading. 9.1(c): no bots unless permitted in writing. 9.1(d), (e), (h): no exploiting of price
+errors, latency, any other system weakness or the simulation (high-frequency trading, tick-scalping, arbitrage), and no
+manipulation. 9.1(g): no
 purchased signals or pass-my-challenge services. The older rule against switching strategies is no longer in the Terms.
 
 An account is personal (5.2): never shared, sold or transferred, traded by or for someone else, or bought for or by
@@ -152,7 +153,7 @@ move it up to three times in any 30): open trades are closed that day, and a los
 centre, How to withdraw?). Bitfunded reviews the trading before each payout (10.1), a withdrawal marked "Approved"
 included, and may ask for explanations or documents (10.4). A restricted practice found there brings a 50% penalty on
 the withdrawable profit (Restricted Trading Practices s.8), and the margin penalties below can apply as well; one
-written appeal within 7 days (10.5). A payout or refund paid on such a breach is repaid within 14 days (10.3). Repeated
+written appeal within 7 days (10.5). A payout or refund paid on such a breach is repaid within 14 days of a written demand (10.3). Repeated
 trading without a stop loss or take profit may be classed as excessive risk-taking (s.5). A payout goes only to a wallet
 in the trader's own name (14.4), and the account's balance is adjusted after it (14.5).
 
@@ -167,11 +168,15 @@ say that only the steps past it are unrecorded.
 (help centre). No payout or refund is owed until the check is complete, and Bitfunded may refuse after 30 days.
 
 **A challenge bought before 8 December 2026.** Its price, target, loss limits, leverage and split stay as bought
-(6.2, 11.3; 6.3 for the exceptions). The fee refund follows the current Terms (12.3). They don't say whether the rest
-counts as fixed at purchase, and using the service after a change takes effect accepts it (25.1, 25.2): tell the user
-to ask Bitfunded in writing, and until it answers to follow whichever rule is stricter. Two older ones were stricter: a
-minimum of 5 trading days (the 1-Step, each stage of the 2-Step), and no change of strategy between the evaluation and
-the funded account.
+(6.2, 11.3; 6.3 for the exceptions). The Terms don't say whether the rest counts as fixed at purchase, and using the
+service after a change takes effect accepts it (25.1, 25.2): tell the user to ask Bitfunded in writing, and until it
+answers to follow whichever rule is stricter. The older Terms were stricter in at least four places: a minimum of 5
+trading days (the 1-Step, each stage of the 2-Step), no change of strategy between the evaluation and the funded
+account, no third-party or marketed strategy to pass an evaluation, and one active account per challenge level without
+written consent. The refund is open too: the older Terms promised the whole fee back on every challenge level they
+listed, once completed, at the first profit split day (the help centre and the FAQ, on the 2-Step only), and the current
+ones prevail over any earlier version of the Refund and Cancellation Policy (12.3) and are, with the Rules and two
+policies, the entire agreement (28.1). Outside the 2-Step, tell the user not to count on it until Bitfunded answers.
 
 ## Unresolved
 
