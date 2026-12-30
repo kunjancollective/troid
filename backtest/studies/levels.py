@@ -319,13 +319,19 @@ class Engine:
         return out
 
     def _fibonacci(self):
-        """The retracements between the last confirmed swing high and low, back from whichever came later, even where a higher
-        high or lower low lies between them or price has since left the leg. None when one bar is both swings, or when the high
-        is not above the low."""
-        if not self.last_high or not self.last_low or self.last_high[0] == self.last_low[0]:
+        """The retracements of the leg between the last confirmed swing high and swing low, run to the highest high and the lowest
+        low of the bars between the two (the owner's choice, 2026-12-30): back from whichever end came later, even where price
+        has since left the leg. Where both ends move, the leg nearly always turns round. A swing gives way only to a point past
+        it; of bars that tie between them, the last is named. bars: the leg's two ends. None before both swings are known, or
+        while one bar is both ends: most bars can't show which side came last. So the low of the swing high's own bar and the
+        high of the swing low's don't count, and can reach past the leg."""
+        if not self.last_high or not self.last_low:
             return []
-        (jh, high), (jl, low) = self.last_high, self.last_low
-        if high <= low:
+        B, (a, z) = self.bars, sorted((self.last_high[0], self.last_low[0]))
+        between = range(z - 1, a, -1)                          # from the later swing back: max and min keep the first they meet
+        jh, high = max([self.last_high, *((k, B[k][2]) for k in between)], key=lambda s: s[1])
+        jl, low = min([self.last_low, *((k, B[k][3]) for k in between)], key=lambda s: s[1])
+        if jh == jl:
             return []
         up = jl < jh
         return [dict(kind="fibonacci", name=str(r), price=high - r * (high - low) if up else low + r * (high - low),
@@ -340,9 +346,11 @@ class Engine:
         """A wave count, only if all three rules pass: wave 2 stays beyond the start of wave 1, wave 3 is not the shortest of
         1, 3 and 5, wave 4 stays out of wave 1. Before wave 5 has ended, wave 3 must already be longer than wave 1. Every label
         must sit on the extreme of its wave: a wick back past a turn, which no close confirmed as a new one, ends the count.
-        invalidation: the end of its last finished wave. Price past it shows that wave had not ended, and the count is gone
-        (wave 1's end, where rule 3 breaks and wave_test.py put its stop, lies further out). truncated: wave 5 ended short of
-        wave 3, which the rules allow. A count never adds to the alignment."""
+        invalidation: the end of its last finished wave. Price past it and the count is gone: that wave had not ended, or wave 5
+        had, before a close confirmed it, and the count can come back as five waves done. While wave 5 is under way, wave 1's end,
+        where rule 3 breaks and wave_test.py put its stop, lies further out. Five waves done are drawn only if wave 5 ended past
+        the end of wave 3: the rules allow one that didn't, and the owner leaves those out (2026-12-30). A count never adds to the
+        alignment."""
         B, i = self.bars, len(self.bars) - 1
         for n in (5, 6):                                       # wave 5 under way, or five waves done; never both
             if len(self.turns) < n:
@@ -351,14 +359,14 @@ class Engine:
             s = 1 if p[1] > p[0] else -1
             w = [abs(b - a) for a, b in zip(p, p[1:])]
             third = w[2] > w[0] if n == 5 else not (w[2] < w[0] and w[2] < w[4])
-            if not ((p[2] - p[0]) * s > 0 and (p[4] - p[1]) * s > 0 and third):
+            fifth = n == 5 or (p[5] - p[3]) * s > 0
+            if not ((p[2] - p[0]) * s > 0 and (p[4] - p[1]) * s > 0 and third and fifth):
                 continue
             waves = zip(at, (*at[1:], i), p, (s, -s) * 3)       # each wave's bars, start and direction, the open one too
             if any((B[k][3 if d > 0 else 2] - start) * d < 0 for a, z, start, d in waves for k in range(a + 1, z + 1)):
                 continue
             return [dict(kind="elliott", name="wave 5 under way" if n == 5 else "five waves done", points=list(p),
-                         leg="up" if s > 0 else "down", bars=self._times(at), invalidation=p[-1],
-                         truncated=None if n == 5 else (p[5] - p[3]) * s <= 0, alignment=False)]
+                         leg="up" if s > 0 else "down", bars=self._times(at), invalidation=p[-1], alignment=False)]
         return []
 
     def _volume(self):

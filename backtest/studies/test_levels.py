@@ -67,8 +67,12 @@ def at(k):
     return MON + k * L.BAR
 
 
+DRAWN = {}                                                      # every series below, for the second reading too
+
+
 def run(rows, **kw):
     e, did = L.Engine(**kw), []
+    DRAWN[tuple(rows)] = None
     for k, x in enumerate(rows):
         did += e.add((at(k), *x))
     return e, did
@@ -89,6 +93,32 @@ def pick(v, *kinds):
 
 def mirrored(rows, about=300.0):
     return [(about - o, about - lo, about - h, about - c) for o, h, lo, c in rows]
+
+
+def drawn(rows):
+    """The leg a view's Fibonacci levels are measured on: its way, its two bars and its 0.382. The same bars upside down must
+    give the same leg upside down: if not, both are returned."""
+    a, b = ([(x["leg"], x["bars"], round(x["price"], 9)) for x in pick(view(r), "fibonacci")[:1]] for r in (rows, mirrored(rows)))
+    return a if a == [({"up": "down", "down": "up"}[way], t, round(300.0 - p, 9)) for way, t, p in b] else (a, b)
+
+
+def spiked(n=60, **k):
+    """drawn() of a flat series with a few bars that trade out to a price: b20=110.0 is bar 20, to 110."""
+    return drawn(flat(n, spikes={int(b[1:]): p for b, p in k.items()}))
+
+
+def counted(rows):
+    """The names of a view's wave counts. The same bars upside down must have the same: if not, both are returned."""
+    a, b = ([x["name"] for x in pick(view(r), "elliott")] for r in (rows, mirrored(rows)))
+    return a if a == b else (a, b)
+
+
+def leg_down(a, z, high, low):
+    return [("down", [at(a), at(z)], round(low + .382 * (high - low), 9))]
+
+
+def leg_up(a, z, low, high):
+    return [("up", [at(a), at(z)], round(high - .382 * (high - low), 9))]
 
 
 def refused(f):
@@ -244,7 +274,7 @@ def by_hand():
 
     # Fibonacci
     f = pick(view(flat(60, spikes={20: 90.0, 30: 110.0})), "fibonacci")
-    ok("Fibonacci back from the later swing: 0.382, 0.5, 0.618, 0.786 of the way, with its two bars",
+    ok("Fibonacci back from the later end: 0.382, 0.5, 0.618, 0.786 of the way, with its two bars",
        [(x["name"], round(x["price"], 9), x["leg"], x["bars"]) for x in f]
        == [("0.382", 102.36, "up", [at(20), at(30)]), ("0.5", 100.0, "up", [at(20), at(30)]),
            ("0.618", 97.64, "up", [at(20), at(30)]), ("0.786", 94.28, "up", [at(20), at(30)])], f)
@@ -252,8 +282,16 @@ def by_hand():
     ok("a down leg retraces up", [(round(x["price"], 9), x["leg"]) for x in f] == [(97.64, "down"), (100.0, "down"), (102.36, "down"),
                                                                                    (105.72, "down")], f)
     ok("none before both swings are known", not pick(view(flat(33, spikes={20: 90.0, 30: 110.0})), "fibonacci"))
-    f = [[x["bars"] for x in pick(view(flat(400, spikes={20: a, 30: b})), "fibonacci")] for a, b in ((90.0, 110.0), (110.0, 90.0))]
-    ok("a leg stands until a newer swing, however old", f == [[[at(20), at(30)]] * 4] * 2, f)
+    f = spiked(400, b20=110.0, b30=90.0)
+    ok("a leg stands at least until a newer swing, however old", f == leg_down(20, 30, 110.0, 90.0), f)
+    f = spiked(b20=110.0, b30=88.0, b40=90.0)
+    ok("the leg runs to the real low or high between the two swings, where the later one stopped short of it",
+       f == leg_down(20, 30, 110.0, 88.0), f)
+    f = spiked(b20=90.0, b30=88.0, b32=88.0, b40=110.0)
+    ok("and from the real one, where price went past the first swing before the second, in no swing of its own (a tie)",
+       f == leg_up(32, 40, 88.0, 110.0), f)
+    f = spiked(b20=90.0, b26=114.0, b32=88.0, b34=88.0, b40=110.0)
+    ok("past both, it runs from the one that came first, so it can turn round", f == leg_down(26, 34, 114.0, 88.0), f)
 
     # order blocks: a swing high at 104, a pullback, its last bearish candle, then a close above 104
     base = flat(40, spikes={30: 104.0})
@@ -381,7 +419,9 @@ def by_hand():
 
 def edges():
     """The exact edge of each rule, ties, and which bars are named: found by breaking the engine 1,869 ways, one at a time, and
-    asking which breakages nothing noticed (2026-12-28). Those left, 119, say the same as the engine on every bar tried."""
+    asking which breakages nothing noticed (2026-12-28). Those left, 119, say the same as the engine on every bar tried. The
+    Fibonacci leg and the fifth-wave rule, changed on 2026-12-30, were broken 775 ways more, each also for one direction only:
+    those nothing notices say the same on every stored bar."""
     zone, three = ("support", "resistance", "zone"), {20: 104.0, 25: 104.25, 30: 104.5}
     kinds = lambda rows: [(x["kind"], x["was"], x["changed"]) for x in pick(view(rows), *zone)]  # noqa: E731
     # swings, days and weeks
@@ -499,12 +539,30 @@ def edges():
         t=at(170), name=x), btc, btc)) or "") for x in ("support", "resistance", "zone", "prior day")))
 
     # Fibonacci and the tools that need volume
-    both = flat(30) + [(100.0, 110.0, 90.0, 100.0)] + flat(20)
-    e = run(flat(30, spikes={20: 101.0}) + leg(100.0, 110.0) + flat(20, 110.0, {8: 105.0}))[0]
-    ok("no Fibonacci from one bar that is both swings, nor when the last swing high is below the last swing low",
-       not pick(view(both), "fibonacci") and e.last_high[1] < e.last_low[1] and not pick(e.levels(), "fibonacci"))
-    e = lambda low: len(pick(view(flat(30, spikes={20: 101.0}) + leg(100.0, 110.0) + flat(20, 110.0, {8: low})), "fibonacci"))  # noqa: E731
-    ok("nor when the two are one price", (e(101.0), e(100.875)) == (0, 4), (e(101.0), e(100.875)))
+    other = lambda rows, **bars: drawn([bars.get(f"b{k}", x) for k, x in enumerate(rows)])  # noqa: E731  b30=(open, high, low, close)
+    fall, wide, top = flat(60, spikes={20: 110.0, 40: 90.0}), (100.0, 115.0, 85.0, 100.0), (100.0, 115.0, 99.5, 100.0)
+    f = other(flat(50), b30=wide), other(fall, b30=wide, b32=wide), other(fall, b28=top, b30=wide)
+    ok("no Fibonacci from one bar that is both swings, nor from one between them that was last at both ends", f == ([], [], []), f)
+    f = other(fall, b30=wide, b32=top)
+    ok("a bar that was at both ends is one of them if price came back to the other", f == leg_up(30, 32, 85.0, 115.0), f)
+    f = spiked(b20=110.0, b30=90.0, b40=90.0), spiked(b20=110.0, b30=110.0, b32=110.0, b40=90.0)
+    ok("a point level with a swing, above or below, does not take its place", f == (leg_down(20, 40, 110.0, 90.0),) * 2, f)
+    hair = 2 ** -14                                                      # under a millionth of these prices
+    f = spiked(b20=110.0, b30=90.0 - hair, b40=90.0), spiked(b20=110.0, b30=110.0 + hair, b32=110.0 + hair, b40=90.0)
+    ok("one past it by a hair does, and of two that tie the last",
+       f == (leg_down(20, 30, 110.0, 90.0 - hair), leg_down(32, 40, 110.0 + hair, 90.0)), f)
+    f = spiked(b20=110.0, b21=88.0, b40=90.0), spiked(b20=110.0, b39=112.0, b40=90.0, b42=112.0)
+    ok("the bars right beside the two swings are between them", f == (leg_down(20, 21, 110.0, 88.0), leg_down(39, 40, 112.0, 90.0)), f)
+    f = other(fall, b20=(105.0, 110.0, 80.0, 82.0)), other(fall, b40=(112.0, 115.0, 90.0, 92.0), b42=top)
+    ok("a swing's own bar gives its swing and nothing more, however it opened or closed", f == (leg_down(20, 40, 110.0, 90.0),) * 2, f)
+    f = (spiked(400, b20=110.0, b30=88.0, b300=90.0), spiked(400, b20=110.0, b30=112.0, b32=112.0, b300=90.0), drawn(
+        flat(45, spikes={20: 101.0, 30: 99.0}) + [(100.0, 105.0, 95.0, 100.0)] * 15 + flat(3, 120.0)))
+    ok("a leg stands past a newer swing that stops short of its end, however long it is, however small, and wherever price has gone since",
+       f == (leg_down(20, 30, 110.0, 88.0), leg_down(32, 300, 112.0, 90.0), leg_down(20, 30, 101.0, 99.0)), f)
+    rise = lambda low: flat(30, spikes={20: 101.0}) + leg(100.0, 110.0) + flat(20, 110.0, {8: low})  # noqa: E731
+    e, f = run(rise(105.0))[0], (drawn(rise(105.0)), drawn(rise(101.0)))
+    ok("a last swing high under the last swing low, or level with it: the leg is the real one between them", e.last_high == (20, 101.0)
+       and e.last_low == (48, 105.0) and f == (leg_up(29, 47, 99.5, 110.5),) * 2, (e.last_high, e.last_low, f))
     v = lambda **k: [(x["name"], x["bars"]) for x in view(flat(60, **k))["levels"] if "status" in x]  # noqa: E731
     ok("the tools that need volume name their anchors", v(spikes={20: 90.0, 30: 110.0}) == [("from the last swing high", [at(30)]), (
         "from the last swing low", [at(20)]), ("between the last swing high and low", [at(20), at(30)])]
@@ -539,21 +597,33 @@ def edges():
     fall = leg(120.0, 100.0, 110.0) + [(110.0, 110.05, 101.0, 102.0)] + leg(102.0, 112.0)
     ok("the next wave starts after the bar that ended this one, and the bar that turned it can hold its end", [x[1] for x in run(wide)[
         0].turns[-2:]] == [110.1, 103.9] and run(fall)[0].turns[-1] == (30, 101.0), (run(wide)[0].turns, run(fall)[0].turns))
-    w = lambda *p: [x["name"] for x in pick(view([(o, max(o, c) + 0.125, min(o, c) - 0.125, c) for o, _, _, c in leg(  # noqa: E731
-        120.0, 100.0, *p)]), "elliott")]
-    ok("a wave that ends where it may not pass, or a third no longer than the first, is no count; beside a fifth no shorter it is",
+    w = lambda *p: counted([(o, max(o, c) + 0.125, min(o, c) - 0.125, c) for o, _, _, c in leg(120.0, 100.0, *p)])  # noqa: E731
+    ok("a wave that ends where it may not pass, or a third no longer than the first, is no count; once the fifth is done, the third may"
+       " be level with one of the two or shorter, never shorter than both",
        (w(110.0, 100.0, 125.0, 115.0, 120.0), w(110.0, 105.0, 125.0, 110.25, 120.0), w(110.0, 105.0, 115.0, 111.0, 116.0),
         w(115.0, 110.0, 120.0, 116.0, 128.0, 123.0), w(110.0, 105.0, 115.0, 111.0, 125.0, 120.0),
-        w(115.0, 110.0, 120.0, 116.0, 126.0, 121.0)) == ([], [], [], [], ["five waves done"], ["five waves done"]))
+        w(115.0, 110.0, 120.0, 116.0, 126.0, 121.0), w(115.0, 110.0, 120.0, 116.0, 122.0, 117.0)) == ([], [], [], [], *[["five waves done"]] * 3))
     top = leg(120.0, 100.0, 129.0) + [(129.0, 130.1, 101.0, 130.0), (130.0, 130.05, 110.0, 112.0)] + leg(112.0, 150.0, 135.0, 141.0)
     ok("the bar that ended a wave can have traded past the end of the next one: which came first inside a bar is not known",
        [(x["name"], x["points"][1:3]) for x in pick(view(top), "elliott")] == [("wave 5 under way", [130.1, 110.0])], view(top)["levels"])
-    fifth = lambda *p: [x["truncated"] for x in pick(view(leg(120.0, 100.0, 110.0, 105.0, 125.0, *p)), "elliott")]  # noqa: E731
-    ok("a fifth wave that ends short of the third is counted, and said to be truncated", (fifth(115.0, 120.0), fifth(115.0, 122.0, 117.0), fifth(
-        115.0, 125.0, 119.0), fifth(115.0, 126.0, 120.0)) == ([None], [True], [True], [False]))
-    gone = lambda *p, x: not pick(view(leg(120.0, 100.0, *p) + [(p[-1], *x), (x[2], x[2] + 0.1, x[2] - 0.1, x[2])]), "elliott")  # noqa: E731
-    ok("a count that has gone stays gone", gone(110.0, 105.0, 125.0, 115.0, 120.0, x=(120.1, 110.0, 119.0))
-       and gone(110.0, 105.0, 125.0, 115.0, 135.0, 130.0, x=(135.2, 129.9, 131.0)))
+    fifth = lambda *p: counted(leg(120.0, 100.0, 110.0, 105.0, 125.0, *p))  # noqa: E731
+    ok("five waves done are left out if the fifth ended short of the third or level with it, up or down; one still under way is drawn", (
+        fifth(115.0, 122.0), fifth(115.0, 122.0, 117.0), fifth(115.0, 125.0, 119.0), fifth(115.0, 125.0 + hair, 119.0))
+        == (["wave 5 under way"], [], [], ["five waves done"]))
+    rows, whole = leg(120.0, 100.0, 110.0, 105.0, 125.0, 115.0, 135.0, 130.0), dict(kind="elliott", name="five waves done", leg="up", points=[
+        99.9, 110.1, 104.9, 125.1, 114.9, 135.1], bars=[at(k) for k in (19, 29, 34, 54, 64, 84)], invalidation=135.1, alignment=False)
+    f = [[{k: [round(p, 9) for p in v] if k == "points" else v for k, v in x.items()} for x in pick(view(r), "elliott")]
+         for r in (rows, mirrored(rows))]
+    ok("a finished count says its points, their bars, its way and where it is wrong, never adds to the alignment, and says no more", f == [
+        [whole], [dict(whole, leg="down", points=[round(300.0 - p, 9) for p in whole["points"]], invalidation=300.0 - 135.1)]], f)
+    gone = lambda *p, x: counted(leg(120.0, 100.0, *p) + [(p[-1], *x), (x[2], x[2] + 0.1, x[2] - 0.1, x[2])])  # noqa: E731
+    ok("a count that has gone stays gone while no wave ends", gone(110.0, 105.0, 125.0, 115.0, 120.0, x=(120.1, 110.0, 119.0))
+       == gone(110.0, 105.0, 125.0, 115.0, 135.0, 130.0, x=(135.2, 129.9, 131.0)) == [])
+
+    peak = leg(120.0, 100.0, 110.0, 105.0, 125.0, 115.0, 135.0)
+    f = [counted(peak + b) for b in ([], [(135.0, 135.05, 114.0, 134.0)], [(135.0, 135.05, 114.0, 134.0), (134.0, 134.1, 119.9, 120.0)])]
+    ok("price past the end of wave 4 before a close has confirmed the end of wave 5: no count, then five waves done",
+       f == [["wave 5 under way"], [], ["five waves done"]], f)
 
     # targets
     at_ = lambda *p: dict(atr=1.0, levels=[dict(kind="resistance", lo=x, hi=x) for x in p])  # noqa: E731
@@ -598,7 +668,9 @@ def test_of(e):
 class Plain:
     """The definitions read a second time, plain and slow: each level worked out from the bars at every call, nothing carried from
     one bar to the next. It follows an engine written from the handoff's table by someone who had not seen levels.py
-    (2026-12-28). The two must say the same of a bar: every level right, and none missing."""
+    (2026-12-28). Its Fibonacci leg and fifth-wave line follow the owner's two choices of 2026-12-30, by the hand that changed
+    levels.py: a third writing, from the owner's words alone, agreed with both but where one bar is both swings and on a fifth
+    wave level with the third. The two must say the same of a bar: every level right, and none missing."""
 
     def __init__(self, b):
         self.b, n = b, len(b)
@@ -687,12 +759,14 @@ class Plain:
         return out
 
     def fibonacci(self, k):
-        up, down = self.known(k, True, k + 1), self.known(k, False, k + 1)
-        if not up or not down or up[-1] == down[-1] or self.H[up[-1]] <= self.Lo[down[-1]]:
+        up, down = self.known(k, True, k + 1)[-1:], self.known(k, False, k + 1)[-1:]
+        if not up or not down:
             return []
-        high, low, rose = self.H[up[-1]], self.Lo[down[-1]], up[-1] > down[-1]
-        return [dict(kind="fibonacci", name=str(r), price=high - r * (high - low) if rose else low + r * (high - low), leg=(
-            "down", "up")[rose], bars=self.times(sorted((up[-1], down[-1])))) for r in (.382, .5, .618, .786)]
+        inside = [j for j in range(k) if min(up + down) < j < max(up + down)][::-1]       # the last first: of a tie, it is named
+        high, low = max(self.H[j] for j in up + inside), min(self.Lo[j] for j in down + inside)
+        top, bottom = next(j for j in up + inside if self.H[j] == high), next(j for j in down + inside if self.Lo[j] == low)
+        return [dict(kind="fibonacci", name=str(r), price=high - r * (high - low) if top > bottom else low + r * (high - low), leg=(
+            "down", "up")[top > bottom], bars=self.times(sorted((top, bottom)))) for r in (.382, .5, .618, .786) if top != bottom]
 
     def blocks(self, k):
         out, C, O = {}, self.C, [x[1] for x in self.b[:k + 1]]
@@ -720,11 +794,13 @@ class Plain:
             one, _, three, *more = [abs(z - a) for a, z in zip(p, p[1:])]
             if (p[2] - p[0]) * s <= 0 or (p[4] - p[1]) * s <= 0 or (three <= one if n == 5 else three < min(one, more[1])):
                 continue
+            if n == 6 and max(p[3] * s, p[5] * s) == p[3] * s:                   # the fifth never got past the third
+                continue
             ends = [(a, z, (self.Lo, min) if (m % 2 == 0) == (s > 0) else (self.H, max)) for m, (a, z) in enumerate(zip(js, js[1:] + [k]))]
             if any(best(f[a:z + 1]) != f[a] for a, z, (f, best) in ends):    # no wave goes back past the end of the one before
                 continue
             return [dict(kind="elliott", name=name, points=p, leg="up" if s > 0 else "down", bars=self.times(js), alignment=False,
-                         invalidation=p[-1], truncated=None if n == 5 else max(p[3] * s, p[5] * s) == p[3] * s)]
+                         invalidation=p[-1])]
         return []
 
     def volume(self, k):
@@ -865,6 +941,17 @@ def majors():
     return seen, wrong
 
 
+def read_twice():
+    wrong = []
+    for rows in DRAWN:
+        b = [(at(k), *x) for k, x in enumerate(rows)]
+        e, plain, k = L.Engine(), Plain(b), len(b) - 1
+        did = [e.add(x) for x in b][-1]
+        fault = same((did, e.levels()), (plain.events(k), plain.levels(k)))
+        wrong += [(len(b), fault)] if fault else []
+    ok(f"a second reading of the definitions says the same of the last bar of the {len(DRAWN)} series drawn by hand", not wrong, wrong)
+
+
 def on_stored_bars():
     dot = [x for x in R["load"](next(f for f in FILES if "DOT" in f)) if x[0] <= 1695312000][-700:]         # 2023-09-21 16:00
     ok("of DOT's two zones 0.019 wide with 5 swings each, the lower is drawn: a float's last digit is no narrower zone",
@@ -900,6 +987,7 @@ def on_stored_bars():
 if __name__ == "__main__":
     by_hand()
     edges()
+    read_twice()
     on_stored_bars()
     print(f"\n{n - len(fails)} of {n} checks passed" + (f"; FAILED: {fails}" if fails else ""))
     sys.exit(1 if fails else 0)

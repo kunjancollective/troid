@@ -60,7 +60,10 @@ Bitfunded rewrote its Terms on 2026-12-08 (read 2026-12-24): every older clause 
   disagrees with `figures.json` (challenge-proof audit, 2026-09-26; exceptions in `claim_allow.json`, each with why).
 - `backtest/studies/` — the daily studies' research, MEASURED and exploratory (`RESULTS.md`, from `sweep_test.py`,
   `wave_test.py` and `levels_test.py`), and their level engine, `levels.py`: closed 4h bars in, levels out with the bars that
-  made them. It holds no future bar, so no level can look ahead. `test_levels.py` makes `levels_test.py`'s hunts, bounces and
+  made them. It holds no future bar, so no level can look ahead. On 2026-12-30 the owner checked 20 of its charts and settled
+  six points. Two now differ from the handoff: the Fibonacci leg joins the last swing high and the last swing low, or a higher
+  high or lower low between them, and a finished wave count needs wave 5 past wave 3. A third, the 180-bar limit on order
+  blocks, was added to the handoff and stays. `test_levels.py` (run by `tests.yml`) makes `levels_test.py`'s hunts, bounces and
   breaks again from it, and holds it to a second reading of every definition: change a definition in both, and that is a new
   test, not a fix. No page of the site shows the studies; these files can be read in the public repository.
 - `.github/workflows/` — `shadow.yml` is the daily loop (16:20 UTC, commits the diff, only on `RESULT: 0 failed`);
