@@ -18,6 +18,8 @@ HOSTS = os.environ.get("BINANCE_HOSTS", "https://api.binance.us").split(",")
 def get(host, params):
     q = "&".join(f"{k}={v}" for k, v in params.items())
     with urllib.request.urlopen(f"{host}/api/v3/klines?{q}", timeout=30) as r:
+        if not r.geturl().startswith(f"{host}/"):     # the file will name this host, so no other may answer for it
+            raise OSError(f"it sends to {r.geturl()}")
         return json.loads(r.read())
 
 def main(symbol, start, out):

@@ -3,9 +3,9 @@ name: data — expand history
 # One-shot, manual. Pulls the multi-year 4h history the walk-forward and the cross-section need
 # (HANDOFF.md step 1 and "Asset coverage"; SHADOW2.md "The cross-section") on a GitHub runner, because the
 # sandbox that does the analysis has no Binance egress. Every file comes from api.binance.us alone: BINANCE_HOSTS
-# pins it (api.binance.com refuses GitHub's runners with a 451 today, and a second feed must never slip in). A file
-# already in the repo is never fetched again: history is frozen once committed. The files are committed so every
-# run is reproducible from the repo.
+# pins it (api.binance.com refuses GitHub's runners with a 451 most of the time, not always, and a second feed must
+# never slip in). A file already in the repo is never fetched again: history is frozen once committed. The files are
+# committed so every run is reproducible from the repo.
 
 on:
   workflow_dispatch:

@@ -149,7 +149,8 @@ balance, static floor, 16:00 UTC reset):
 12,538 bars each, 4 gaps forward-filled). Step 3 done for the baseline only:
 `WALKFORWARD.md`, shadow-1 on 2021–2025 is +0.008R on BTC and ETH, CI contains zero.
 Steps 2, 4, 5, 6, 7 and the cross-section are open. The feed is api.binance.us
-throughout; the fetch falls back to it because api.binance.com answers 451 on runners.
+throughout: that day the fetch fell back to it because api.binance.com answered 451. Since
+2026-12-30 it asks api.binance.us alone.
 
 **Status 2026-09-29.** troid-shadow-2 is built as its own config and code (`SHADOW2.md`,
 `shadow2_config.json`, `engine_s2.py`), its design, hypotheses and pass criteria fixed before any
