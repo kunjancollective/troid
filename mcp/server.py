@@ -458,6 +458,27 @@ def _fixed(v, d):
     return format(Decimal(v).quantize(Decimal(1).scaleb(-d), ROUND_HALF_UP, Context(prec=400)), "f") if math.isfinite(v) else str(v)      # "f": str() gives 0 as "0E-8"
 
 
+def _decimals(v):
+    """How many decimals v has, to 12 digits: 0.08149999999999999 has 4, as 0.0815 does."""
+    m, e = f"{v:.11e}".split("e")
+    return max(0, len(m.rstrip("0")) - 2 - int(e))
+
+
+def _priced(x, d, far, *given):
+    """A trade's price to d decimals where that moves it by no more than far; else to as many as the given prices have, and more while it
+    still moves it further, as ask troid rounds it. Until 2026-12-29 a target was rounded to cents whatever the coin cost: a long from
+    0.0821 had one of 0.08, under its entry, for 0.0833."""
+    def to(n):
+        p = float(10 ** n)
+        return (x * p // 1 + (x * p % 1 >= 0.5)) / p      # a tie up, as Math.round has it
+    v = to(d)
+    for n in range(max(d, *map(_decimals, given)), 23):
+        if abs(v - x) <= far * (1 + 1e-6):      # moved by exactly far is close enough, whatever the arithmetic adds
+            break
+        v = to(n)
+    return v
+
+
 def _ladder(profile):
     """The margin steps troid checks a profile against, and whether troid has recorded them as that profile's own.
     The firm's page heads one ladder "2-Step & 1-Step" and one "Instant Funding". troid hasn't recorded which one applies
@@ -620,7 +641,15 @@ def size_trade(quota: float, equity: float, day_start_balance: float,
     margin = notional / leverage
     fees = qty * fee_unit
     fee_share = fees / risk * 100 if risk else 0.0
-    tgt = target if target else (entry + s * target_r * d if target_r else 0.0)
+    # to within a hundredth of the least of the stop distance, the target's own distance from the entry and its price: its R is within 0.01 of the
+    # one asked for, and it stays on its own side of the entry. A short's can come out at or under zero, where no price goes: none is given then,
+    # and a note says so, with the most it can gain, up to as many decimals as the R given has (four at most), and never above that R
+    tgt = target if target else (entry + s * target_r * d if target_r else None)
+    if tgt is not None and not target and tgt <= entry * 1e-7:
+        p = 10 ** min(4, max(2, _decimals(target_r)))
+        notes.append(f"This target can't be reached: {target_r:.15g}R below the entry is at or under zero, and no price is. With this stop a "
+                     f"short can gain less than {min(target_r, math.ceil(entry / d * (1 - 1e-6) * p) / p):.15g}R, before fees.")
+        tgt = None
     rr = abs(tgt - entry) / d if tgt else None
     consumes = risk / b["effective_budget"] * 100
     # Losses that leave equity above the floor: a breach is reaching the limit, so a loss that lands exactly on it
@@ -662,7 +691,7 @@ def size_trade(quota: float, equity: float, day_start_balance: float,
             "risk": round(risk, 2), "fees": round(fees, 2),
             "fee_share_of_risk_pct": round(fee_share, 2),
             "stop_distance_pct": round(d / entry * 100, 3),
-            "target": round(tgt, 2) if tgt else None,
+            "target": _priced(tgt, 2, min(d, abs(tgt - entry) or d, tgt) / 100, entry, stop, target or entry) if tgt else None,
             "rr": round(rr, 2) if rr else None,
             "consumes_pct_of_budget": round(consumes, 1),
             "losses_remaining": losses_left, **b}

@@ -235,6 +235,7 @@ const PY3 = PY.slice(0, PY.indexOf("out = []")) + `
 plans, topics, given = json.loads(sys.argv[1]), json.loads(sys.argv[2]), json.load(sys.stdin)
 num = lambda v: float(v) if v in ("nan", "inf", "-inf") else v      # what mcp 2.x lets through as a number, and JSON can't write
 size = lambda p, e, stop, risk, lev, side="short", entry=77872: S.size_trade(100000, e, e, side, entry, stop, risk_pct_of_balance=risk, leverage=lev, profile=p)
+aim = lambda t: [t["target"], t["rr"], [n for n in t["notes"] if "target" in n]]
 print(json.dumps({"plans": [S.check_compliance(profile=p, margin_pct_of_capital=m, open_trades=o, total_margin_pct_of_capital=t) for p, m, o, t in plans],
                   "topics": {t: S.explain_rule(t) for t in topics}, "rules": S.FIRM_RULES,
                   "sized": [size(p, e, 77872 * (1 + s / 100), 0.5, l) for p, e, s, l in json.loads(sys.argv[3])],
@@ -249,6 +250,11 @@ print(json.dumps({"plans": [S.check_compliance(profile=p, margin_pct_of_capital=
                   "table": [S.check_compliance(**x) for x in json.loads(sys.argv[6])], "tiers": [S._asset_tier(x) for x in given["names"]], "classed": [S.asset_class(x) for x in given["classed"]],
                   "lists": {k: sorted(getattr(S, k)) if isinstance(getattr(S, k), set) else list(getattr(S, k)) for k in given["lists"]}, "gaps": [S.check_compliance(**x) for x in given["gaps"]],
                   "trades": [S.size_trade(**{k: num(v) for k, v in x.items()}) for x in given["trades"]], "costs": [S.asset_cost(**{k: num(v) for k, v in x.items()}) for x in given["costs"]],
+                  "aimed": [aim(S.size_trade(100000, 100000, 100000, side, e, stop, target_r=r)) for side, e, stop, r, *_ in given["aimed"]],
+                  "own": [aim(S.size_trade(100000, 100000, 100000, side, e, stop, target=t)) for side, e, stop, t in given["own"]],
+                  "aimless": [aim(S.size_trade(100000, 100000, 100000, side, 60000, stop)) for side, stop in (("long", 59000), ("short", 61000))],
+                  "each": [[p, m, *(aim(S.size_trade(100000, 100000, 100000, side, e, stop, target_r=2, profile=p, margin_mode=m)) for side, e, stop in (("long", 0.0821, 0.0815), ("short", 0.5, 0.9)))]
+                           for p in S.PROFILES for m in ("cross", "isolated")],
                   "docs": [S.explain_rule.__doc__, S.check_compliance.__doc__]}))
 `;
 const FJ = JSON.parse(require("fs").readFileSync(path.join(ROOT, "firms.json"), "utf8")).bitfunded;
@@ -383,11 +389,35 @@ const TRADES = [
 const SPENT = [{ stop: 0 }, { side: "up", stop: 61000 }, { stop: 61000 }, {}], AIMS = [[{ target: 58000 }, "target must be above the entry on a long (got 58000)"], [{ target: 60000 }, "target must be above the entry on a long (got 60000)"], [{ side: "short", stop: 61000, target: 62000 }, "target must be under the entry on a short (got 62000)"],
   [{ target: 62000 }, null], [{ side: "short", stop: 61000, target: 58000 }, null], [{ target: 58000, side: "up" }, 'side must be long or short (got "up")']];
 const ISOLATED = ["Isolated", " ISOLATED ", "isolated-margin", "Isolated Margin"];
+// a target to as many decimals as the coin asks for (2026-12-29): until then both servers rounded one to cents, so a long from 0.0821 had 0.08, under its entry.
+// [side, entry, stop, R, the target, or null where a short's comes out at or under zero]
+const TARGETS = [["long", 0.0821, 0.0815, 2, 0.0833], ["short", 0.0821, 0.0827, 2, 0.0809], ["long", 0.00001234, 0.000012, 2, 0.00001302], ["long", 1.2345, 1.23, 2, 1.2435], ["short", 0.5, 0.9, 2, null], ["short", 0.5, 0.75, 2, null], ["short", 0.5, 0.7, 2.5, null], ["short", 0.5, 0.749999995, 2, null],
+  ["short", 0.5, 0.905, 1.235, null], ["short", 0.5, 0.81, 1.618, null], ["short", 0.2036, 0.204, 617.1, null],
+  // an R of more than four decimals: how far a short can go read 2.999997R for 3R, and it is never above the R asked for
+  ["short", 0.3, 0.4, 3.333333, null], ["short", 0.5, 0.9, 1.333333, null], ["short", 0.4, 0.7, 1.333334, null],
+  // finer than either price where its R asks for it, on its own side of the entry however small that is; finer than the entry, as the stop is, or than the stop, as the entry is; a target of next to nothing isn't 0
+  ["long", 0.0821, 0.0815, 1.25, 0.08285], ["long", 0.0821, 0.0815, 0.05, 0.08213], ["long", 2, 1.9234, 2, 2.1532], ["long", 1.2345, 1.1, 2, 1.5035], ["short", 0.5, 0.7499, 2, 0.0002], ["long", 0.00000000123, 0.0000000012, 2, 0.00000000129],
+  // a trader's own target of 0.0835, given as 2.33R, comes back as 0.0835; and a stop worked out in floating point has the decimals it was meant to
+  ["long", 0.0821, 0.0815, 2.33, 0.0835], ["long", 0.0821, 0.08149999999999999, 2, 0.0833], ["long", 60000, 59999.99999999999, 2, 60000 + 2 * (60000 - 59999.99999999999)],
+  // cents, as before, where they move it by no more than a hundredth of the stop distance: half a cent goes up, which the MCP server's round() didn't always do
+  ["short", 77872, 78105.616, 2, 77404.77], ["long", 77872, 77303.5, 1.25, 78582.63], ["long", 187.32, 183.57, 2, 194.82], ["long", 14.23, 13.51, 1.25, 15.13],
+  // and where they move it by exactly a hundredth: in floating point 31.3125 is a hair further from 31.31 than 0.0025, and 33.3125 from 33.31 isn't
+  ["long", 31, 30.75, 1.25, 31.31], ["long", 33, 32.75, 1.25, 33.31], ["long", 62, 61.5, 1.25, 62.63], ["long", 64, 63.5, 1.25, 64.63]];
+const OWN_TARGETS = [["long", 0.0821, 0.0815, 0.0833], ["long", 0.0821, 0.0815, 0.0833499], ["long", 0.00001234, 0.000012, 0.0000135], ["short", 60000, 61000, 0.00001], ["long", 60000, 59000, 61234.567], ["long", 1.2345, 1.23, 1.2435], ["short", 0.0821, 0.0827, 0.0809]];
+// and a grid, each target beside the exact one and how many R a short can go before zero, up to the next hundredth, worked out in whole numbers of 10^-20 of a dollar
+const E20 = (s) => { const [a, b = ""] = s.split("."); return BigInt(a + b.padEnd(20, "0")); }, GRID = [];
+const onGrid = (side, price, stop, r) => { const e = E20(price), d = side === "long" ? e - E20(stop) : E20(stop) - e;
+  if (d > 0n) GRID.push([side, +price, +stop, +r, Number(e * 100n + (side === "long" ? 1n : -1n) * BigInt(Math.round(+r * 100)) * d) / 1e22, Number((e * 100n + d - 1n) / d) / 100]); };
+for (const [price, tick] of [["77872", 1], ["3512.37", 2], ["187.32", 2], ["41.237", 3], ["14.23", 2], ["5.617", 3], ["1.2345", 4], ["1.01", 4], ["0.5", 4], ["0.0821", 4], ["0.012345", 6], ["0.00041235", 8], ["0.00001234", 8], ["0.000000512", 10]])
+  for (const side of ["long", "short"]) for (const pct of [0.3, 0.73, 1.5, 4, 12, 40]) for (const r of ["0.5", "1", "1.5", "2", "2.33", "3", "10"]) {
+    onGrid(side, price, (+price * (1 + (side === "long" ? -pct : pct) / 100)).toFixed(tick), r);
+  }
+for (const price of ["31", "33", "62", "64", "107", "250"]) for (const side of ["long", "short"]) for (const by of [0.2, 0.25, 0.5]) for (const r of ["0.25", "0.75", "1.25", "2.25"]) onGrid(side, price, (+price + (side === "long" ? -by : by)).toFixed(2), r);
 const COSTS = [[{ price: 60000, atr: 900 }, null], ...["price", "atr", "atr_multiple", "risk", "leverage"].flatMap((k) => [0, -1, "nan", "inf"].map((v) => [{ price: 60000, atr: 900, [k]: v }, `${k} must be a number above zero (got ${v})`])), [{ price: 60000, atr: 900, side: "x" }, 'side must be long or short (got "x")'],
   [{ price: 60000, atr: 40000 }, "atr_multiple x atr must be under the price on a long (got 60000): the stop would be at zero or below"], [{ price: 60000, atr: 40000, side: "short" }, null], [{ price: 0, atr: "nan" }, "price must be a number above zero (got 0); atr must be a number above zero (got nan)"]];
 const srv = JSON.parse(execFileSync("python3", ["-c", PY3, JSON.stringify(PLANS), JSON.stringify([...Object.keys(TOPIC5), "hold_limit", "accounts", "marketed_strategies", "opposite_positions", "drawdown"]), JSON.stringify(SIZED), JSON.stringify(MARGINS), JSON.stringify(ON_STEP),
   JSON.stringify(TABLE.map(([x]) => asMcp(x)))], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26,
-  input: JSON.stringify({ names: NAMES, classed: ["BTC/USDT", "SUI", "Tesla", "META", "", " ", "OGN coin"], lists: Object.keys(handler._assetLists), gaps: GAPS.map(([x]) => asMcp(x)), trades: [...TRADES.map(([, x]) => x), ...SPENT.map((x) => ({ ...SV, equity: 90000, day_start_balance: 90000, ...x })), ...AIMS.map(([x]) => ({ ...SV, ...x })), ...ISOLATED.map((margin_mode) => ({ ...SV, margin_mode })), { ...SV, leverage: 6 }], costs: COSTS.map(([x]) => x) }) }));
+  input: JSON.stringify({ names: NAMES, classed: ["BTC/USDT", "SUI", "Tesla", "META", "", " ", "OGN coin"], lists: Object.keys(handler._assetLists), gaps: GAPS.map(([x]) => asMcp(x)), aimed: [...TARGETS, ...GRID], own: OWN_TARGETS, trades: [...TRADES.map(([, x]) => x), ...SPENT.map((x) => ({ ...SV, equity: 90000, day_start_balance: 90000, ...x })), ...AIMS.map(([x]) => ({ ...SV, ...x })), ...ISOLATED.map((margin_mode) => ({ ...SV, margin_mode })), { ...SV, leverage: 6 }], costs: COSTS.map(([x]) => x) }) }));
 const plan = ([product, m, o, t], v) => RC("check_compliance", { firm: "bitfunded", product, margin_pct_of_capital: m || undefined, open_trades: o || undefined, total_margin_pct_of_capital: t || undefined }, v || "live");
 const at = (p, m, o, t) => srv.plans[PLANS.findIndex((x) => x[0] === p && x[1] === m && x[2] === o && x[3] === t)];
 const pen = (d) => (String(d).match(/"(\d+)% payout penalty"/) || [])[1] || null, offP = [], offT = [], offO = [], offH = [];
@@ -535,8 +565,8 @@ const gapsOff = GAPS.flatMap(([{ product = "1step", ...x }, clear, sev, rule, de
   const fa = mine(a), fm = rows(mine(m)).filter(([, , d]) => !/^\d+ (closed|accounts)/.test(d));
   const tail = needs === "product" ? "" : needs ? ` To check ${(detail.match(/\(the limit|\(whether|\(the hold/g) || []).length > 1 ? "them" : "it"}, give ${asked}.` : "";
   // the MCP server says what to give in the sentence, and names the margin's section its own way
-  const named = needs !== "product" ? fm : fm.map(([s1, r1, d1]) => { const [d2, given] = d1.split(" To check another, give profile: "); return [s1, r1.replace("RTP s.2, s.3", "RTP, Excessive Risk Concentration"), PRODUCTS((given || "").replace(/\.$/, "")) === PRODUCTS([...OWN, ...OPEN].join(", ")) ? d2 : d1]; });
-  const rightNeeds = fa.every((f) => (needs === "product" ? f.needs === "product: 1step, 2step_s1, 2step_s2, express, instant, trader_1step, trader_express, trader_2step" : (f.needs || "") === (notDays.length && f.detail === notDays[0][2] ? "hold_days" : list.join(", "))));
+  const named = needs !== "product" ? fm : fm.map(([s1, r1, d1]) => { const [d2, given] = d1.split(" To check another, give profile: "); return [s1, r1.replace("RTP s.2, s.3", "RTP, Excessive Risk Concentration"), PRODUCTS((given || "").replace(/\.$/, "")) === PRODUCTS(Object.keys(FJ.products).join(", ")) ? d2 : d1]; });
+  const rightNeeds = fa.every((f) => (needs === "product" ? f.needs === "product: " + Object.keys(FJ.products).join(", ") : (f.needs || "") === (notDays.length && f.detail === notDays[0][2] ? "hold_days" : list.join(", "))));
   const sourced = needs === "product" && sev === "info" ? true : fa.every((f) => f.sources.length && f.sources.every((c) => /Restricted Trading Practices|FAQ|Terms of Use/.test(c.document) && /^2026-/.test(c.read_on) && c.url));
   return [["ask troid", a.clear, rows(fa), [...want, ...notDays], rightNeeds && sourced], ["the MCP server", m.clear, named, [...want.map(([p, q, d]) => [p, q, d + tail]), ...notDays.map(([p, q, d]) => [p, q, d + " To check it, give hold_days."])], true]]
     .filter(([, c, got, w, fine]) => c !== clear || JSON.stringify(got) !== JSON.stringify(w) || !fine).map((y) => [x, ...y]); });
@@ -572,6 +602,36 @@ ok(`  the MCP server's asset_cost too (${COSTS.length})`, !costsOff.length, cost
   ok("  the MCP server reads isolated however it is written too", ISOLATED.every((x) => isolated(x) === "isolated"), ISOLATED.map(isolated));
   const aims = AIMS.map(([, want], i) => [want, srv.trades[TRADES.length + SPENT.length + i]]);
   ok("  the MCP server refuses a target on the losing side of the entry", aims.every(([want, r]) => (want ? r.error === want : r.verdict === "OK" && r.rr === 2)), aims.map(([w, r]) => [w, r.error, r.rr])); }
+// targets, in both servers
+{ const aimed = (v, all) => all.map(([side, entry, stop, target_r]) => { const r = RC("size_trade", { firm: "bitfunded", product: "1step", quota: 100000, equity: 100000, day_start: 100000, side, entry, stop, target_r }, v), row = (s) => r.working.find((w) => w.step === s).value;
+    return { target: r.target, shown: row("target"), says: r.notes.filter((n) => /target/.test(n)), adds: r.quantity * (row("stop distance") + row("fee per unit")) / r.loss_at_stop }; });
+  const live = aimed("live", [...TARGETS, ...GRID]), n = TARGETS.length, far = (i) => [i < n ? TARGETS[i] : GRID[i - n], live[i], srv.aimed[i]];
+  const off = TARGETS.map((x, i) => [x, live[i].target, live[i].shown, srv.aimed[i][0]]).filter(([x, a, shown, b]) => a !== x[4] || b !== x[4] || shown !== (x[4] == null ? "none above zero" : x[4]));
+  ok(`a target has the decimals its coin needs, the same in both servers (${n} trades, those it was found on first)`, !off.length, off);
+  const never = (r, most) => `This target can't be reached: ${r}R below the entry is at or under zero, and no price is. With this stop a short can gain less than ${most}R, before fees.`;
+  const never_off = [[0.9, 2, 1.25], [0.75, 2, 2], [0.7, 2.5, 2.5], [0.905, 1.235, 1.235], [0.81, 1.618, 1.613], [0.204, 617.1, 509], [0.4, 3.333333, 3], [0.9, 1.333333, 1.25], [0.7, 1.333334, 1.333334]].map(([stop, r, most]) => [never(r, most), TARGETS.findIndex((x) => x[2] === stop && x[3] === r)]).filter(([want, i]) => live[i].says.join() !== want || srv.aimed[i][2].join() !== want || srv.aimed[i][1] !== null);
+  ok("  a short's target at or under zero: no price and no reward-to-risk, and both say in the same words that it can't be reached, and how far a short can go: never above the R it was given", !never_off.length, never_off.map(([want, i]) => [want, live[i], srv.aimed[i]]));
+  const wrong = GRID.map((x, j) => { const [side, entry, stop, r, exact, most_r] = x, a = live[n + j], b = srv.aimed[n + j], d = Math.abs(entry - stop), cents = Math.round(exact * 100) / 100;
+    if (a.target !== b[0] || a.says.join() !== b[2].join()) return ["the servers differ", x, a, b];
+    if (exact > 0 && !(Math.abs(b[1] - r) <= 0.005 + 1e-9)) return ["the reward-to-risk isn't the R given", x, a, b];
+    if (exact <= 0) return a.target === null && a.says.join() === never(r, most_r) && b[1] === null ? null : ["at or under zero, and not said so", x, a, b];
+    const most = Math.min(d, r * d, exact) / 100 * (1 + 1e-6), tie = Math.abs(Math.abs(exact - cents) - 0.005) < 1e-9;
+    return a.says.length || (side === "long" ? a.target <= entry : a.target >= entry) || Math.abs(a.target - exact) > most ? ["not the target", x, a, b]
+      : Math.abs(cents - exact) <= most && !tie && a.target !== cents ? ["cents were close enough", x, a, b] : null; }).filter(Boolean);
+  ok(`  over ${GRID.length} trades from $77,872 to $0.000000512: the same in both, on its own side of the entry, within a hundredth of the stop distance, and in cents wherever those are`, GRID.length > 1000 && !wrong.length, wrong.slice(0, 3));
+  const adds = live.map((x, i) => [i, x.adds]).filter(([, x]) => !(Math.abs(x - 1) < 0.002));
+  ok("  and the stop distance and the fee per unit in ask troid's working are fine enough to give its size back: 0.00001234 with a stop at 0.000012 showed 0 for both", !adds.length, adds.slice(0, 3).map(([i, x]) => [far(i), x]));
+  ok("  staged and patched ask troid the same", ["candidate", "patch"].every((v) => JSON.stringify(aimed(v, TARGETS)) === JSON.stringify(live.slice(0, n))));
+  ok("  a target given to the MCP server as a price comes back as it was given, in cents where those are close enough, with its own reward-to-risk", OWN_TARGETS.every(([, e, stop, t], i) => srv.own[i][0] === (t === 61234.567 ? 61234.57 : t)
+     && Math.abs(srv.own[i][1] - Math.abs(t - e) / Math.abs(e - stop)) <= 0.005 + 1e-9 && !srv.own[i][2].length), srv.own);
+  ok("  and with none given it says nothing of one", srv.aimless.every(([t, rr, said]) => t === null && rr === null && !said.length), srv.aimless);
+  // not on Bitfunded's 1-Step alone, nor on cross margin alone
+  const right = ([up, down]) => up[0] === 0.0833 && !up[2].length && down[0] === null && down[2].join() === never(2, 1.25);
+  ok(`  the same on every profile the MCP server has, cross and isolated (${srv.each.length})`, srv.each.length >= 16 && srv.each.every(([, , ...x]) => right(x) && x[0][1] === 2 && x[1][1] === null), srv.each.filter(([, , ...x]) => !right(x)));
+  const every = Object.entries(JSON.parse(require("fs").readFileSync(path.join(ROOT, "firms.json"), "utf8"))).filter(([k, f]) => !k.startsWith("_") && f.products).flatMap(([firm, f]) => Object.keys(f.products).flatMap((product) => ["cross", "isolated"].map((margin_mode) => [firm, product, margin_mode])))
+    .map(([firm, product, margin_mode]) => [firm, product, margin_mode, ...[["long", 0.0821, 0.0815], ["short", 0.5, 0.9]].map(([side, entry, stop]) => RC("size_trade", { firm, product, quota: 100000, equity: 100000, day_start: 100000, side, entry, stop, target_r: 2, margin_mode }, "live"))]);
+  const sized = every.filter(([, , , a]) => a.verdict === "OK" || a.verdict === "REDUCE"), missed = sized.filter(([, , , ...x]) => !right(x.map((r) => [r.target, null, r.notes.filter((n) => /target/.test(n))])));
+  ok(`  and on every firm and product ask troid sizes, cross and isolated (${sized.length} of ${every.length}, ${new Set(sized.map(([f]) => f)).size} firms)`, sized.length >= 16 && new Set(sized.map(([f]) => f)).size >= 3 && !missed.length, missed.map(([f, p, m, a, b]) => [f, p, m, a.target, b.target, b.notes])); }
 { const md = require("fs").readFileSync(path.join(ROOT, "mcp", "README.md"), "utf8"), tools = [...require("fs").readFileSync(path.join(ROOT, "mcp", "server.py"), "utf8").matchAll(/^@mcp\.tool\(\)\ndef (\w+)/gm)].map((m) => m[1]), rows = [...md.matchAll(/^\| `(\w+)` \|/gm)].map((m) => m[1]);
   ok("mcp/README.md's table lists every tool the server has, once", tools.length === 7 && JSON.stringify([...tools].sort()) === JSON.stringify([...rows].sort()), { tools, rows });
   const row = (t) => md.split("\n").find((l) => l.startsWith(`| \`${t}\` |`)) || "";

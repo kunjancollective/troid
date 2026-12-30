@@ -608,7 +608,18 @@ function expectedMaxNormal(k) {
   }
   return s;
 }
-const r4 = (x) => (x == null ? null : Math.round(x * 1e4) / 1e4);
+// A trade's price, or an amount the size of one, to `d` decimals where that moves it by no more than `far`; else to as many as the entry or the stop has, and
+// more while it still moves it further. mcp/server.py rounds a target the same way. Until 2026-12-29 a target was rounded to cents whatever the coin cost: a
+// long from 0.0821 had one of 0.08, under its entry, for 0.0833
+const decimalsOf = (v) => { const [m, e] = v.toExponential(11).split("e"); return Math.max(0, m.replace(/0+$/, "").length - 2 - e); };      // to 12 digits: 0.08149999999999999 has 4, as 0.0815 does
+function priced(x, d, far, ...given) {
+  const to = (n) => { const p = +("1e" + n); return Math.round(x * p) / p; };
+  let v = to(d);
+  for (d = Math.max(d, ...given.map(decimalsOf)); d <= 22 && !(Math.abs(v - x) <= far * (1 + 1e-6)); d++) v = to(d);      // moved by exactly far is close enough, whatever the arithmetic adds
+  return v;
+}
+const plainSmall = (k, v) => (typeof v === "number" && v && Math.abs(v) < 1e-6 ? v.toFixed(decimalsOf(v)) : v);      // 0.00000034, as the model is to write it: JSON has 3.4e-7
+const perUnit = (x, d, entry, stop) => priced(x, d, x / 1000, entry, stop);      // a stop distance or a fee for one unit: within a thousandth of it
 const readDates = (on) => (on.length > 2 ? on.slice(0, -1).join(", ") + " and " + on[on.length - 1] : on.join(" and "));   // "a and b", "a, b and c"
 // The rules a result used, each with where troid read it — the tool-side twin of the provenance block.
 function sourcesFor(p, used) {
@@ -641,9 +652,10 @@ function size_trade(given, next) {
   const p = b._p, eq = b._eq;
   const side = a.side === "long" ? 1 : -1;
   const entry = +a.entry, tR = a.target_r != null ? +a.target_r : 2;
-  // a stop given as a percent of entry: the tool prices it, so no stop price is worked out by hand (run 2, p-size)
+  // a stop given as a percent of entry: the tool prices it, so no stop price is worked out by hand (run 2, p-size). To nine digits on a coin under a
+  // dollar: eight decimals sized 1.5% of 0.00001234 at 1.54%, until 2026-12-29
   const pctStop = a.stop == null && a.stop_pct != null ? +a.stop_pct : null;
-  const stop = pctStop != null ? +(entry * (1 - side * pctStop / 100)).toFixed(8) : +a.stop;
+  const asPrice = (x) => +(x < 1 ? x.toPrecision(9) : x.toFixed(8)), stop = pctStop != null ? asPrice(entry * (1 - side * pctStop / 100)) : +a.stop;
   const rpIn = a.risk_pct != null ? +a.risk_pct : 0.5, cpIn = a.budget_cap_pct != null ? +a.budget_cap_pct : 35, rp = rpIn / 100, cp = cpIn / 100;
   const lev = a.leverage != null ? +a.leverage : 5, mode = a.margin_mode === "isolated" ? "isolated" : "cross";
   const { _p, _eq, _used, _quota, _stood, ...base } = b;
@@ -699,7 +711,12 @@ function size_trade(given, next) {
   // 2-Step, 1-Step and Instant; none is recorded for the Express or an account funded after a challenge, so nothing is said
   // there). A share of equity, as the MCP server's size_trade takes it
   const steps = (next && p.ladder && p.ladder.steps) || [], share = rd(margin / eq * 100, 8), inStep = stepAt(steps, share);
-  const fees = qty * fu, target = entry + side * tR * dist, loss = qty * (dist + fu), lost = next ? loss : risk, fshare = fees / lost * 100;
+  const NONE = "none above zero", target = entry + side * tR * dist;
+  // the target, to within a hundredth of the least of the stop distance, its own distance from the entry and its price: its R is within 0.01 of the one asked for,
+  // and it stays on its own side of the entry. A short's can come out at or under zero, where no price goes: none is given then, and a note says so. Under a
+  // ten-millionth of the entry is zero too: a stop given as a percent is rounded to 9 digits, and twice a 50% one then stopped a hair short of it
+  const aim = target > entry * 1e-7 ? priced(target, 2, Math.min(dist, Math.abs(target - entry) || dist, target) / 100, entry, stop) : null;
+  const fees = qty * fu, loss = qty * (dist + fu), lost = next ? loss : risk, fshare = fees / lost * 100;
   // F7 (next): losses that leave equity above the floor. Firms word a breach as reaching the limit, so a loss that lands
   // exactly on it is not one more left ($4,000 at $500 leaves 7, not 8). The epsilon reads 4.000000000000001 as 4.
   // Live too since 2026-10-08 (it counted floor(budget ÷ risk), 8 at $4,000 and $500, the 8th reaching the limit).
@@ -707,8 +724,8 @@ function size_trade(given, next) {
   working.push({ step: "intended risk", formula: `equity × ${rpIn}%`, value: r2(intended) },
                { step: "cap", formula: `budget × ${cpIn}%`, value: r2(cap) },
                { step: "risk", formula: "min(intended, cap)", value: r2(risk) },
-               { step: "stop distance", formula: "|entry − stop|", value: r4(dist) },
-               { step: "fee per unit", formula: feeKnown ? `(entry + stop) × ${p.fee}%` : "fee per side pending: taken as 0, size before fees", value: r4(fu) },
+               { step: "stop distance", formula: "|entry − stop|", value: perUnit(dist, 4, entry, stop) },
+               { step: "fee per unit", formula: feeKnown ? `(entry + stop) × ${p.fee}%` : "fee per side pending: taken as 0, size before fees", value: perUnit(fu, 4, entry, stop) },
                { step: "quantity", formula: cut ? "equity × leverage used ÷ entry: cut to fit the margin" : feeKnown ? "risk ÷ (stop distance + fee per unit)" : "risk ÷ stop distance", value: Math.round(qty * 1e6) / 1e6 },
                { step: "notional", formula: "quantity × entry", value: r2(notional) },
                { step: "leverage used", formula: levCap == null ? (next && held != null ? `your leverage; cap pending (held to ${held}×, the lowest cap recorded for this firm)` : "your leverage; cap pending") : `min(your ${lev}×, cap ${levCap}×)`, value: levUsed },
@@ -720,7 +737,7 @@ function size_trade(given, next) {
   working.push({ step: "budget used", formula: "risk ÷ budget", value: r2(consumes) + "%" },
                { step: "losses left", formula: "ceil(budget ÷ risk) − 1: the losses at this size that leave equity above the limit, this one included", value: left },
                { step: "the loss that reaches the limit", formula: "ceil(budget ÷ risk)", value: left + 1 },
-               { step: "target", formula: `entry ${side > 0 ? "+" : "−"} ${tR} × stop distance`, value: r2(target) });
+               { step: "target", formula: `entry ${side > 0 ? "+" : "−"} ${tR} × stop distance`, value: aim == null ? NONE : aim });
   base.formula += "; size = min(equity × " + rpIn + "%, room × " + cpIn + "%) ÷ " + (feeKnown ? `(stop distance + (entry + stop) × ${p.fee}%)` : "stop distance")
     + (cut ? `; margin at the risk-based size > equity: size cut to equity × ${levUsed}× ÷ entry` : "");
   // R5 (next, extends F7): a loss that takes the whole room reaches the limit, which fails the account (only at a 100% cap)
@@ -728,6 +745,8 @@ function size_trade(given, next) {
     return { verdict: "BLOCK", reasons: [`a loss at this stop would take the whole room and reach the ${b.binding}, which fails the account — set the budget cap below 100%`],
              ...base, formula: b.formula };
   }
+  if (aim == null) { const p = 10 ** Math.min(4, Math.max(2, decimalsOf(tR)));      // the most it can gain, up to as many decimals as the R given has (four at most), and never above that R
+    notes.push(`This target can't be reached: ${tR}R below the entry is at or under zero, and no price is. With this stop a short can gain less than ${Math.min(tR, Math.ceil(entry / dist * (1 - 1e-6) * p) / p)}R, before fees.`); }
   if (feeKnown && fshare > 15) notes.push(`fees are ${fshare.toFixed(0)}% of risk — stop tight enough that costs dominate`);
   // F1 (next): the margin cut says what equity carries and what the trade then risks, and a budget cut before it says both
   if (cut) notes.push(`cut to fit the margin: at ${levUsed}× the account carries at most ${(eq * levUsed).toFixed(2)} notional, so this trade risks ${loss.toFixed(2)}`);
@@ -755,7 +774,7 @@ function size_trade(given, next) {
   // F5 (next): a long can't fall more than 100%, so at 100% or more it has no liquidation above zero (cross with equity
   // above the notional, isolated at 1×): it says so in place of the figure and sorts last, as troid's desk does. A short
   // can rise without limit; its figure stands.
-  const none = !!next && side > 0 && isFinite(liq) && liq >= 100 - 1e-9, NONE = "none above zero";
+  const none = !!next && side > 0 && isFinite(liq) && liq >= 100 - 1e-9;
   const fl = (mode === "isolated" ? "(1 ÷ leverage used" : "(equity ÷ notional") + ` − MMR ${MMR * 100}%) ÷ (1 ${sg} MMR)`;
   const assumed = ["exchange liquidation uses a 0.5% maintenance margin — troid's assumption, no firm source"];
   assumed.push(...a.assumed_side);
@@ -802,7 +821,7 @@ function size_trade(given, next) {
   // row "risk") until F1 cuts the size, then less
   return { verdict: reduced || cut ? "REDUCE" : "OK", quantity: Math.round(qty * 1e6) / 1e6, notional: r2(notional),
            margin: r2(margin), leverage_used: levUsed, risk: r2(next ? loss : risk), fees: feeKnown ? r2(fees) : null,
-           fee_share_of_risk_pct: feeKnown ? r2(fshare) : null, stop_distance_pct: r2(sp), target: r2(target),
+           fee_share_of_risk_pct: feeKnown ? r2(fshare) : null, stop_distance_pct: r2(sp), target: aim,
            ...(next ? { loss_at_stop: r2(loss) } : {}), consumes_pct_of_budget: r2(consumes), losses_remaining: left, loss_that_reaches_limit: left + 1,
            circuit_breakers: ord.map(([e, v, t]) => ({ event: e, adverse_move_pct: t != null ? t : isFinite(v) ? r2(v) : null })),
            definitions: DEFINITIONS, ...base, assumptions: assumed, working, notes };
@@ -1381,9 +1400,9 @@ const MATH = {
   },
   atr_scale(x) {
     const atr = x("atr", { gt: 0 }), t1 = x("from_minutes", { gt: 0 }), t2 = x("to_minutes", { gt: 0 });
-    const v = atr * Math.sqrt(t2 / t1);
-    return { working: [{ step: "scale", formula: `√(${t2} ÷ ${t1})`, value: rd(Math.sqrt(t2 / t1), 4) }, { step: "ATR on the new timeframe", formula: `${atr} × scale`, value: rd(v, 2) }],
-             result: { atr: rd(v, 2) }, note: "An approximation: it assumes returns are independent from bar to bar. Real ATR often differs." };
+    const v = atr * Math.sqrt(t2 / t1), shown = priced(v, 2, v / 1000);      // cents made 0 of 0.0012, until 2026-12-29
+    return { working: [{ step: "scale", formula: `√(${t2} ÷ ${t1})`, value: rd(Math.sqrt(t2 / t1), 4) }, { step: "ATR on the new timeframe", formula: `${atr} × scale`, value: shown }],
+             result: { atr: shown }, note: "An approximation: it assumes returns are independent from bar to bar. Real ATR often differs." };
   },
   effective_bets(x) {
     const n = x("positions", { min: 1, max: 100, int: true }), rho = x("correlation", { max: 1 });
@@ -1434,7 +1453,7 @@ const MATH_NEXT = Object.assign({}, MATH, {
     const mf = mathFee(x, a), fee = mf.fee, res = x("result", { optional: true });
     const dist = Math.abs(entry - stop);
     if (!(dist > 0)) throw new MathInputError("entry and stop are the same price, so 1R is zero");
-    const w = [{ step: "stop distance", formula: "|entry − stop|", value: rd(dist) }, { step: "1R", formula: "stop distance × quantity", value: rd(dist * q, 2) }];
+    const w = [{ step: "stop distance", formula: "|entry − stop|", value: perUnit(dist, 6, entry, stop) }, { step: "1R", formula: "stop distance × quantity", value: rd(dist * q, 2) }];
     const out = { one_r: rd(dist * q, 2) };
     let base = dist * q;
     if (fee != null) {
@@ -1456,8 +1475,8 @@ const MATH_NEXT = Object.assign({}, MATH, {
     // the calculator audit's F1: a margin above equity can't be opened, so the size is cut to what equity carries at this
     // leverage, and the loss at the stop falls with it, as troid's desk does. Checked when equity and leverage are given
     const m0 = lev != null ? q0 * entry / lev : null, cut = m0 != null && eq != null && m0 > eq + 1e-9, q = cut ? eq * lev / entry : q0;
-    const w = [{ step: "stop distance", formula: "|entry − stop|", value: rd(dist) },
-               { step: "fee per unit", formula: fee == null ? "no fee given: 0" : "(entry + stop) × " + fee + "%", value: rd(fu) },
+    const w = [{ step: "stop distance", formula: "|entry − stop|", value: perUnit(dist, 6, entry, stop) },
+               { step: "fee per unit", formula: fee == null ? "no fee given: 0" : "(entry + stop) × " + fee + "%", value: perUnit(fu, 6, entry, stop) },
                { step: "quantity", formula: cut ? "equity × leverage ÷ entry: cut to fit the margin" : "risk ÷ (stop distance + fee per unit)", value: rd(q) },
                { step: "notional", formula: "quantity × entry", value: rd(q * entry, 2) }];
     const result = { quantity: rd(q), notional: rd(q * entry, 2) };
@@ -1793,8 +1812,8 @@ function tradeMathNext(a) {
     const g = sd == null ? 1 : sd, stop = e * (1 - g * pct / 100);
     const out = trade_math(Object.assign({}, a, { stop }), MATH_NEXT, MATH_FORMULAS_NEXT);
     if (out.error) return out;
-    out.working = [{ step: "stop distance from the percent given", formula: `${e} × ${pct}%`, value: rd(e * pct / 100) }]
-      .concat(sd == null && !feed ? [] : [{ step: "stop", formula: `entry × (1 ${g > 0 ? "−" : "+"} ${pct}%)`, value: rd(stop) }], out.working.slice(1));
+    out.working = [{ step: "stop distance from the percent given", formula: `${e} × ${pct}%`, value: perUnit(e * pct / 100, 6, e, stop) }]
+      .concat(sd == null && !feed ? [] : [{ step: "stop", formula: `entry × (1 ${g > 0 ? "−" : "+"} ${pct}%)`, value: priced(stop, 6, Math.abs(e - stop) / 1000, e, stop) }], out.working.slice(1));
     out.note = ((out.note || "") + (!feed ? " The stop is a percent of entry and no fee is counted: the size is the same for a long or a short."
       : " The stop is a percent of entry, " + (g > 0 ? "below it on a long" : "above it on this short") + "." +
         (assumeLong ? " No side was given, so this is worked as a long; a short's stop is above entry and its exit fee a little higher, so its quantity is a little smaller." : ""))).trim();
@@ -2365,7 +2384,10 @@ PROMOTED_LINTS.push(
 // the user's own message or troid's published figures (web/api/_numbers.js); b-stop computed "roughly 3.5 times as many
 // units" in prose (3.1 with its own fee) and ex-r "the whole of Bitfunded's 1-Step daily limit ($4,000 ÷ $500 ≈ 8)".
 // b-leverage worked its example through trade_math and wrote no formula.
-const unsupportedIn = (t, tools, asked) => NUMBERS.unsupportedNumbers(t, [asked], NUMBERS.toolNumbers(tools, t), NUMBERS.clausesCited(tools));
+const unsupportedIn = (t, tools, asked) => NUMBERS.unsupportedNumbers(t, [asked], NUMBERS.toolNumbers(tools, t), NUMBERS.clausesCited(tools), NUMBERS.tradePrices(tools), NUMBERS.percentsOnly(tools));
+// a trade's price written with too few decimals for its stop: which one the tool gave
+const priceHint = (bad, tools) => { const prices = NUMBERS.tradePrices(tools), n = bad.flatMap(NUMBERS.numbersIn).find((x) => NUMBERS.tooCoarse(x, prices).length);
+  return n ? ` ${n.s} has too few decimals for this trade: write each price as size_trade gives it, ${[...new Set(NUMBERS.tooCoarse(n, prices))].map((p) => plainSmall("", p)).join(", ")}.` : ""; };
 // a clause number the check took for a figure, in an answer about Bitfunded that doesn't write that clause out yet: how to
 // (or its tools', when it writes the number bare and names neither the firm nor the Terms: "disqualified automatically (7.3)")
 const clauseHint = (t, bad, asked, tools) => { const all = t + " " + asked + " " + JSON.stringify((tools || []).map((x) => x.result)), n = /bitfunded/i.test(all) && /\b(?:Terms|ToU)\b/.test(all) && bad.find((x) => NUMBERS.TERMS_CLAUSES.includes(x) && !new RegExp(`\\b(?:Terms|ToU)(?: of Use)?,? \\(?${esc(x)}`).test(t));
@@ -2374,7 +2396,7 @@ PROMOTED_LINTS.push(
   [(t, tools, asked) => unsupportedIn(t, tools, asked).length > 0,
    (t, tools, asked) => "Every number in the answer comes from a tool's result or the user's own message; these don't: " +
      unsupportedIn(t, tools, asked).slice(0, 8).join(", ") + ". Get each one through a tool (trade_math takes numbers troid chooses), or leave it out." +
-     clauseHint(t, unsupportedIn(t, tools, asked), asked, tools)],
+     clauseHint(t, unsupportedIn(t, tools, asked), asked, tools) + priceHint(unsupportedIn(t, tools, asked), tools)],
   [(t, tools) => tools.some((x) => x.name === "trade_math") && !/=/.test(t) && !/\bFormula\b/i.test(t),
    "A teaching answer writes its formula out, with an equals sign (risk = |entry − stop| × quantity, say), and says why it works."]);
 // Staged after the subset run of 2026-09-24: b-stop wrote its formula in words ("quantity equals the risk divided by the
@@ -3438,7 +3460,7 @@ module.exports = async (req, res) => {
         convo.push({ role: "user", content: uses.map((u) => {
           const out = runTool(u.name, u.input, variant);
           toolLog.push({ name: u.name, input: u.input, result: out });
-          return { type: "tool_result", tool_use_id: u.id, content: JSON.stringify(out), ...(out && out.error ? { is_error: true } : {}) };
+          return { type: "tool_result", tool_use_id: u.id, content: JSON.stringify(out, plainSmall), ...(out && out.error ? { is_error: true } : {}) };
         }) });
         r = await callModel("tools", convo, deadlineAt, onSend, lang, variant, operator);
       }

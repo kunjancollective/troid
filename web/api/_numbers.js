@@ -12,13 +12,14 @@
 
 // Arithmetic written out. A word, a symbol this doesn't read, or a ± ends an expression; a result is allowed the
 // rounding its own decimals show, or half a percent (evaluation run 4, q-stats: "0.0453 × 3.28 ≈ 0.1181").
+const decimalsIn = (s) => { const [c, e] = s.split("e"); return (c.split(".")[1] || "").length - (+e || 0); };      // 3.4e-7 has 8
 function arithTokens(s) {
   const out = [];
   for (let i = 0; i < s.length;) {
     const rest = s.slice(i), c = s[i], prev = out[out.length - 1];
     if (/\s/.test(c)) { i++; continue; }
-    let m = /^\$?(\d+(?:\.\d+)?)(\s?%)?(R\b|×(?!\s*[\d($√−-]))?/.exec(rest);
-    if (m) { out.push({ t: "n", v: +m[1] * (m[2] ? 0.01 : 1), pct: !!m[2], dec: (m[1].split(".")[1] || "").length, s: m[0] }); i += m[0].length; continue; }
+    let m = /^\$?(\d+(?:\.\d+)?(?:e[+-]\d+)?)(\s?%)?(R\b|×(?!\s*[\d($√−-]))?/.exec(rest);
+    if (m) { out.push({ t: "n", v: +m[1] * (m[2] ? 0.01 : 1), pct: !!m[2], dec: decimalsIn(m[1]), s: m[0] }); i += m[0].length; continue; }
     const unary = !prev || prev.t === "op" || prev.t === "(";
     if ("×*÷/+−".includes(c) || (c === "-" && ((/^-\s/.test(rest) && /\s$/.test(s.slice(0, i))) || (unary && /^-\d/.test(rest))))
         || (c === "x" && /^x\s/.test(rest) && /\s$/.test(s.slice(0, i)))) {
@@ -156,8 +157,13 @@ const NOT_FIGURES = [/https?:\/\/\S+/g, /\b\d{4}-\d{2}-\d{2}\b/g, new RegExp(`\\
   new RegExp(`\\b${MONTHS} \\d{1,2},? \\d{4}\\b`, "g"), /\b\d{1,2}:\d{2}\b/g, /\bUTC\s?[+−-]\s?\d+\b/g, /\b\d+(?:\([a-z]+\))+/g,
   /\b[sS]\.\s?\d+\b/g, /\b\d+\.[ivx]+\b/g, /\b\d\s?-?\s?(?:step|phase)\b/gi, /\b(?:stage|step|phase|level|section|tier|part|rule)\s\d+\b/gi,
   /^\s*(?:#+\s*)?\d+[.)]\s/gm, /(?<![$\d,.])\b(?:19|20)\d\d\b(?![,.]?\d)/g];
-const NUM_RX = /(?<![\p{L}\p{N}_.])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?)(?=(?:\s?%|R|x|×|k)?(?![\p{L}\p{N}_]))/gu;
-const numbersIn = (t) => [...String(t || "").matchAll(NUM_RX)].map((m) => ({ s: m[1], v: +m[1].replace(/,/g, ""), dec: (m[1].split(".")[1] || "").length }));
+// JSON writes a price under a millionth with an exponent: 3.4e-7 is one number, not a 3.4 and a 7
+const NUM_RX = /(?<![\p{L}\p{N}_.])(\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?(?:e[+-]\d+)?)(?=(\s?%|\sper ?cent|\s(?:trade|day|bar|loss|win|hour|minute|account|configuration)(?:s|es)?|R|x|×|k)?(?![\p{L}\p{N}_]))/gu;
+const numbersIn = (t) => [...String(t || "").matchAll(NUM_RX)].map((m) => { const s = m[1].replace(/,/g, ""); return { s: m[1], v: +s, dec: decimalsIn(s), unit: m[2] || "" }; });
+// a price as people write it: .08, 8 cents, 8¢, 14ish, 3.4 × 10⁻⁷
+const plainly = (t) => String(t || "").replace(/(?<![\w.])\.(?=\d)/g, "0.").replace(/(\d)ish\b/gi, "$1")
+  .replace(/(?<![\w.,])(\d+(?:\.\d+)?)\s?(?:¢|cents?\b)/gi, (m, x) => (x / 100).toFixed(decimalsIn(x) + 2))
+  .replace(/(\d(?:\.\d+)?)\s?×\s?10(⁻?)([⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, (m, x, sign, e) => x + "e" + (sign ? "-" : "+") + [...e].map((c) => "⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c)).join(""));
 // every number in the tools' inputs and results: [{ input, result }]. A clause of Bitfunded's that a tool quotes ("ToU 9.1(b)")
 // is no figure there either: its digits would let "the position is 9.1 units" through. Another firm's clauses, and one that
 // CLAUSE_SUBJECT doesn't hold, still count, or an answer that cites them would be sent back. So do all of them for an answer
@@ -166,31 +172,51 @@ const TOOL_CLAUSES = [...CLAUSES, new RegExp(`\\(${ONE}(?=[),])`, "g")];
 const unquoted = (s) => (/bitfunded/i.test(s) ? TOOL_CLAUSES.reduce((x, rx) => x.replace(rx, (m) => m.replace(/\d+\.\d+/g, (n) => (TERMS_CLAUSES.includes(n) ? " " : n))), s) : s);
 const clausesCited = (log) => [...new Set((log || []).map((t) => JSON.stringify([t.input, t.result])).flatMap((s) => TOOL_CLAUSES.flatMap((rx) => s.match(rx) || [])).flatMap((m) => m.match(/\d+\.\d+/g)))];
 const toolNumbers = (log, answer) => { const english = answer == null || /\b(?:the|your?)\b/i.test(answer);
-  return [...new Set((log || []).map((t) => JSON.stringify([t.input, t.result])).flatMap((s) => (english ? unquoted(s) : s).match(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?/g) || [])
+  return [...new Set((log || []).map((t) => JSON.stringify([t.input, t.result])).flatMap((s) => (english ? unquoted(s) : s).match(/\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?(?:e[+-]\d+)?/g) || [])
     .map((s) => s.replace(/,/g, "")))]; };
+// The prices of each trade size_trade worked out, with how far a rounding may move one: a tenth of the stop distance. From 0.0821 with a stop at 0.0815, a target
+// of 0.0833 isn't "0.08": that is under the entry (2026-12-29)
+const tradePrices = (log) => (log || []).flatMap(({ result }) => {
+  const row = ((result || {}).working || []).find((w) => Array.isArray(w.value) && /^(?:long|short)$/.test(w.value[0]));
+  return row ? [row.value[1], row.value[2], result.target].filter((p) => p != null).map((p) => [p, Math.abs(row.value[1] - row.value[2]) / 10]) : [];
+});
+// the figures the tools give as a percent and never as anything else: a fee of 0.04% is no reason for a target of "$0.04"
+const percentsOnly = (log) => { const is = { true: new Set(), false: new Set() };
+  for (const m of (log || []).map((t) => JSON.stringify([t.input, t.result])).join(" ").matchAll(/(_pct\w*":\s?)?(?<![\d.])(\d+(?:\.\d+)?(?:e[+-]\d+)?)(\s?%)?/g)) is[!!(m[1] || m[3])].add(+m[2]);
+  return [...is.true].filter((v) => !is.false.has(v)); };
+const within = (n) => 0.5 * 10 ** -n.dec + Math.min(1e-9, 10 ** (-n.dec - 3));      // the tool's value, rounded as the reply shows it
+// the prices a number rounds, where that moves one of them further than its trade allows; none where it is one of them itself. Two trades in a turn can have prices
+// so near each other that a number is fair for one and not for the other: it is sent back too, with both, since nothing here says which was meant
+const tooCoarse = (n, prices) => { const near = n.unit ? [] : (prices || []).filter(([p]) => Math.abs(n.v - p) <= within(n));
+  return near.every(([p, far]) => Math.abs(n.v - p) <= far) || near.some(([p]) => Math.abs(n.v - p) <= p * 1e-9) ? [] : near.map(([p]) => p); };
 
-// given: the clauses this turn's tools cite (clausesCited)
-function unsupportedNumbers(text, allowedTexts, allowedNums, given) {
+// given: the clauses this turn's tools cite (clausesCited); prices: its trades' own (tradePrices); percents: percentsOnly
+function unsupportedNumbers(text, allowedTexts, allowedNums, given, prices, percents) {
   // "min(480,700)" is two numbers, not 480,700
-  let t = String(text || "").replace(/\*\*|__|`/g, "").replace(/\b(min|max)\((\d[\d.]*),(\d[\d.]*)\)/g, "$1($2, $3)");
+  let t = plainly(String(text || "").replace(/\*\*|__|`/g, "")).replace(/\b(min|max)\((\d[\d.]*),(\d[\d.]*)\)/g, "$1($2, $3)");
   t = dropCitedClauses(t, (allowedTexts || []).join(" "), given);
   for (const rx of NOT_FIGURES) t = t.replace(rx, " ");
-  const allowed = [...PUBLISHED_NUMBERS, ...(allowedNums || []).map((x) => +String(x).replace(/,/g, "")),
-                   ...(allowedTexts || []).flatMap((x) => numbersIn(x).map((n) => n.v))].filter((v) => Number.isFinite(v));
-  const ok = (n) => { const tol = 0.5 * 10 ** -n.dec + 1e-9;   // the tool's value, rounded as the reply shows it; 25% for 0.25
-    return allowed.some((a) => Math.abs(n.v - a) <= tol || Math.abs(n.v - a * 100) <= tol || Math.abs(n.v - a / 100) <= tol); };
-  const exempt = new Set();                      // the numbers of a written chain that holds and rests on supported numbers
-  for (const line of t.replace(/(\d),(?=\d{3}(?!\d))/g, "$1").split("\n")) {
-    const parts = line.split(/\s(=|≈)\s/), pairs = [];
+  const tools = (allowedNums || []).map((x) => +String(x).replace(/,/g, "")).filter((v) => Number.isFinite(v)), theirs = (allowedTexts || []).flatMap((x) => [...numbersIn(x), ...numbersIn(plainly(x))]),
+    allowed = [...PUBLISHED_NUMBERS, ...tools, ...theirs.map((n) => n.v)], others = tools.filter((a) => !(percents || []).includes(a) && !(prices || []).some(([p]) => p === a)), far = Math.min(...(prices || []).map((p) => p[1]));
+  // 25% for 0.25. A trade's price rounded too far (0.08 for 0.0833) passes only as a number the user wrote, or one as near it as a price has to be, or as another
+  // figure of the tools', which is no percent and not nothing: 0.00 is no 0.00000034. A bare 0 is a count
+  const ok = (n) => { const tol = within(n);
+    return tooCoarse(n, prices).length ? (!n.v && !n.dec) || theirs.some((x) => !x.unit && Math.abs(x.v - n.v) <= far) || (n.v > 0 && others.some((a) => Math.abs(n.v - a) <= tol))
+      : allowed.some((a) => Math.abs(n.v - a) <= tol || Math.abs(n.v - a * 100) <= tol || Math.abs(n.v - a / 100) <= tol); };
+  // the numbers of a written chain that holds and rests on supported numbers. One that is short for a price too, but on its own line and as a term, never as what
+  // the sum comes to: "$100,000 × 0.06 = $6,000" is right beside a coin of 6 cents, "0.0821 + 2 × 0.0006 = 0.08" isn't
+  const exempt = new Set(), lines = t.split("\n"), terms = lines.map(() => new Set());
+  for (const [at, l] of lines.entries()) {
+    const line = l.replace(/(\d),(?=\d{3}(?!\d))/g, "$1"), parts = line.split(/\s(=|≈)\s/), pairs = [];
     for (let i = 0; i + 2 < parts.length; i += 2) { const lr = arithSides(parts[i], parts[i + 2]); if (lr) pairs.push([lr, parts[i + 1] === "≈"]); }
     if (!pairs.length || !pairs.every(([[L, R], ap]) => arithHolds(L, R, ap))) continue;
     const exprs = pairs.flatMap(([[L, R]]) => [L, R]);
     if (!exprs.some((x) => numbersIn(x.s).every(ok) && (x.ops || x.single))) continue;
-    for (const x of exprs) for (const n of numbersIn(x.s)) exempt.add(n.v);
+    for (const x of exprs) for (const n of numbersIn(x.s)) { if (!tooCoarse(n, prices).length) exempt.add(n.v); else if (x.ops) terms[at].add(n.v); }
   }
   const out = [];
-  for (const n of numbersIn(t)) if (!ok(n) && !exempt.has(n.v) && !out.includes(n.s)) out.push(n.s);
+  for (const [at, l] of lines.entries()) for (const n of numbersIn(l)) if (!ok(n) && !exempt.has(n.v) && !terms[at].has(n.v) && !out.includes(n.s)) out.push(n.s);
   return out;
 }
 
-module.exports = { sentenceAt, clausesCited, CLAUSES, arithTokens, arithParse, arithSides, arithHolds, MATHY, PUBLISHED_NUMBERS, TERMS_CLAUSES, numbersIn, toolNumbers, unsupportedNumbers };
+module.exports = { sentenceAt, clausesCited, tradePrices, percentsOnly, tooCoarse, CLAUSES, arithTokens, arithParse, arithSides, arithHolds, MATHY, PUBLISHED_NUMBERS, TERMS_CLAUSES, numbersIn, toolNumbers, unsupportedNumbers };
