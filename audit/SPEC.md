@@ -241,9 +241,9 @@ under its own entry, for 0.0833; one from 0.00001234 had a target of 0.00, a sto
 a short from 0.5 with a stop at 0.9 had a target of −0.30.
 - The target: to cents where those move it by no more than a hundredth of the least of dist, |target − E| (dist where that
   is 0) and the target itself, exactly a hundredth included; otherwise to as many decimals as E or S has, whichever has
-  more (read to 12 digits), and to more while it is still moved further. Two decimals at least. An exact half goes up, as
-  Math.round has it. The same figure in the working table (index.js.st_target), under the readout's stop (index.js.s_tgt)
-  and in the stop's glossary live line.
+  more (read to 12 digits), and to more while it is still moved further. Two decimals at least. A half in the last place
+  goes up, as Math.round(x · 10^n) ÷ 10^n gives it in double precision. The same figure in the working table
+  (index.js.st_target), under the readout's stop (index.js.s_tgt) and in the stop's glossary live line.
 - target ≤ E · 1e-7: no price is zero or less. index.js.v_target_none = "none above zero" in place of the figure in those
   three places and, on a short, the note index.js.n_target_none = "this target can’t be reached: {r}R below the entry is at
   or under zero, and no price is — with this stop a short can gain less than {most}R, before fees". Both are in the page's
