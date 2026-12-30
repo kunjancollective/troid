@@ -79,7 +79,7 @@ const CHANGED = /^\W*at that\b|^\W*(?:[\w'’-]+ ){1,4}(?:shorter|fewer|less|low
 const CLAUSE = /;|\s[—–-]\s|(?<!\b(?:everything|all)),? but\b|,? (?:though|although|even though|while|whereas|because|yet|so|which)\b|, (?:and|since|as|or)\b|, (?=(?:no|none|one|two|not)\b)| and (?=(?:the|this|that|it|you|your|there|nothing|none|no|neither|its|at|on)\b)/i;
 const OPENER = /^\W*(?:held|closed|at|with|under|on|by|for|below|from|in)\b[^,]*,/i;
 
-const PRODUCTS = [[/\binstant\b/i, /instant/], [/\bexpress\b/i, /express/], [/\b2-step\b/i, /2step/], [/\b1-step\b/i, /1step/]];
+const PRODUCTS = [[/\binstant\b/i, /instant/], [/\bexpress\b/i, /express/], [/\bflex\b/i, /flex/], [/\b2-step\b/i, /2step/], [/\b1-step\b/i, /1step/]];
 const TIERS = [[/\b(?:for|if|with|on|were|was) (?:an? |any |the |one of the )?(?:ten )?majors?\b/i, "major"], [/\b(?:for|if|with|on|were|was) (?:an? |any |the |one of the )?(?:minors?|other (?:crypto|coins?)|crypto|coin)\b/i, "minor"]];
 const KNOWN = "PRODUCT OBJECTS PASSES LINE OK RTP FAQ USD USDT USDC UTC KYC TP SL AND NOT YES NO ALL PNL PASS CLEAR REDUCE FAIL TIER SOURCED UNCHECKED".split(" ");
 // a rule's own figures ("the 65% ladder", "a 10-day limit", "1 of 5") and a count of checks ("all four pass") aren't a plan's

@@ -2961,7 +2961,7 @@ const NOT_BUDGET_AFTER_RX = /^\s*(?:[A-Za-z’'-]+\s+){0,2}(account|accounts|cha
 // left on my challenge") is no budget, nor is one that a tool took this turn as the account's balance, its day's start or a trade's risk ("I risk $300 a
 // trade"): until 2026-12-29 a right answer to such a question gave way to the challenges the amount would buy. It stays one where the question asks what to
 // buy, where the money stands beside the account ("$300 and my account failed", "$300 for my challenge"), or where the answer offers a product (offersNone)
-const MY_ACCOUNT = "(?:my|our) (?:[\\w$,.%-]+ ){0,3}?(?:accounts?|challenges?|evaluations?|payouts?|[123][- ]?(?:step|phase)|express|instant)\\b";
+const MY_ACCOUNT = "(?:my|our) (?:[\\w$,.%-]+ ){0,3}?(?:accounts?|challenges?|evaluations?|payouts?|[123][- ]?(?:step|phase)|express|instant|flex)\\b";
 const OF_ACCOUNT_RX = new RegExp("#(?!\\s*(?:to|I['’]?d? (?:want|like) to) (?:put|add|pay|invest|spend|move|scale)\\b)[^.?!\\n]*?\\b(?:in|on|from|of|off|before|to (?:pass|go to|reach)|for this) (?:\\w+ ){0,3}?" + MY_ACCOUNT +
   "|\\b" + MY_ACCOUNT + "(?:(?!\\b(?:and|but)\\b|[,;])[^.?!\\n])*#|\\b(?:withheld|withdrew|to withdraw (?:from|as)|as a funded trader)\\b", "i");
 const TO_BUY_RX = new RegExp("\\b(?:which|what|best|cheapest|any|another|new|next|second|bigger|larger)\\b[^.?!\\n]{0,30}\\b(?:firms?|challenges?|evaluations?|products?|accounts? (?:can|should|do|to|is|would|for))\\b|\\bwhat (?:can|should|could|do|would) (?:I|you) (?:buy|get|take|pick|do with)\\b|" +
@@ -2995,11 +2995,13 @@ function budgetPicks(t) {
 }
 // The answer offers no product: it names one only in a sentence that states that product's rule ("The Express is open to you again" states none), neither
 // alone ("Yes, the 1-Step: …") nor as something to take ("another 1-Step", "Instant suits you", "it costs nothing in the end")
-const ONE = "(?:Express|Instant|[12]-Step|[123]-Phase|Ascend|Break)\\b", ONE_RX = new RegExp("\\b" + ONE, "i");
+const ONE = "(?:Express|Instant|Flex|[12]-Step|[123]-Phase|Ascend|Break)\\b", ONE_RX = new RegExp("\\b" + ONE, "i");
 const RULE_SAID_RX = /\b(?:payouts?|pays?|paid|profits?|shares?|splits?|refund\w*|comes? back|closed trades?|daily|maximum|loss(?:es)?|limits?|floors?|penalt\w*|margin|ladder|balance|withdraw\w*|leverage)\b/i;
 const OFFERED_RX = new RegExp("^\\W*(?:(?:yes|no|the|an?|another|only|(?:\\w+ ){0,2}\\w+['’]s)\\W+)*" + ONE + "\\W*(?:[.:,(]|$)|\\b(?:another|new|fresh|bigger|larger|smaller) " + ONE +
   "|\\b(?:buy|buys|buying|afford\\w*|cheap\\w*|fits|suits|costs? (?:only|just|nothing|less|[$€])|makes sense|possible|enough|open to you|start(?:ing)? (?:again|over|with|on)|go (?:for|with))", "i");
-const offersNone = (t) => stripSources(String(t)).replace(/\*\*|__/g, "").split(/\n+/).flatMap(sentencesOf).every((s) => !ONE_RX.test(s) || (RULE_SAID_RX.test(s) && !OFFERED_RX.test(s)));
+// Which plans a page of the firm's names, and which it doesn't (what the plan check says of Flex), is no offer: that much of a sentence is set aside, and the rest still counts
+const ONES = "(?:the )?" + ONE, OF_PLAN_RX = new RegExp("\\bnames (?:only )?" + ONES + "(?:(?:,|,? and|,? or) " + ONES + ")*(?:,? (?:but )?not " + ONES + ")?(?! as\\b)|\\b(?:doesn['’]t|does not) name " + ONES + "|\\b" + ONE + " (?:isn['’]t|is not) named\\b", "gi");
+const offersNone = (t) => stripSources(String(t)).replace(/\*\*|__/g, "").split(/\n+/).flatMap(sentencesOf).map((s) => s.replace(OF_PLAN_RX, " ")).every((s) => !ONE_RX.test(s) || (RULE_SAID_RX.test(s) && !OFFERED_RX.test(s)));
 // every product the list holds named beside its price on a line of its own, with its source and read date or that it has
 // none, cheapest first; and the reply's text ending with the fixed line
 const escRx = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
