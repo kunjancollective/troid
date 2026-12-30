@@ -669,8 +669,9 @@ class Plain:
     """The definitions read a second time, plain and slow: each level worked out from the bars at every call, nothing carried from
     one bar to the next. It follows an engine written from the handoff's table by someone who had not seen levels.py
     (2026-12-28). Its Fibonacci leg and fifth-wave line follow the owner's two choices of 2026-12-30, by the hand that changed
-    levels.py: a third writing, from the owner's words alone, agreed with both but where one bar is both swings and on a fifth
-    wave level with the third. The two must say the same of a bar: every level right, and none missing."""
+    levels.py: a third writing, by someone who knew the owner's words and two of the engine's choices (the leg can turn round, and
+    a swing bar's other side doesn't count), agreed with both but where one bar is both swings and on a fifth wave level with the
+    third. The two must say the same of a bar: every level right, and none missing."""
 
     def __init__(self, b):
         self.b, n = b, len(b)
