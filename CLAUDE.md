@@ -84,6 +84,14 @@ Bitfunded rewrote its Terms on 2026-12-08 (read 2026-12-24): every older clause 
   renders `/sources`; `figures.json` holds the canonical figures and where each is read from; `claim_check.py`, run by
   `verify_claims.py`, fails on a public number with no tier and source, a claim word with no citation, or a page that
   disagrees with `figures.json` (challenge-proof audit, 2026-09-26; exceptions in `claim_allow.json`, each with why).
+- `backtest/studies/` — the daily studies' research, MEASURED and exploratory (`RESULTS.md`, from `sweep_test.py`,
+  `wave_test.py` and `levels_test.py`), and their level engine, `levels.py`: closed 4h bars in, levels out with the bars that
+  made them. It holds no future bar, so no level can look ahead. On 2026-12-30 the owner checked 20 of its charts and settled
+  six points. Two now differ from the handoff: the Fibonacci leg joins the last swing high and the last swing low, or a higher
+  high or lower low between them, and a finished wave count needs wave 5 past wave 3. A third, the 180-bar limit on order
+  blocks, was added to the handoff and stays. `test_levels.py` (run by `tests.yml`) makes `levels_test.py`'s hunts, bounces and
+  breaks again from it, and holds it to a second reading of every definition: change a definition in both, and that is a new
+  test, not a fix. No page of the site shows the studies; these files can be read in the public repository.
 - `.github/workflows/` — `shadow.yml` is the daily loop (16:20 UTC, commits the diff, only on `RESULT: 0 failed`);
   `tests.yml` runs every page and tool test (`web/test_*`, `backtest/test_shadow2.py`, `phone_check.py`) on every pull
   request and fails on a test file it does not list;
@@ -106,7 +114,7 @@ Bitfunded rewrote its Terms on 2026-12-08 (read 2026-12-24): every older clause 
   `audit.js`'s line, with "Rules read" on its own line (`site.json` `calc_audit`). Only that pull request's merge moves
   the line: `.github/workflows/audit-age.yml` reads main's `audit.json` daily and, past 8 days old, opens an issue naming
   the audit pull requests still open, once per stuck week (W45 and W46 passed and waited unmerged, 2026-11-16).
-- `mcp/` — the troid MCP server. Tools must never place orders or generate signals; the daily studies are a separate, published page.
+- `mcp/` — the troid MCP server. Tools must never place orders or generate signals; the daily studies are a separate page (none is published yet).
 - troid Pro's waitlist (`web/templates/pro.html` → `web/pro/waitlist.html`, `web/api/pro/waitlist.js`), published since
   gate 0 cleared (Vercel Pro, 2026-09-28): served at /pro only with `TROID_WAITLIST=on` and its key in Vercel, and
   `site.json` `pro_waitlist` adds the FAQ's "Will troid charge?", the Terms' waitlist paragraph, /pro to the sitemap and
