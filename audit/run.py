@@ -580,7 +580,7 @@ def compare(exp, got, L):
     if target_none(exp["target"], entry, L) and M.num(x.get("side", 1)) < 0:
         tR, most = M.num(x.get("targetR")), entry / exp["dist"]
         got_most = parse(tn[0]["most"], L.num) if tn else None
-        if len(tn) != 1 or rawnum(tn[0]["r"], L.num) != tR or got_most is None or not most * (1 - 2e-6) <= got_most <= min(most + 0.01, tR) + 1e-9:
+        if len(tn) != 1 or parse(tn[0]["r"], L.num) != tR or got_most is None or not most * (1 - 2e-6) <= got_most <= min(most + 0.01, tR) + 1e-9:
             bad.append(("note: n_target_none", f"{fmt_x(tR)}R · less than {fmt_x(most)}R", " | ".join(notes)[:160]))
     elif tn:
         bad.append(("note: n_target_none", "absent: a price reaches this target, or it isn't a short's", "shown"))

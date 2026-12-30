@@ -245,8 +245,8 @@ a short from 0.5 with a stop at 0.9 had a target of −0.30.
   readout's stop (index.js.s_tgt) and in the stop's glossary live line.
 - target ≤ E · 1e-7: no price is zero or less. index.js.v_target_none = "none above zero" in place of the figure in those
   three places and, on a short, the note index.js.n_target_none = "this target can’t be reached: {r}R below the entry is at
-  or under zero, and no price is — with this stop a short can gain less than {most}R, before fees" ({r} = tR, {most} = E ÷
-  dist, rounded up to two decimals, or to as many as tR has where that is more, so it is never above tR). A long comes
+  or under zero, and no price is — with this stop a short can gain less than {most}R, before fees" ({r} = tR and {most} = E ÷
+  dist, both in the page's number format; {most} rounded up to two decimals, or to as many as tR has where that is more, so it is never above tR). A long comes
   there only on a target R below zero, and gets no note.
 - dist and fu, wherever they are shown: to six decimals, as before; to more, found the same way, where six move the figure
   by more than a thousandth of itself.

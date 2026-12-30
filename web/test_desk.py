@@ -896,6 +896,8 @@ def main():
         r = desk(side="1", entry="77872", stop="74814", targetR=-40)
         ok("a long whose own target R is under zero: the words, never a price under zero, and no note on what a short can gain",
            r["rows"][E(TG)][1] == NONE0 and not any(x.startswith(words) for x in r["notes"]), (r["rows"][E(TG)], r["notes"]))
+        r = desk(side="1", entry="77872", stop="74814", targetR="1e304")
+        ok("a target too large to hold stops nothing: the rest of the result is this trade's", not errs and r["rows"][E(TG)][1] == "∞" and r["rows"][E(DIST)][1] == "3,058 (3.93%)", (errs, r["rows"][E(TG)]))
         r = desk(side="1", entry="0.00001234", stop="0.0000123", targetR=2, lev=1)
         how = pg.evaluate(MORE)["how"]
         ok("a trade cut to its margin on such a coin: the explainer works it out from the whole entry",
@@ -925,6 +927,10 @@ def main():
         wrong = [(g, d[0]) for g, d in zip(grid, mine) if d[0] != NONE0 and (float((d[0] or "nan").replace(",", "")) - float(g[1])) * (1 if g[0] == "long" else -1) <= 0]
         ok("  and none of them is at the entry or on the losing side of it", not wrong, (len(wrong), wrong[:3]))
         ok("no page error on a cheap coin", not errs, errs)
+        ctx.close()
+        ctx, pg, errs = page(locale="de-DE")                          # figures are written as the visitor's browser writes them
+        r = desk(side="-1", entry="0.5", stop="0.9", targetR=2.5)
+        ok("a browser that writes decimals with a comma: the note's two Rs are written the same way", [x for x in r["notes"] if x.startswith(words)] == [NOTE.format(r="2,5", most="1,25")], r["notes"])
         ctx.close()
         ctx, pg, errs = page(w=375, is_mobile=True, has_touch=True)
         OPEN, wide = "()=>{for(const d of document.querySelectorAll('#desk details'))d.open=true;return [document.scrollingElement.scrollWidth,innerWidth]}", []

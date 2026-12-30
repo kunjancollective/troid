@@ -683,7 +683,7 @@ function n4(x){return tl(x,{maximumFractionDigits:6})}
    and more while it still moves x further. ask troid's size_trade and the MCP server's round the same way (`priced`), so the three give one target, which
    web/test_desk.py checks. Until 2026-12-29 the desk wrote every target to cents: a long from 0.0821 with a stop at 0.0815 had a 2R target of 0.08, under
    its own entry, for 0.0833; and from 0.00001234 a stop distance and a fee per unit of 0 */
-function decs(x){var a=Math.abs(x).toExponential(11).split("e");return Math.max(0,a[0].replace(/0+$/,"").length-2-a[1])}   // to 12 digits: 0.08149999999999999 has 4
+function decs(x){var a=Math.abs(x).toExponential(11).split("e");return Math.max(0,a[0].replace(/0+$/,"").length-2-a[1]||0)}   // to 12 digits: 0.08149999999999999 has 4. One too large to hold: 0
 function rnd(x,d){var p=+("1e"+d);return Math.round(x*p)/p}
 function places(x,d,far,entry,stop){
   far*=1+1e-6;                       // moved by exactly far is close enough, whatever the arithmetic adds
@@ -932,7 +932,7 @@ function compute(rng){
   steps.push([T.st_left,T.f_left,String(left)]);
   steps.push([T.st_target,F(side>0?T.f_target_long:T.f_target_short,{r:tR}),tgt]);
   if(aim==null&&side<0){var rp=Math.max(2,decs(tR));   // the most it can gain, up to as many decimals as the R given has: never above that R
-    notes.push(F(T.n_target_none,{r:tR,most:tl(Math.ceil(entry/dist*(1-1e-6)*+("1e"+rp))/+("1e"+rp),{maximumFractionDigits:Math.min(20,rp)})}));}
+    notes.push(F(T.n_target_none,{r:tl(tR,{maximumFractionDigits:20}),most:tl(Math.ceil(entry/dist*(1-1e-6)*+("1e"+rp))/+("1e"+rp),{maximumFractionDigits:Math.min(20,rp)})}));}
   if(feeKnown&&fshare>15)notes.push(F(T.n_fees_high,{pct:fx(fshare,0)}));
   if(reduced)notes.push(cut?F(T.n_cut_margin,{from:$(intended),to:$(risk),bind:bind,loss:$(loss)}):F(T.n_cut,{from:$(intended),to:$(risk),bind:bind}));
   notes.push(F(T.n_left,{n:term("left",String(left)),bind:bind}));
