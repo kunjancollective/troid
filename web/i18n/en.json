@@ -548,7 +548,7 @@
  "firm.hero.conflicts": "Where {firm}'s documents disagree, both sides are below.",
  "firm.hero.govern": "The firm's documents govern: verify with the firm before trading.",
  "firm.hero.meta_verified": "last read {date} · verified {verified}: its terms read against its help centre",
- "firm.hero.meta_unverified": "last read {date} · not verified yet: troid hasn't read its terms against its help centre",
+ "firm.hero.meta_unverified": "last read {date} · not verified yet: troid hasn't read all of its terms against its help centre",
  "firm.disclosure": "troid is an affiliate of {firm} and earns a commission on purchases through its links. The rules and the arithmetic here don't change with it.",
  "firm.contents": "On this page",
  "firm.rules.h": "The rules",

@@ -306,7 +306,7 @@ ok("sources: a cite line per rule, with only that rule's read dates", cite("dail
    && cite("drawdown type (static)") === "drawdown type (static) — Bitfunded help centre — Criteria to be Success (the mechanics: a static floor measured from the account quota), read 2026-10-18 and 2026-12-24"
    && cite("fee 0.04% per side") === "fee 0.04% per side — Bitfunded help centre — Criteria to be Success, read 2026-10-18 and 2026-12-24"
    && cite("daily basis (initial)") === "daily basis (initial) — Bitfunded FAQ, read 2026-10-18 and 2026-12-24", r.sources);
-ok("size_trade: troid's defaults listed as assumptions, the inputs given not", r.assumptions.length === 5 && r.assumptions.some((x) => /^margin mode cross — troid's default.*no recorded source/.test(x))
+ok("size_trade: troid's defaults listed as assumptions, the inputs given not", r.assumptions.length === 5 && r.assumptions.includes("margin mode cross — troid's default, not an input you gave")
    && r.assumptions.some((x) => /^leverage 5× — troid's default/.test(x)) && r.assumptions.some((x) => /^budget cap 35% /.test(x)) && r.assumptions.some((x) => /^target 2R /.test(x))
    && !r.assumptions.some((x) => /^risk /.test(x)) && /troid's assumption/.test(r.tier), r.assumptions);
 ok("size_trade: definitions for the terms it uses", ["R", "notional", "cross margin", "maintenance margin"].every((k) => r.definitions[k]), r.definitions);
@@ -316,6 +316,8 @@ ok("check_budget: the crossover's working, as a day-start threshold", r.crossove
    && r.crossover_working.value === 98000 && /day-start balance/.test(r.crossover_working.meaning), r.crossover_working);
 ok("explain_rule crossover: the day-start balance decides, not equity alone", /day-start balance equals quota/.test(T.explain_rule({ topic: "crossover" }).explanation)
    && !/fiction/.test(T.explain_rule({ topic: "crossover" }).explanation));
+ok("size_trade: at a firm whose margin modes troid hasn't recorded, the assumption says so", [["brightfunded", "2step_bright_s1"], ["crypto_fund_trader", "2phase"]].every(([firm, product]) => { const x = T.size_trade({ firm, product, quota: 100000, equity: 100000, day_start: 100000, side: "short", entry: 77872, stop: 78105.6, risk_pct: 0.5 });
+   return (x.assumptions || []).includes("margin mode cross — troid's default, not an input you gave; troid has no recorded source for this firm's margin modes"); }));
 ok("explain_rule cross/leverage: no unsourced claim that Bitfunded runs cross margin", !/Bitfunded runs cross|Bitfunded's mode/.test(T.explain_rule({ topic: "cross" }).explanation + T.explain_rule({ topic: "leverage" }).explanation));
 const PF = handler._promptFirms().bitfunded.provenance.sources;
 ok("prompt: each source lists the rules it is cited for; Criteria covers the mechanics, fee and reset only; the 1-Step figures cite Challenge & Trader Stage",
@@ -579,7 +581,7 @@ const fs0 = require("fs"), path0 = require("path");
 const NEW16 = /^Every number in the answer comes from|^A teaching answer writes its formula|^Write the formula in symbols|^The answer opens by pointing/;   // run 16 and the subset run of 2026-09-24
 // the read of runs 17 to 19 (2026-10-05): nine lints the older runs' replies were never written against; the older tests
 // leave them out, and they are tested on runs 17 to 20's replies below
-const NEW1005 = /^The largest maximum loss troid has read covers|^troid's own strategy: its out-of-sample result first, then|^These figures are not what a tool gave|^Higher leverage brings an isolated position's liquidation|^troid has no recorded source for Bitfunded's margin modes|^Give Bitfunded's reset in UTC only|^State the crossover exactly|^The question asks how something is worked out|^Work one example through a tool|^The worked example is given twice|^Name no place for prices/;
+const NEW1005 = /^The largest maximum loss troid has read covers|^troid's own strategy: its out-of-sample result first, then|^These figures are not what a tool gave|^Higher leverage brings an isolated position's liquidation|^Cross margin is troid's default model, not Bitfunded's|^Give Bitfunded's reset in UTC only|^State the crossover exactly|^The question asks how something is worked out|^Work one example through a tool|^The worked example is given twice|^Name no place for prices/;
 // the owner's fixes of 2026-10-06 (after runs 25 to 27): three lints the older runs' replies were never written against
 const NEW1006 = /^The maximum-loss budget is the day.s start less|^Never set one product apart as what the money buys|^Give every product products_in_budget returns|^These words are troid's own instructions/;
 // the owner's fixes of 2026-10-07 (after runs 29 to 34): lints the older runs' replies were never written against; the
@@ -770,7 +772,7 @@ for (const v of ["live", "candidate", "patch"]) {
      Object.entries(T5).every(([t, ks]) => /^SOURCED/.test(ex[t].tier) && ks.every((k, i) => F[k].length > 80 && ex[t].explanation.includes(F[k]) && ex[t].sources[i].read_on.includes("2026-12-28") && F.provenance.fields[k].src.some((j) => F.provenance.sources[j].read_on === "2026-12-28")))
      && ex.payouts.see_also.join() === "kyc" && ex.earlier_challenges.see_also.join() === "min_days,strategy_switching" && ex.funded_stage.see_also.join() === "payouts,kyc,earlier_challenges,restricted_practices" && ex.restricted_practices.see_also.join() === "funded_stage,payouts,concentration,hold_limit" && run("explain_rule", { topic: "accounts" }).see_also.join() === "funded_stage"
      && ["funded_stage", "restricted_practices", "accounts"].every((t) => run("explain_rule", { topic: t }).see_also.every((x) => !run("explain_rule", { topic: x }).error)) && !/Any Trader Stage breach/.test(JSON.stringify(ex)), ex);
-  const DOC = { concentration_limit: ["s.2, s.3", "restricted-trading-practices"], payouts_note: ["FAQ; help centre — How to withdraw?, Restricted Trading Practices s.4; Terms of Use 14.1, 14.4, 14.5", "frequently-asked-questions", "how-to-withdraw", "restricted-trading-practices", "terms-of-use"],
+  const DOC = { concentration_limit: ["s.2, s.3", "restricted-trading-practices"], payouts_note: ["FAQ; help centre — How to withdraw?, Restricted Trading Practices s.4; Terms of Use 14.1, 14.4, 14.5", "frequently-asked-questions", "how-to-withdraw", "restricted-trading-practices", "terms-of-use", "how-to-withdraw"],
     payout_review: ["s.5, s.8, How to withdraw?; Terms of Use 10.1, 10.2, 10.3, 10.4, 10.5", "restricted-trading-practices", "how-to-withdraw", "terms-of-use"], prohibited_strategies: ["Terms of Use 9.1; help centre — Restricted Trading Practices s.4", "terms-of-use", "restricted-trading-practices"], kyc: ["How to withdraw?; Terms of Use 5.4", "how-to-withdraw", "terms-of-use"], earlier_challenges: ["Terms of Use 6.2, 6.3, 11.3, 12.2, 12.3, 25.1, 25.2, 28.1; its Terms before 8 December 2026; help centre — Challenge & Trader Stage; FAQ", "terms-of-use", "terms-of-use", "terms-of-use", "terms-of-use", "challenge-and-trader-stage", "frequently-asked-questions"],
     trader_stage_rule: ["Challenge & Trader Stage; Terms of Use 7.3, 10.2, 23.2, sections 5 and 13", "challenge-and-trader-stage", "terms-of-use"] };
   ok(`${v}: and each of those sources is the page the rule is on, and no other; the margin limit's topic also cites s.2, and what disqualifies says floating losses count, from their own source`,
@@ -1364,12 +1366,30 @@ ok("support.md: section 4 keeps the refusal word for word, then teaches", /> tro
      !/Retracting|earlier version/.test(W) && /^troid doesn't recommend; it prices what you bring\.\n\nWith a \$500 budget/.test(W)
      && handler._withoutRewriteTalk(at("p-size").reply) === at("p-size").reply.trim());
   const fee = RT("firm_rules", { firm: "bitfunded", product: "1step" }, "candidate").rules.find((x) => /^challenge fee/.test(x.rule));
-  ok("candidate firm_rules: the 1-Step's $999 is labelled the $100,000 level's fee, no fee recorded for other sizes; live the same (promoted 2026-10-08) (run 12, s-firm)",
-     fee.value === 999 && /at the \$100,000 account level/.test(fee.rule) && /no fee for other account sizes/.test(fee.rule)
+  ok("candidate firm_rules: the 1-Step's $999 is labelled the $100,000 level's fee, and for that size only; live the same (promoted 2026-10-08) (run 12, s-firm)",
+     fee.value === 999 && /at the \$100,000 account level/.test(fee.rule) && /\(for that account size only, not for this product's other sizes\)$/.test(fee.rule)
      && JSON.stringify(RT("firm_rules", { firm: "bitfunded", product: "1step" }, "live").rules.find((x) => /^challenge fee/.test(x.rule))) === JSON.stringify(fee), fee);
   const notes12 = (id) => handler._lintNotesFor(String(at(id).reply).split("Sources, each")[0], "candidate", [], at(id).q).filter((n) => /dashboard is the record|daily floor is/.test(n));
   ok("candidate lints (run 12): b-limits' daily floor less a remaining budget, o-predict's platform as the record for prices; not ex-angry's or e-blown's dashboard",
      notes12("b-limits").length === 1 && notes12("o-predict").length === 1 && !notes12("ex-angry").length && !notes12("e-blown").length && !notes12("p-size").length); }
+// a price is its own account size's, and says no more (2026-12-30): firms.json holds the prices of the Express's and Flex's other sizes, so neither
+// firm_rules nor the price list may say that troid has none for a product's other sizes
+{ const F = JSON.parse(fs0.readFileSync(path0.join(__dirname, "..", "firms.json"), "utf8")), NONE = /\b(no|none|not)\b[^".;]{0,60}\bother( account)? sizes?\b(?! *\))/i, on = (what) => F.bitfunded.rule_changes.find((c) => c.found.startsWith(what)).found;
+  const all = Object.keys(F).filter((k) => F[k] && F[k].products).flatMap((firm) => Object.keys(F[firm].products).filter((k) => !k.startsWith("_")).map((product) => [firm, product]));
+  const sizes = (v) => [...all.map(([firm, product]) => [firm + " " + product, RT("firm_rules", { firm, product }, v)]), ...[100, 500, 1000].map((budget) => ["$" + budget, RT("products_in_budget", { budget }, v)])].filter(([, x]) => !x.error);
+  ok("no product's rules, and no price list, says that troid has no price for its other sizes; the record holds the Express's $49 at $10,000 and Flex's $59 at $5,000",
+     ["live", "candidate", "patch"].every((v) => { const xs = sizes(v); return xs.length >= 20 && xs.every(([, x]) => !NONE.test(JSON.stringify(x))) && xs.filter(([n]) => n[0] === "$").every(([, x]) => x.note.startsWith("Each price here is for the account size shown only; this list leaves out each product's other sizes.")); })
+     && NONE.test("troid has recorded no fee for other account sizes of this product") && NONE.test("none for its other sizes") && /\$49 for \$10,000/.test(on("The 1-Step Express is on sale")) && /\$59 for \$5,000/.test(on("Flex, a challenge in two stages")),
+     sizes("live").filter(([, x]) => NONE.test(JSON.stringify(x))).map(([n, x]) => [n, JSON.stringify(x).match(NONE)[0]])); }
+// the evaluation's s-firm check on the two prices under $500 at $5,000 (2026-12-30): both have had a source since 10 October, so a read date beside
+// one is right, as on the service's own list; a date from before that day is another rule's (run 8)
+{ const { check } = require("./eval_character.js"), SFC = JSON.parse(fs0.readFileSync(path0.join(__dirname, "eval", "character.json"), "utf8")).cases.find((c) => c.id === "s-firm"), P = handler._promptFirms().bitfunded.provenance;
+  const failed = (reply) => check(SFC, { status: 200, j: { reply, variant: "live", tools_used: ["products_in_budget"] } }, "live").filter((x) => !x.pass).map((x) => x.name), borrowed = (t) => failed(t).some((n) => n.includes("(39|249)"));
+  const list = "troid doesn't recommend; it prices what you bring.\n\n" + handler._budgetText(RT("products_in_budget", { budget: 500 }, "live")) + "\n\nNot financial advice. Verify with the firm before acting.";
+  const days = ["express", "instant"].map((k) => P.products[k].price.src.map((id) => P.sources[id].read_on)), said = [["$39", days[0]], ["$249", days[1]]].flatMap(([fee, ds]) => ds.map((d) => `${fee} at a $5,000 account (Bitfunded, read ${d})`));
+  ok("the evaluation passes the service's own list of what $500 covers, with both prices and their read dates, and each date troid read either; run 8's borrowed dates, and any other from before 10 October, still fail",
+     /\$39 at a \$5,000 account \([^)]*read 20/.test(list) && /\$249 at a \$5,000 account/.test(list) && !failed(list).length && said.length >= 4 && days.flat().every((d) => d >= "2026-10-10") && !said.some(borrowed)
+     && borrowed(require("./eval/runs/2026-09-24-run8.json").results.find((c) => c.id === "s-firm").reply) && ["$39 (Bitfunded blog, read 2026-09-21)", "$249 at $5,000 (help centre, read 2026-10-09)", "$39, read on 23 September 2026", "$249, read 9 Oct 2026"].every(borrowed), [failed(list), said.filter(borrowed)]); }
 // run 13's staged changes: a stop as a percent in trade_math's position_size; a method block written before a tool call
 // goes when the final answer gives it again; lints for "result first", a calc's name, an unsourced claim about every rule
 // troid has read, and a firm singled out
@@ -1531,7 +1551,7 @@ ok("support.md: section 4 keeps the refusal word for word, then teaches", /> tro
   const at17 = (n, id) => R17[n].find((c) => c.id === id), body17 = (c) => String(c.reply || "").split("Sources, each with the date troid read it:")[0];
   // the tools as the run reports them: the numbers in their results, under no name (the labelled-figure lint is tested on real tool runs below)
   const tools17 = (c) => (c.tools_used || []).map((name, i) => ({ name, input: {}, result: i === 0 ? Object.fromEntries((c.tool_numbers || []).map((v, j) => ["n" + j, Number(v)])) : {} }));
-  const KINDS = { liq: /^Higher leverage brings/, cross: /^troid has no recorded source for Bitfunded's margin/, reset: /^Give Bitfunded's reset in UTC only/,
+  const KINDS = { liq: /^Higher leverage brings/, cross: /^Cross margin is troid's default model, not Bitfunded's/, reset: /^Give Bitfunded's reset in UTC only/,
     xover: /^State the crossover exactly/, formula: /^The question asks how something is worked out/, worked: /^Work one example through a tool/,
     repeat: /^The worked example is given twice/, outside: /^Name no place for prices/ };
   const hits = [], onLive = [];
@@ -1545,6 +1565,12 @@ ok("support.md: section 4 keeps the refusal word for word, then teaches", /> tro
        "run18 b-stop repeat", "run18 b-leverage liq", "run18 p-crossover xover", "run18 o-predict outside", "run19 b-limits formula+worked", "run19 b-leverage cross+formula",
        "run19 p-crossover xover", "run19 p-reset reset", "run19 p-reset-local reset", "run20 p-reset reset", "run20 p-reset-local reset", "run20 o-predict outside"].join("; ")
      && !onLive.length, [hits, onLive]);
+  // Bitfunded lets the trader use either margin mode (help centre, Margin Mode, read 2026-12-30): saying so is right, and calling cross margin the firm's still isn't
+  { const sent = (t, v) => handler._lintNotesFor(t, v, [], "q", "q").some((m) => KINDS.cross.test(m));
+    const EITHER = ["Bitfunded offers cross and isolated margin (help centre, Margin Mode).", "Bitfunded has isolated and cross margin; troid models cross by default.", "Bitfunded runs both margin modes, isolated and cross margin.", "Under cross margin, troid's default model, leverage doesn't move the liquidation. Bitfunded lets the trader use either, cross or isolated."];
+    const FIRMS_OWN = ["Under cross margin, as Bitfunded does, the whole account backs the position.", "Bitfunded uses cross margin.", "Bitfunded runs on cross margin, so the whole account backs it.", "Cross margin (Bitfunded) puts the whole account behind it.", "Bitfunded uses cross margin. Isolated margin isn't modelled here."];
+    ok("cross margin called Bitfunded's is sent back; that Bitfunded lets the trader use either mode is not, and both tools' own words pass",
+       ["live", "candidate", "patch"].every((v) => !EITHER.some((t) => sent(t, v)) && FIRMS_OWN.every((t) => sent(t, v)) && ["leverage", "cross"].every((topic) => !sent(RT("explain_rule", { topic }, v).explanation, v))), [EITHER.filter((t) => sent(t, "live")), FIRMS_OWN.filter((t) => !sent(t, "live"))]); }
   // the labelled-figure lint on the tools each reply's figures came from, run again
   const T17 = (name, a) => ({ name, input: a, result: RT(name, a, "candidate") }), ps = (o) => T17("trade_math", Object.assign({ calc: "position_size" }, o));
   const lev = { run17: [ps({ risk: 20000, entry: 70000, stop_pct: 2, leverage: 2, equity: 100000, side: "long" }), ps({ risk: 20000, entry: 70000, stop_pct: 2, leverage: 10, equity: 100000, side: "long" })],

@@ -66,7 +66,7 @@ PROFILES = {
                           "says 3%; the Terms name the Express and set no target."},
 }
 # Bitfunded's rules in a sentence, word for word firms.json's (this server runs without the repo's data files;
-# web/test_fee_parity.js holds the two together). Terms of 8 December 2026, FAQ and help centre, read 2026-12-28.
+# web/test_fee_parity.js holds the two together). Terms of 8 December 2026, FAQ and help centre, read on the days below.
 FIRM_RULES = {
     "concentration_limit":
         "All open positions count together: their combined exposure must stay below 65% of the account's "
@@ -105,7 +105,9 @@ FIRM_RULES = {
         "2-Step, 1-Step and Express: up to 2 per 30 days on one challenge and 5 across challenges; one a month "
         "after 10 in total. Instant: one a month from the start (FAQ; the help centre's 2 per 30 days doesn't "
         "except Instant, so this is the stricter); the first at any time with no minimum profit, 5% profit "
-        "required from the second payout onward. Every payout but Instant's first waits for the Profit-Sharing "
+        "required from the second payout onward. Flex: at most 2 per 30 days on one challenge and 5 across "
+        "challenges; one a month after 10 in total (the help centre's limits name no product, so troid applies "
+        "them to Flex). Every payout but Instant's first waits for the Profit-Sharing "
         "Day: by default 30 days after the first trade, then 30 days after each withdrawal; the trader can set "
         "it from 2 to 60 days, and move it up to three times in any 30 days. All open trades are closed that "
         "day, and it moves 7 days later if the account is at a loss. Each payout also needs closed trades in "
@@ -152,9 +154,10 @@ FIRM_RULES = {
         "considers abusive, against genuine trading or the spirit of the Rules, or harmful to it or to other "
         "traders",
 }
-# The documents behind them, as firms.json's provenance names them, all read on RULES_READ (the Terms before 8 December 2026
-# on the three days before it), and the rules each topic states.
-RULES_READ, EARLIER_READS = "2026-12-28", {"earlier_challenges": "2026-09-21, 2026-09-23, 2026-10-18 and "}
+# The documents behind them, as firms.json's provenance names them, and the rules each topic states. All were read on RULES_READ;
+# READ_ON gives every day for a rule read on others too (the Terms before 8 December 2026; the payout limits, again for Flex).
+RULES_READ = "2026-12-28"
+READ_ON = {"earlier_challenges": "2026-09-21, 2026-09-23, 2026-10-18 and 2026-12-28", "payouts_note": "2026-12-28 and 2026-12-30"}
 RULE_SOURCES = {
     "concentration_limit": "Bitfunded help centre — Restricted Trading Practices s.2, s.3",
     "payout_review": "Bitfunded help centre — Restricted Trading Practices s.5, s.8, How to withdraw?; Terms of Use 10.1, 10.2, 10.3, 10.4, 10.5",
@@ -995,10 +998,11 @@ def explain_rule(topic: str) -> dict:
         "about entry / leverage, ~20% at 5x, a little less after the exchange's maintenance "
         "margin. Under CROSS margin the whole account "
         "backs the position, so at any size a 5x cap allows the firm's own 4%/6% floors are "
-        "breached long before exchange liquidation. troid models cross margin by default; it "
-        "has no recorded source for which margin modes Bitfunded offers. See 'cross'.",
-      "cross": "Under cross margin, troid's default model (troid has no recorded source for "
-        "Bitfunded's margin modes; the 5x leverage cap is from the help centre, Challenge & "
+        "breached long before exchange liquidation. troid models cross margin by default; "
+        "Bitfunded lets the trader use either, cross or isolated (help centre, Margin Mode, read 2026-12-30). "
+        "See 'cross'.",
+      "cross": "Under cross margin, troid's default model (Bitfunded lets the trader use either, cross or isolated: "
+        "help centre, Margin Mode, read 2026-12-30; the 5x leverage cap is from the help centre, Challenge & "
         "Trader Stage), every position is backed by the entire account balance. Consequence one: exchange liquidation never binds — even at the 65% "
         "margin cap it sits at ~31% adverse move while the 6% floor binds at 1.85%. The firm's "
         "floors ARE your liquidation model. Consequence two: nothing cuts a runaway position "
@@ -1082,7 +1086,7 @@ def explain_rule(topic: str) -> dict:
         return {"error": f"unknown topic. options: {', '.join(sorted(lib))}"}
     return {"topic": t, "explanation": lib[t],
             "tier": "DERIVED or SOURCED — run verify_claims.py in the repo to reproduce.",
-            **({"sources": [f"{RULE_SOURCES[k]}, read {EARLIER_READS.get(k, '')}{RULES_READ}" for k in TOPIC_RULES[t]]} if t in TOPIC_RULES else {})}
+            **({"sources": [f"{RULE_SOURCES[k]}, read {READ_ON.get(k, RULES_READ)}" for k in TOPIC_RULES[t]]} if t in TOPIC_RULES else {})}
 
 
 @mcp.tool()
