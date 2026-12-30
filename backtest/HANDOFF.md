@@ -80,8 +80,10 @@ python gen_compare.py                                         # render web/publi
 ```
 `.github/workflows/shadow.yml` runs exactly this at 16:20 UTC daily and commits the diff.
 The history is frozen on purpose: `btc_4h.csv` is the sample the journal was built on, from
-api.binance.us (api.binance.com refuses GitHub's runners with a 451). Exchange feeds differ
-on every bar, and re-fetching history on a different feed rewrote the past once. Only bars
+api.binance.us, and so is every live bar: `fetch_binance.py` asks it alone, and `stitch_bars.py`
+and `forward.py` stop a run whose bars name any other feed. Exchange feeds differ on every bar:
+re-fetching history on a different feed rewrote the past once, and four runs from 2026-10-13 to
+2026-12-26 read api.binance.com, which refuses GitHub's runners (451) only most of the time. Only bars
 after the frozen end come from the live feed, and `journal.csv` flags any trade that held
 through a forward-filled bar (`filled_bars`).
 The stdout summary is the raw material for the daily worked-example post. The journal is
@@ -179,7 +181,7 @@ python fetch_binance.py BTCUSDT 2021-01-01 data/BTCUSDT_4h.csv
 python fetch_binance.py ETHUSDT 2021-01-01 data/ETHUSDT_4h.csv
 ```
 Sanity-check bar count (~12,400 for BTC from 2021), the gap-fill count, and that the last
-bar is complete. If api.binance.com is geo-blocked the script falls back to binance.us.
+bar is complete. The script asks api.binance.us alone.
 
 ### 2. Re-run the ablation on the full set
 `engine_v2.py` main runs A (v1) → B (+regime) → C (+breakout) → D (+ladder) at 0.5% and 1%.

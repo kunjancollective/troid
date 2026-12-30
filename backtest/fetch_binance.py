@@ -4,15 +4,16 @@
   python fetch_binance.py BTCUSDT 2021-01-01 data/BTCUSDT_4h.csv
 
 Forward-fills any gaps with flat bars so engine.py's regular-step contract holds,
-and prints how many it filled. Tries api.binance.com then api.binance.us; BINANCE_HOSTS
-(comma-separated) pins the hosts, so the cross-section's fetch reads api.binance.us alone and
-can't mix in a second feed if a runner ever reaches api.binance.com.
+and prints how many it filled. Reads api.binance.us, the one feed everything here runs on
+(CLAUDE.md, Feeds). BINANCE_HOSTS (comma-separated) names other hosts, tried in order; the
+workflows set it to api.binance.us too. Until 2026-12-30 this tried api.binance.com first. It
+refuses GitHub's runners most of the time, not always: four runs of the ledger read it.
 NOT tested from the sandbox that wrote it (no egress there) — run it in Claude Code.
 """
 import os, sys, json, time, csv, datetime as dt, urllib.request, urllib.error
 
 STEP = 14400
-HOSTS = os.environ.get("BINANCE_HOSTS", "https://api.binance.com,https://api.binance.us").split(",")
+HOSTS = os.environ.get("BINANCE_HOSTS", "https://api.binance.us").split(",")
 
 def get(host, params):
     q = "&".join(f"{k}={v}" for k, v in params.items())

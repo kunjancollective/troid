@@ -246,7 +246,10 @@ clustered by entry day) neither of its hypotheses survived: pooled -0.016R, CI [
 
 ## Feeds
 
-api.binance.com refuses GitHub's runners (451). Everything runs on api.binance.us, one feed
-end to end: the ledger, the desk's live price and the still row under every page's header (`web/api/ticker.js`). The moving
+Everything runs on api.binance.us, one feed end to end: the ledger, the desk's live price and the still row under every
+page's header (`web/api/ticker.js`). api.binance.com refuses GitHub's runners (451) most of the time, not always: four runs
+of the ledger read it between 2026-10-13 and 2026-12-26 and logged four trades. So `fetch_binance.py` asks api.binance.us
+alone, the workflows pin it (`BINANCE_HOSTS`), and `stitch_bars.py` and `forward.py` stop a run whose bars name any other
+feed (`backtest/test_one_feed.py`). The moving
 tape above it is TradingView's widget, its quotes in TradingView's frame: troid displays it, never reads or reuses it.
 Exchange feeds differ on every bar; never mix them, never re-fetch history.

@@ -58,7 +58,7 @@ jobs:
       - name: Every test
         shell: bash
         run: |
-          PY="backtest/test_shadow2.py backtest/phone_check.py backtest/studies/test_levels.py
+          PY="backtest/test_shadow2.py backtest/test_one_feed.py backtest/phone_check.py backtest/studies/test_levels.py
               web/test_audit_line.py web/test_calendar_fetch.py web/test_calendar_page.py web/test_chat_page.py
               web/test_risk.py
               web/test_compare_static.py web/test_desk.py web/test_desk_aff.py web/test_desk_links.py
