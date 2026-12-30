@@ -317,6 +317,11 @@ ceil(budget ÷ risk) − 1, the losses that leave equity above the floor; a long
 liquidation at 100% or more reads "none above zero" and sorts last among the breakers. Both
 reference cases were re-checked against risk.py that day.
 
+Since 2026-12-29 a trade's target is rounded by one rule, written in four places: `places()` in
+`web/templates/index.html`, `priced()` in `scripts/risk.py` and `web/api/troid.js`, `_priced()` in `mcp/server.py`.
+Change all four together: `web/test_desk.py` and `web/test_risk.py` hold the desk's target and the script's
+to ask troid's, and `web/test_fee_parity.js` holds the MCP server's to it.
+
 Not every change of that audit is in the port. One is the desk's alone: when the margin at
 the risk-based size is more than equity, the desk cuts the size to equity × leverage ÷ entry
 and returns REDUCE (audit F1); risk.py returns BLOCK ("Margin … exceeds equity"), and the
