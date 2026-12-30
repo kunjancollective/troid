@@ -1,9 +1,10 @@
 """Where troid hides its affiliate links (geo.json; launch handoff 5.3, the owner's decision, 2026-10-03).
 
-A firm's link is hidden in a country on any of geo.json's three lists: that firm's own terms (firm_terms, which must
+A firm's link is hidden in a country on any of geo.json's three lists: that firm's own documents (firm_terms, which must
 match firms.json availability.excluded), the comprehensive embargoes and the local-law list (both for every firm). A
-country troid didn't read in a firm's terms (availability.not_from_terms) and a platform-only exclusion
-(availability.platform) never hide a link.
+firm's own documents are its terms and its help centre; where only one of them lists a country, the stricter counts (the
+owner, 2026-12-29: BrightFunded's help centre lists Pakistan, its Terms don't). A country troid didn't read in either
+(availability.not_from_terms) and a platform-only exclusion (availability.platform) never hide a link.
 
 Every page carrying a link marks it data-geo="<firm>", with the message beside it marked data-geo-no="<firm>". finish()
 (site_build.py) adds head() to any such page: a rule that hides both until web/public/geo.js has asked /api/where for
@@ -32,8 +33,10 @@ def check():
     for k, f in firms.items():
         a = f["availability"]
         assert sorted(ft[k]) == sorted(a.get("excluded") or []), f"{k}: geo.json {ft[k]} != firms.json excluded {a.get('excluded')}"
-        for cc in list(a.get("not_from_terms") or {}) + [c for v in (a.get("platform") or {}).values() for c in v]:
-            assert cc not in ft[k] or cc in (a.get("excluded") or []), f"{k}: {cc} is not from the firm's terms"
+        own = set(a.get("excluded") or [])
+        both, missed = own & set(a.get("not_from_terms") or {}), set(a.get("from_help_centre") or {}) - own
+        assert not both, f"{k}: {sorted(both)} excluded, and recorded as not read in the firm's own documents"
+        assert not missed, f"{k}: {sorted(missed)} on its help centre's list and not in availability.excluded"
     codes = set(LISTS["embargo"]["countries"]) | set(LISTS["law"]["countries"]) | {c for v in ft.values() for c in v}
     for cc in codes:
         assert len(cc) == 2 and cc.isupper() and cc in GEO["names"], f"geo.json: {cc!r} is not a named ISO code"

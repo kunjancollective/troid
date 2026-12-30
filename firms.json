@@ -336,7 +336,7 @@
       },
       {
         "date": "2026-12-24",
-        "found": "Terms of Use rewritten, dated 8 December 2026. Every clause number changed. Refund settled: 2-Step only, with the third payout (12.2). Minimum trading days: the old Terms' 5 is gone, and the FAQ says none. The old Terms' 10 open positions and flat 10-day hold are gone; the Rules' 5 positions and 10, 7 and 5 days stand. New: Restricted Jurisdictions (4.2), with no list troid could find; purchased signals, bots and copied trading prohibited (9.1). The old rule against switching strategies between assessment and funded accounts no longer appears. The FAQ now limits payouts to 2 per 30 days on one challenge. Loss limits, targets, fees and leverage are unchanged.",
+        "found": "Terms of Use rewritten, dated 8 December 2026. Every clause number changed. Refund settled for a challenge bought from then on: 2-Step only, with the third payout (12.2). For an earlier one it isn't settled (corrected 2026-12-29). Minimum trading days: the old Terms' 5 is gone, and the FAQ says none. The old Terms' 10 open positions and flat 10-day hold are gone; the Rules' 5 positions and 10, 7 and 5 days stand. New: Restricted Jurisdictions (4.2), with no list troid could find; purchased signals, bots and copied trading prohibited (9.1). The old rule against switching strategies between assessment and funded accounts no longer appears. The FAQ now limits payouts to 2 per 30 days on one challenge. Loss limits, targets, fees and leverage are unchanged.",
         "urls": [
           "https://www.bitfunded.com/terms-of-use/",
           "https://www.bitfunded.com/faq/"
@@ -457,7 +457,8 @@
           "doc": "Bitfunded Terms of Use",
           "url": "https://www.bitfunded.com/terms-of-use/",
           "read_on": "2026-09-21",
-          "doc_dated": null
+          "doc_dated": null,
+          "read_via": "as troid's first accuracy ledger (verify_claims.py) and tools recorded it on 2026-09-21; no copy of the page was kept: 14(d)(v), no marketed strategy, or one from someone else, to pass an evaluation; 6(b), one active account per challenge level without written consent"
         },
         "criteria": {
           "doc": "Bitfunded help centre: Criteria to be Success",
@@ -746,7 +747,7 @@
           "url": "https://www.bitfunded.com/terms-of-use/",
           "read_on": "2026-12-28",
           "doc_dated": "2026-12-08",
-          "read_via": "fetched by Claude for troid's owner on 2026-12-28: 'Last updated: 8 December 2026'. 5.1 'Each individual may hold only one (1) User Profile'; 5.2 (no other person to trade an account, nor one that belongs to another person; none bought for another, or by another for you; none sold or transferred; nor 'devices, IP addresses, payment methods or wallets' shared 'with other Traders for the purpose of operating Accounts'); 5.3 (false information 'is a material breach'); 5.5 (profiles that share them treated 'as linked and controlled by the same person, unless you prove otherwise'); 5.4 'Bitfunded may at any time … ask you to verify your identity, address, age, source of funds and any wallet or payment method'; 7.3 'disqualified automatically if it breaches the daily loss limit or the maximum loss limit … and may be disqualified by Bitfunded for any breach of these Terms or the Rules'; 9.1 (the prohibited practices, (a) to (i)); 10.1 'will review it before granting a Trader Stage account and before paying any Performance Reward'; 10.2 (what else a breach can bring, 'in proportion to the breach'; 'serious or repeated breach, including any breach of Section 5': every account closed, a permanent ban); 10.3 (repayment 'within fourteen (14) days of written demand'); 10.4 'Failure to respond fully within the period requested may be treated as a breach'; 10.5 'one written appeal … within seven (7) days'; 6.2 (parameters 'set out in the Rules applicable at the time of purchase'); 6.3 'Changes do not affect products already purchased except where required for legal, regulatory, security or integrity reasons'; 11.3 'Changes do not affect products already purchased'; 12.3 'These Terms prevail over any earlier version of the Refund and Cancellation Policy'; 13.1 'give Bitfunded at least fifteen (15) days to resolve the matter' before a chargeback; 13.2 'Legitimate causes are limited to genuinely unauthorised use of your payment method or non-delivery of the purchased Account'; 13.3 (one 'in breach of this Section': Bitfunded may 'suspend or close all your Accounts and User Profiles'); 14.1(c) 'completion of identity verification'; 14.4 'to a wallet in the Trader's own name'; 14.5 'After each payout the simulated balance of the account is adjusted as set out in the Rules'; 14.6 'may set maximum Performance Reward amounts … in the Rules'; 23.2 'at any time: (a) immediately, for any breach … for legal, regulatory, sanctions, fraud or security reasons, or where required by a payment partner; or (b) for any other reason on notice', then paying 'any Performance Reward already validly earned' and refunding the fee 'of any Challenge that has not yet been used'; 4.4 'You must not use a VPN, proxy or other tool to conceal your location or to access the Services from a Restricted Jurisdiction'; 25.1 'may amend these Terms and the Rules'; 25.2 'Continued use of the Services after an amendment takes effect constitutes acceptance', and amendments 'do not apply retroactively to completed Performance Rewards'."
+          "read_via": "fetched by Claude for troid's owner on 2026-12-28: 'Last updated: 8 December 2026'. 5.1 'Each individual may hold only one (1) User Profile'; 5.2 (no other person to trade an account, nor one that belongs to another person; none bought for another, or by another for you; none sold or transferred; nor 'devices, IP addresses, payment methods or wallets' shared 'with other Traders for the purpose of operating Accounts'); 5.3 (false information 'is a material breach'); 5.5 (profiles that share them treated 'as linked and controlled by the same person, unless you prove otherwise'); 5.4 'Bitfunded may at any time … ask you to verify your identity, address, age, source of funds and any wallet or payment method'; 7.3 'disqualified automatically if it breaches the daily loss limit or the maximum loss limit … and may be disqualified by Bitfunded for any breach of these Terms or the Rules'; 9.1 (the prohibited practices, (a) to (i)); 10.1 'will review it before granting a Trader Stage account and before paying any Performance Reward'; 10.2 (what else a breach can bring, 'in proportion to the breach'; 'serious or repeated breach, including any breach of Section 5': every account closed, a permanent ban); 10.3 (repayment 'within fourteen (14) days of written demand'); 10.4 'Failure to respond fully within the period requested may be treated as a breach'; 10.5 'one written appeal … within seven (7) days'; 6.2 (parameters 'set out in the Rules applicable at the time of purchase'); 6.3 'Changes do not affect products already purchased except where required for legal, regulatory, security or integrity reasons'; 11.3 'Changes do not affect products already purchased'; 12.2 'For 2-Step Challenges only, the Entry Fee paid for that Challenge will be reimbursed together with the Trader's third successful Performance Reward'; 12.3 'These Terms prevail over any earlier version of the Refund and Cancellation Policy'; 13.1 'give Bitfunded at least fifteen (15) days to resolve the matter' before a chargeback; 13.2 'Legitimate causes are limited to genuinely unauthorised use of your payment method or non-delivery of the purchased Account'; 13.3 (one 'in breach of this Section': Bitfunded may 'suspend or close all your Accounts and User Profiles'); 14.1(c) 'completion of identity verification'; 14.4 'to a wallet in the Trader's own name'; 14.5 'After each payout the simulated balance of the account is adjusted as set out in the Rules'; 14.6 'may set maximum Performance Reward amounts … in the Rules'; 23.2 'at any time: (a) immediately, for any breach … for legal, regulatory, sanctions, fraud or security reasons, or where required by a payment partner; or (b) for any other reason on notice', then paying 'any Performance Reward already validly earned' and refunding the fee 'of any Challenge that has not yet been used'; 4.4 'You must not use a VPN, proxy or other tool to conceal your location or to access the Services from a Restricted Jurisdiction'; 25.1 'may amend these Terms and the Rules'; 25.2 'Continued use of the Services after an amendment takes effect constitutes acceptance', and amendments 'do not apply retroactively to completed Performance Rewards'; 28.1 'These Terms, the Rules, the Privacy Policy and the Refund and Cancellation Policy form the entire agreement'."
         },
         "faq_1228": {
           "doc": "Bitfunded FAQ",
@@ -760,7 +761,7 @@
           "url": "https://bitfunded.gitbook.io/support/introduction/restricted-trading-practices",
           "read_on": "2026-12-28",
           "doc_dated": null,
-          "read_via": "fetched by Claude for troid's owner on 2026-12-28 (sha256 of the page d188efe6671e8a0c): s.3 'The combined exposure of these open positions must also stay within the risk concentration limits described in Section 2: below 65% of the account's available margin for 2-Step and 1-Step Challenges, and below 55% for Instant Funding'; s.2's examples: 'Allocating the majority of account margin into a single trade; including the fees', and 'four positions of 2,000 USDT each' on 10,000, '80% of total account exposure'; s.4 'a minimum of 2 closed trades (3 closed trades for Instant Funding Accounts)', each open 'at least 10 minutes'; s.5 'Repeated trading without an appropriate Stop Loss and/or Take Profit may be classified as excessive risk-taking behavior during payout review'; s.7 'Users must not share their Bitfunded account, trading access, the device used to access or operate the account, or their cryptocurrency wallet with another User or third party'; s.8 'trading activity may be reviewed' before payouts and Trader Stage accounts (the Terms' 10.1 says it will be), and 'a 50% penalty will be applied to the profit withdrawable from the Trader's entitled 80%'. The rest is as read on 2026-12-24."
+          "read_via": "fetched by Claude for troid's owner on 2026-12-28 (sha256 of the page d188efe6671e8a0c): s.3 'The combined exposure of these open positions must also stay within the risk concentration limits described in Section 2: below 65% of the account's available margin for 2-Step and 1-Step Challenges, and below 55% for Instant Funding'; s.2's examples: 'Allocating the majority of account margin into a single trade; including the fees', and 'four positions of 2,000 USDT each' on 10,000, '80% of total account exposure'; s.2's two penalty ladders, step for step as on 2026-12-24; s.4 'a minimum of 2 closed trades (3 closed trades for Instant Funding Accounts)', each open 'at least 10 minutes'; s.5 'Repeated trading without an appropriate Stop Loss and/or Take Profit may be classified as excessive risk-taking behavior during payout review'; s.7 'Users must not share their Bitfunded account, trading access, the device used to access or operate the account, or their cryptocurrency wallet with another User or third party'; s.8 'trading activity may be reviewed' before payouts and Trader Stage accounts (the Terms' 10.1 says it will be), and 'a 50% penalty will be applied to the profit withdrawable from the Trader's entitled 80%'. The rest is as read on 2026-12-24."
         },
         "trader_stage_1228": {
           "doc": "Bitfunded help centre: Challenge & Trader Stage",
@@ -979,9 +980,10 @@
         "concentration_ladder": {
           "src": [
             "rtp_1018",
-            "rtp_1224"
+            "rtp_1224",
+            "rtp_1228"
           ],
-          "section": "Bitfunded help centre \u2014 Restricted Trading Practices, Excessive Risk Concentration ('All In' Trading)"
+          "section": "Bitfunded help centre \u2014 Restricted Trading Practices s.2, Excessive Risk Concentration ('All In' Trading)"
         },
         "concentration_limit": {
           "src": [
@@ -1021,16 +1023,20 @@
           "src": [
             "tou_1228",
             "tou_1018",
-            "tou_0923"
+            "tou_0923",
+            "tou",
+            "trader_stage_1018",
+            "faq_1018"
           ],
-          "section": "Bitfunded Terms of Use 6.2, 6.3, 11.3, 12.3, 25.1, 25.2; its Terms before 8 December 2026",
+          "section": "Bitfunded Terms of Use 6.2, 6.3, 11.3, 12.2, 12.3, 25.1, 25.2, 28.1; its Terms before 8 December 2026; help centre \u2014 Challenge & Trader Stage; FAQ",
           "scope": "firm"
         },
         "prohibited_strategies": {
           "src": [
-            "tou_1228"
+            "tou_1228",
+            "rtp_1228"
           ],
-          "section": "Bitfunded Terms of Use 9.1",
+          "section": "Bitfunded Terms of Use 9.1; help centre \u2014 Restricted Trading Practices s.4",
           "scope": "firm"
         },
         "hold_counted": {
@@ -1751,8 +1757,8 @@
     "concentration_limit": "All open positions count together: their combined exposure must stay below 65% of the account's available margin on a 2-Step or 1-Step, and below 55% on Instant Funding. From there the firm lists payout penalties, in steps from 50% to 70%. The majority of the margin in a single trade, fees included, is one of its examples of excessive concentration.",
     "payout_review": "Bitfunded reviews the trading before it grants a Trader Stage account, which it can refuse over a breach, and before it pays a payout (Terms 10.1, 10.2). A withdrawal marked \"Approved\" still goes to a final review before it is paid (help centre, How to withdraw?). During a review Bitfunded may ask for explanations or documents, and not answering in full and in time can count as a breach (Terms 10.4). Repeated trading without a stop loss or take profit may be classed as excessive risk-taking (Restricted Trading Practices s.5). A restricted practice found at a payout review brings a 50% penalty on the profit the trader could withdraw, and the margin penalties can apply as well; repeated violations can bring further limits on the account or its payouts (Restricted Trading Practices s.8). A payout or fee refund paid because of fraud, a breach of section 5 of the Terms or a restricted practice must be repaid within 14 days of a written demand, and Bitfunded may take it from what it still owes (Terms 10.3). A review decision can be appealed once, in writing, within 7 days of being told of it (Terms 10.5).",
     "kyc": "Bitfunded may ask at any time for proof of identity, address, age, source of funds and any wallet or payment method. It doesn't have to pay a payout or a fee refund until that is completed to its satisfaction, and may refuse if it isn't completed within 30 days of the request. The help centre requires it once cumulative profit reaches $10,000, before any further withdrawal.",
-    "earlier_challenges": "For a challenge bought before the Terms of 8 December 2026: a change to a product's price or parameters doesn't affect one already bought (Terms 11.3), except where legal, regulatory, security or integrity reasons require it (Terms 6.3), and targets, loss limits, leverage, instruments, profit split and other parameters follow the Rules at the time of purchase (Terms 6.2). On the fee refund, these Terms prevail over any earlier refund policy (Terms 12.3). An amendment to the Terms or the Rules takes effect when published or on the date it states; using the service after that counts as accepting it, and payouts already completed aren't affected (Terms 25.1, 25.2). The Terms don't say whether the restricted practices, payout limits and identity checks count as parameters fixed at purchase: ask Bitfunded in writing, and until it answers follow whichever rule is stricter, the older or the current. Two places the older Terms were stricter: a minimum of 5 trading days, on the 1-Step and on each stage of the 2-Step, and no change of strategy between the evaluation and the funded account.",
-    "prohibited_strategies": "more than one profile, or a shared account; hedging, including opposite positions on the same asset, in one account or across accounts; coordinated, copied or mirrored trading, between accounts, between traders or with any third-party account; bots, scripts, API automation or any other automated tool, unless permitted in writing; exploiting pricing errors, delayed or off-market prices, latency or malfunctions; high-frequency trading, tick-scalping, arbitrage, or any strategy aimed at exploiting the simulation rather than at genuine trading; purchased signals, third-party account management, pass-my-challenge services or anyone else trading the account; non-public information, front-running or market manipulation; going past the limits on margin, holding time or open positions, or closing fewer trades in a payout period than the Rules require (2, or 3 on Instant); and any other conduct Bitfunded reasonably considers abusive, against genuine trading or the spirit of the Rules, or harmful to it or to other traders",
+    "earlier_challenges": "For a challenge bought before the Terms of 8 December 2026: a change to a product's price or parameters doesn't affect one already bought (Terms 11.3), except where legal, regulatory, security or integrity reasons require it (Terms 6.3), and targets, loss limits, leverage, instruments, profit split and other parameters follow the Rules at the time of purchase (Terms 6.2). An amendment to the Terms or the Rules takes effect when published or on the date it states; using the service after that counts as accepting it, and payouts already completed aren't affected (Terms 25.1, 25.2). The Terms don't say whether the restricted practices, payout limits and identity checks count as parameters fixed at purchase: ask Bitfunded in writing, and until it answers follow whichever rule is stricter, the older or the current. The older Terms were stricter in at least four places: a minimum of 5 trading days, on the 1-Step and on each stage of the 2-Step; no change of strategy between the evaluation and the funded account; no marketed strategy, or one from someone else, to pass an evaluation; and one active account per challenge level (an account size) without written consent. Ask Bitfunded about the fee refund too. The older Terms promised the whole fee back on every challenge level they listed, once the trader completed it and reached the first profit split day; they named neither the Express nor Instant, and the help centre and the FAQ gave the refund on the 2-Step only. The current Terms pay it on the 2-Step only, with the third successful payout (Terms 12.2), prevail over any earlier version of the Refund and Cancellation Policy (Terms 12.3) and are, with the Rules and two policies, the entire agreement (Terms 28.1). Until Bitfunded answers, don't count on a refund outside the 2-Step.",
+    "prohibited_strategies": "more than one profile, or a shared account; hedging, including opposite positions on the same asset, in one account or across accounts; coordinated, copied or mirrored trading, between accounts, between traders or with any third-party account; bots, scripts, API automation or any other automated trading tool, unless permitted in writing; exploiting pricing errors, delayed or off-market prices, latency, malfunctions or any other system weakness; high-frequency trading, tick-scalping, arbitrage, or any strategy aimed at exploiting the simulation rather than at genuine trading; purchased signals, third-party account management, pass-my-challenge services or anyone else trading the account; non-public information, front-running or market manipulation; going past the limits on margin, holding time or open positions, or closing fewer trades in a payout period than the Rules require (2, or 3 on Instant, each open at least 10 minutes); and any other conduct Bitfunded reasonably considers abusive, against genuine trading or the spirit of the Rules, or harmful to it or to other traders",
     "hold_counted": "in exact hours",
     "_offers_note": "Offers Bitfunded advertises that may end, each as troid read it on the date given. An offer is not a rule: nothing here changes a product's limits, price or leverage cap, and a field the firm's own pages don't state is null. Re-read an offer before any answer relies on it; an offer gone from the firm's pages is marked ended with the date troid saw it gone.",
     "offers_seen": [
@@ -1949,7 +1955,7 @@
     },
     "integration_type": "simulated (per propfirmmatch; verify)",
     "execution_type": "simulated",
-    "restricted_countries": "Cuba, Iran, North Korea, Syria, Vietnam (T&C) + Pakistan (propfirmmatch); MT5 additionally barred to US and UAE",
+    "restricted_countries": "Cuba, Iran, North Korea, Syria, Vietnam (T&C s.2 and help centre) + Pakistan (help centre only: no new purchase or registration, an account already active may continue); MT5 additionally barred to US and UAE",
     "payment_methods": null,
     "trader_payout_methods": "bank transfer, crypto (propfirmmatch; verify)",
     "rule_changes": [
@@ -2501,6 +2507,20 @@
           "doc_dated": null,
           "read_via": "fetched from a sandbox on 2026-11-17 at 00:40 UTC (sha256 of the page fce35b42c62f9273): text unchanged from the 2026-11-16 read: s.2, 5.4(g), 5.6-5.8, 6.6(c), 6.14, 7.7b and 17.4-17.5 as firms.json cites them; no maximum holding time and no cap on profit stated."
         },
+        "tc_s2_1229": {
+          "doc": "BrightFunded Terms and Conditions",
+          "url": "https://brightfunded.com/terms-and-conditions",
+          "read_on": "2026-12-29",
+          "doc_dated": null,
+          "read_via": "fetched from a sandbox on 2026-12-29 at 21:46 UTC, for the countries it bars (no hash: the page's code differs at each fetch, its text doesn't): s.2 'The Services are not available to residents, citizens, or persons located in the following jurisdictions: Cuba, Iran, North Korea, Syria, and Vietnam. BrightFunded further reserves the right to restrict access to the Services, or specific products or Trading Platforms, in any additional jurisdiction at any time where such offering would contravene applicable laws or regulations.' The Terms name Pakistan nowhere."
+        },
+        "help_countries_1229": {
+          "doc": "BrightFunded help centre article 9286630, 'What countries are restricted at BrightFunded?'",
+          "url": "https://help.brightfunded.com/en/articles/9286630-what-countries-are-restricted-at-brightfunded",
+          "read_on": "2026-12-29",
+          "doc_dated": "2026-09-15",
+          "read_via": "fetched from a sandbox on 2026-12-29 at 21:46 UTC (no hash, as for the Terms); its dateModified is 2026-09-15T09:39:47Z: 'Individuals residing in or holding nationality from the following countries are currently not permitted to purchase Challenges or register with BrightFunded.' The list: Cuba, Iran, North Korea, Syria, Vietnam, Pakistan. 'Important: Traders from Pakistan who already have an active account may continue trading.' Three other articles, read the same day, name the same six: 8205805 ('Who can join BrightFunded?'), 12000749 ('The most frequently asked general questions') and 12656752 ('How to Claim Your Giveaway?')."
+        },
         "help_1step_old_1117": {
           "doc": "BrightFunded help centre article 14284743, 'BrightFunded 1-Step (OLD)'",
           "url": "https://help.brightfunded.com/en/articles/14284743-brightfunded-1-step-old",
@@ -2742,9 +2762,11 @@
         },
         "availability": {
           "src": [
-            "tc_1117"
+            "tc_s2_1229",
+            "help_countries_1229"
           ],
-          "section": "BrightFunded Terms and Conditions s.2: restricted jurisdictions"
+          "section": "BrightFunded Terms and Conditions s.2: restricted jurisdictions; help centre: 'What countries are restricted at BrightFunded?' (which adds Pakistan)",
+          "scope": "firm"
         },
         "availability_platform": {
           "src": [
@@ -3032,6 +3054,7 @@
         "CU",
         "IR",
         "KP",
+        "PK",
         "SY",
         "VN"
       ],
@@ -3041,9 +3064,10 @@
           "AE"
         ]
       },
-      "not_from_terms": {
-        "PK": "listed by propfirmmatch; not read in BrightFunded's terms"
-      }
+      "from_help_centre": {
+        "PK": "people living in Pakistan or holding its nationality are 'currently not permitted to purchase Challenges or register with BrightFunded'; 'Traders from Pakistan who already have an active account may continue trading.'"
+      },
+      "not_from_terms": {}
     },
     "reset_clock": {
       "time": "23:30",
@@ -3079,6 +3103,23 @@
           }
         ],
         "troid": "80%, 90% with the paid add-on, and the 'Unlimited Scaling Plan' the product page lists; no top split for the scaling plan"
+      },
+      {
+        "topic": "Is Pakistan restricted?",
+        "logged": "2026-12-29",
+        "sides": [
+          {
+            "src": "tc_s2_1229",
+            "doc": "Terms and Conditions s.2",
+            "says": "not listed. It bars Cuba, Iran, North Korea, Syria and Vietnam, and lets BrightFunded restrict access 'in any additional jurisdiction at any time' where offering it would break the law"
+          },
+          {
+            "src": "help_countries_1229",
+            "doc": "help centre, 'What countries are restricted at BrightFunded?'",
+            "says": "listed, with those five. People living there or holding its nationality are 'currently not permitted to purchase Challenges or register with BrightFunded', but 'Traders from Pakistan who already have an active account may continue trading'"
+          }
+        ],
+        "troid": "Pakistan as excluded: the stricter, until BrightFunded confirms which is right"
       }
     ]
   },
@@ -3820,7 +3861,7 @@
   "_disclaimer_rule": "Generic disclosure text lives in the pages and never names a firm. Anything firm-specific is generated from this file by gen_compare.py: the firms panel on the landing page, and every listed firm's required_disclaimer in the FAQ disclaimer and both footers. Adding or removing a firm is one edit here and one daily run.",
   "_calc_rule": "calc is the machine-readable form of the verified rule fields, for troid's desk and ask troid: daily_basis in {initial, day_start, max_balance_equity}, drawdown in {static, trailing}, locks_at_initial_after_pct, hwm_basis in {balance, equity}, fee_per_side_pct, max_leverage. A null is pending and troid's desk says so; it never guesses. Products carry only what their pages state; a product-level key overrides the firm-level one.",
   "_provenance_rule": "Every rule field that feeds a number on the site carries provenance: the document, the section, and the date troid read it. Where the repo records no source for a field, the site says 'source not yet recorded' beside it; it never invents one. The evidence for each mapping is in firms_evidence.json.",
-  "_availability_rule": "availability: the countries each firm's own terms exclude, as ISO 3166-1 alpha-2 codes. 'excluded' is the firm-wide list, 'platform' lists exclusions that apply to one platform only, 'not_from_terms' records countries a third party lists that troid has not read in the firm's terms (never used to exclude). recorded:false means troid has not extracted the firm's list: the country selector and ask troid say so instead of implying the firm is available. troid never states that a firm is available in a country, only what its record of the firm's terms excludes.",
+  "_availability_rule": "availability: the countries each firm's own documents (its terms and its help centre; the owner, 2026-12-29) exclude, as ISO 3166-1 alpha-2 codes. Where only one of them lists a country, the stricter counts, and the disagreement goes in _conflicts_found. 'excluded' is the firm-wide list, 'from_help_centre' gives the help centre's words for each country in it that the terms don't list, 'platform' lists exclusions that apply to one platform only, 'not_from_terms' records countries a third party lists that troid has not read in the firm's own documents (never used to exclude). recorded:false means troid has not extracted the firm's list: the country selector and ask troid say so instead of implying the firm is available. troid never states that a firm is available in a country, only what its record of the firm's documents excludes.",
   "_link_rule_impl": "backtest/gen_compare.py link_live(): the entry's link_live is true (set by a human once the affiliate terms exist and their conditions for linking are met) AND compare_product daily_pct, max_pct, target_pct and price each cite a recorded source in provenance. Not printed on the site.",
   "_asset_universe": {
     "_rule": "What troid's desk lets a trader pick as the asset (the Asset field, ticker v2 handoff section E): a symbol goes in only when a firm's own page names it, read with a date (ticker v2 handoff, section A; v3 keeps the rule for crypto and commodities). Each symbol records the firms that list it, the source (an id in that firm's provenance.sources) and the firm's own name for it. The header tape (_ticker_universe) shows these crypto and commodities, and five stocks as market context; a stock joins this list, and the Asset field, only once a firm is verified to offer it.",
