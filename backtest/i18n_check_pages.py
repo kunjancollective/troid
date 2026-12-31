@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Every page of a language in Chromium at 390 px and 1280 px, from a preview build (drafts included):
 no horizontal scroll, Latin digits only, lang/dir set, no script errors; on the desk and compare, the country
-selector (preselected from the browser's language), a firm excluded by its recorded terms shown as "not available
-in <country> per the firm's terms" in place of its link, and the reader's local time beside UTC.
+selector (preselected from the browser's language), a firm excluded by its own documents shown as "not available
+in <country> per the firm's own documents" in place of its link, and the reader's local time beside UTC.
 
   python i18n_check_pages.py ar            # one language
   python i18n_check_pages.py               # every language with a file
@@ -29,7 +29,7 @@ LOCALE = {"ar": "ar-SA", "fr": "fr-FR", "zh": "zh-CN", "hi": "hi-IN", "bn": "bn-
           "ru": "ru-RU", "id": "id-ID", "en": "en-US"}
 PAGES = ["", "/compare", "/ledger", "/faq", "/dashboard", "/terms", "/chat", "/tearsheet"]
 NATIVE = re.compile(r"[٠-٩۰-۹०-९০-৯]")
-# A firm and a country its recorded terms exclude (firms.json availability), and one it excludes on a platform only.
+# A firm and a country its own documents exclude (firms.json availability), and one it excludes on a platform only.
 EXCLUDED, PLATFORM = ("brightfunded", "VN"), ("brightfunded", "US")
 
 

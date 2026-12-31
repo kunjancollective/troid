@@ -81,7 +81,7 @@ def panel_cell(k, f, T=None):
         # address where the firm puts it there, and is never printed as text)
         bits = [f'<a href="{html.escape(f["affiliate_url"])}" rel="sponsored noopener">{T("index.firms.challenges", firm=name)}</a>',
                 T("index.firms.affiliate")]
-        hold = " data-avail-link" if site_build.features_on(T) else ""       # i18n.js hides it where the terms exclude
+        hold = " data-avail-link" if site_build.features_on(T) else ""       # i18n.js hides it in a country the firm excludes
         inner = f'\n      <div class="s aff" style="margin-top:8px"{hold}>{" · ".join(bits)}</div>'
         if (f.get("required_disclaimer") or "").strip():                # the firm's own wording, beside its link (2d)
             inner += f'\n      <div class="s req"{hold}>{required_span(T, f)}</div>'
@@ -151,6 +151,9 @@ def profiles_js(T=None):
                                    "hwm": cite(f, "hwm_basis", pk, fallback="hwm_basis" not in pc),
                                    "fee": cite(f, "fee_per_side_pct", pk, fallback="fee_per_side_pct" not in pc),
                                    "lev": cite(f, "max_leverage", pk, fallback="max_leverage" not in pc)}}
+            on = pc.get("lev_platforms", c.get("lev_platforms"))
+            if on:                                         # the platforms the cap is for, where the firm's others allow more
+                products[pk]["levp"] = on
         if products:
             out[k] = {"name": f["name"], "products": products}
             if f.get("reset_clock"):                        # the calendar strip's "before the reset" (calendar.js)

@@ -248,6 +248,21 @@ def main():
         ok("in Chromium at quota 12345, 0.50%: render() writes Bitfunded's \"4 at 0.50%\", as static_column() does",
            "4 at 0.50%" in js and js == st, first_diff(st, js))
 
+        # quota 25,000 at 20×: Crypto Fund Trader's 5× is for Match-Trader and MT5, so its line names them and what the others
+        # allow (the owner, 2026-12-29); at the default $100,000 its 100× is every platform's, and no other firm's line names one
+        pg.fill("#quota", "25000")
+        pg.fill("#lev", "20")
+        pg.dispatch_event("#lev", "input")
+        at25 = dict(gen_compare.DEFAULTS, quota=25000, lev=20)
+        on = "on Match-Trader and MT5); on Bybit and CFT Terminal the cap is up to 100×, depending on the instrument"
+        for k in gen_compare.ORDER:
+            js = pg.evaluate("(k) => document.getElementById('rows-' + k).innerHTML", k)
+            st = gen_compare.static_column(gen_compare.js_data(k, gen_compare.FIRMS[k], T_en), T_en, at25)[0]
+            st = pg.evaluate("(h) => { const e = document.createElement('div'); e.innerHTML = h; return e.innerHTML; }", st)
+            ok(f"in Chromium at quota 25,000 and 20×: render() writes {k}'s column as static_column() does"
+               + ("; the 5× cap names its platforms" if k == "crypto_fund_trader" else "; no platform named"),
+               js == st and (on in re.sub(r"<[^>]+>", "", js)) == (k == "crypto_fund_trader") and "Match-Trader and MT5);" not in cols[k], first_diff(st, js))
+
         # ------------------------------------------------------------ a figure ends its line; a wrapped value starts it
         wraps = {}
         for w in (1280, 390):

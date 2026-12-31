@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import random
 import sys
+from decimal import Decimal
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -45,13 +46,13 @@ def edges():
     e("high-water mark typed below equity, a firm that trails on equity (F4)", "brightfunded", "1step",
       {"hwm": 103000, "ddF": 97000}, hwm=100000, equity=103000)
     e("high-water mark typed below quota (F4)", "brightfunded", "1step", {"hwm": 100000, "ddF": 94000}, hwm=95000, equity=95500)
-    e("CFT $25k: the Student band's 5x", "crypto_fund_trader", "1phase", {"lev_used": 5}, quota=25000, equity=25000,
+    e("CFT $25k, the former 1-Phase: the Student band's 5x", "crypto_fund_trader", "1phase", {"lev_used": 5}, quota=25000, equity=25000,
       daystart=25000, lev=20)
     e("CFT $30k: no band recorded, held to the lowest cap, 5x (D6)", "crypto_fund_trader", "1phase", {"lev_used": 5},
       quota=30000, equity=30000, daystart=30000, lev=200)
     e("CFT $50k: the Advanced band's 100x", "crypto_fund_trader", "1phase", {"lev_used": 100}, quota=50000, equity=50000,
       daystart=50000, lev=150)
-    e("CFT Instant: drawdown type pending, the loosest floor (F3), cap 5x", "crypto_fund_trader", "instant",
+    e("CFT's former Instant: drawdown type pending, the loosest floor (F3), cap 5x", "crypto_fund_trader", "instant",
       {"ddF": 9400, "lev_used": 5}, quota=10000, equity=10000, daystart=10000, lev=20)
     e("CFT 2-Phase, static", "crypto_fund_trader", "2phase", {"ddF": 90000, "lev_used": 10}, lev=10)
     e("isolated at 5x", "bitfunded", "1step", {"liq": 19.5979899, "liq_none": False}, mode="isolated", lev=5)
@@ -113,7 +114,7 @@ def regressions():
       {"hwm": 100000, "ddF": 94000, "hwm_raised": "quota"}, hwm=95000, equity=95500, daystart=95500)
     r("F4", "BrightFunded: high-water mark $95,000, below quota only", "brightfunded", "1step",
       {"hwm": 100000, "ddF": 94000, "hwm_raised": "quota"}, hwm=95000, equity=94500, daystart=94500)
-    r("F4", "CFT 1-Phase trails on balance: a mark below equity stays", "crypto_fund_trader", "1phase",
+    r("F4", "CFT's former 1-Phase trails on balance: a mark below equity stays", "crypto_fund_trader", "1phase",
       {"hwm": 100000, "ddF": 94000}, hwm=100000, equity=103000, daystart=103000)
     r("F4", "BrightFunded: high at rollover $99,000, below the $100,000 day start", "brightfunded", "1step",
       {"hi": 100000, "dF": 97000, "hi_raised": True}, hirollover=99000)
@@ -141,6 +142,24 @@ def regressions():
       equity=40000, daystart=40000, lev=10)
     r("D6", "CFT $30k at 3x: below the lowest cap, not held", "crypto_fund_trader", "1phase", {"lev_used": 3}, quota=30000,
       equity=30000, daystart=30000, lev=3)
+    # CFT's plans since December 2026 (Terms 8(viii), read 2026-12-29): 3% of the day start, and 6%, 5% or 3% of the initial
+    # balance, static. Worked by hand on $100,000: floors at $94,000, $95,000 and $97,000, whatever the account has reached
+    r("CFT", "1-Phase Classic at the start: $3,000 to the daily limit, $6,000 to the floor", "crypto_fund_trader", "1phase_classic",
+      {"v": "OK", "dF": 97000, "dB": 3000, "ddF": 94000, "ddB": 6000, "eff": 3000, "risk": 500, "left": 5})
+    r("CFT", "1-Phase Classic after a $10,000 profit: the daily limit is 3% of the day start, the floor hasn't moved", "crypto_fund_trader",
+      "1phase_classic", {"dF": 106700, "dB": 3300, "ddF": 94000, "ddB": 16000, "eff": 3300}, equity=110000, daystart=110000)
+    r("CFT", "1-Phase Classic, day start $96,000: the floor binds", "crypto_fund_trader", "1phase_classic",
+      {"dF": 93120, "dB": 2880, "ddF": 94000, "ddB": 2000, "eff": 2000}, equity=96000, daystart=96000)
+    r("CFT", "1-Phase Pro, day start $97,000: the floor at $95,000 binds", "crypto_fund_trader", "1phase_pro",
+      {"dF": 94090, "dB": 2910, "ddF": 95000, "ddB": 2000, "eff": 2000}, equity=97000, daystart=97000)
+    r("CFT", "1-Phase Turbo at the start: both limits are $3,000, a tie the daily limit takes", "crypto_fund_trader", "1phase_turbo",
+      {"v": "OK", "dB": 3000, "ddB": 3000, "eff": 3000, "left": 5})
+    r("CFT", "1-Phase Turbo, day start $98,500: $1,500 left above a $97,000 floor, risk held to the 35% cap", "crypto_fund_trader",
+      "1phase_turbo", {"v": "OK", "dB": 2955, "ddF": 97000, "ddB": 1500, "eff": 1500, "risk": 492.5}, equity=98500, daystart=98500)
+    r("CFT", "1-Phase Turbo $25k at 20x: the 5x of Match-Trader and MT5", "crypto_fund_trader", "1phase_turbo",
+      {"lev_used": 5, "ddF": 24250, "dB": 750, "ddB": 750}, quota=25000, equity=25000, daystart=25000, lev=20)
+    r("CFT", "1-Phase Classic $50k at 150x: the Advanced band's 100x", "crypto_fund_trader", "1phase_classic", {"lev_used": 100},
+      quota=50000, equity=50000, daystart=50000, lev=150)
     # the binding limit (SPEC.md: daily when dB <= ddB): a tie, each side of it, and the notes that name it. On
     # Bitfunded's 1-Step, $100k, the floors are day start - $4,000 and $94,000 (exact in floating point, both sides)
     r("bind", "a tie: day start $98,000, both budgets $5,000, the daily limit binds", "bitfunded", "1step",
@@ -236,6 +255,35 @@ def regressions():
       stop=59990)
     r("R8", "cut by the cap alone: n_cut", "bitfunded", "1step", {"v": "REDUCE", "cut": False, "cut_note": "n_cut"},
       riskPct=2)
+    # R10 (2026-12-29): a target in the decimals its coin needs. The figures are worked by hand: 0.0821 + 2 × 0.0006 = 0.0833.
+    # The first five are what the desk got wrong on Bitfunded's 1-Step at $100,000: 0.08, 0.08, 0.00, 1.24 and −0.30
+    def t(name, target, **k):
+        r("R10", name, "bitfunded", "1step", {"target": target}, **k)
+    t("long from 0.0821, cents would put it under the entry", 0.0833, entry=0.0821, stop=0.0815)
+    t("short from 0.0821", 0.0809, side=-1, entry=0.0821, stop=0.0827)
+    t("long from 0.00001234: the target, the stop distance and the fee per unit all read 0", 0.00001302, entry=0.00001234, stop=0.000012)
+    t("long from 1.2345: cents miss it by most of the stop distance", 1.2435, entry=1.2345, stop=1.23)
+    t("short from 0.5, stop at 0.9: 2R below is under zero, which no price reaches", -0.3, side=-1, entry=0.5, stop=0.9)
+    # a target at exactly zero; a cent above it; its own price the least of the three; its own distance from the entry the least
+    t("short from 0.5, stop at 0.75: 2R below is zero", 0.0, side=-1, entry=0.5, stop=0.75)
+    t("short from 0.5, stop at 0.745: a cent above zero", 0.01, side=-1, entry=0.5, stop=0.745)
+    t("short from 0.5, stop at 0.7499: a fiftieth of a cent above zero", 0.0002, side=-1, entry=0.5, stop=0.7499)
+    t("long from 100 with a target of 0.003R: cents would put it at the entry", 100.003, entry=100, stop=99, targetR=0.003)
+    # cheaper still, more decimals than the entry has, and where cents are enough
+    t("long from 0.0000000123", 0.0000000129, entry=0.0000000123, stop=0.000000012)
+    t("long from 0.000225", 0.000235, entry=0.000225, stop=0.00022)
+    t("long from 0.00000037", 0.00000039, entry=0.00000037, stop=0.00000036)
+    t("long from 0.0000987: in six decimals its stop distance isn't 0, and is 8% short", 0.0001117, entry=0.0000987, stop=0.0000922)
+    t("short from 0.000012", 0.00001132, side=-1, entry=0.000012, stop=0.00001234)
+    t("short from 0.61, stop at 0.6103: two decimals more than the stop has", 0.609625, side=-1, entry=0.61, stop=0.6103, targetR=1.25)
+    t("long from 61,000.5, a stop 0.6 away", 61001.7, entry=61000.5, stop=60999.9)
+    t("long from 2,431.17: 2,455.4876, where cents are close enough", 2455.4876, entry=2431.17, stop=2422.13, targetR=2.69)
+    # the review of the same day: cents that move it by exactly a hundredth of the stop distance; and an R of three decimals just past
+    # what a short can gain, where the note said "less than 1.24R" of a target 1.235R below that can't be reached
+    t("long from 31, stop at 30.75, 1.25R: 31.3125, where cents are just close enough", 31.3125, entry=31, stop=30.75, targetR=1.25)
+    t("short from 0.5, stop at 0.905, 1.235R: a hair under zero", -0.000175, side=-1, entry=0.5, stop=0.905, targetR=1.235)
+    # the second review: an R of six decimals, where the note said "less than 2.999997R" for 3R
+    t("short from 0.3, stop at 0.4, 3.333333R", -0.0333333, side=-1, entry=0.3, stop=0.4, targetR=3.333333)
     return R
 
 
@@ -320,8 +368,8 @@ def pin_check(cases, FJ=None):
             if isinstance(want, (bool, str, list)) or want is None:
                 ok = g == want
             else:
-                places = len(repr(float(want)).split(".")[1]) if "e" not in repr(float(want)) else 0
-                tol = max(1e-6, 0.5 * 10 ** -places + 1e-9)
+                places = max(0, -Decimal(repr(float(want))).as_tuple().exponent)      # 1.302e-05 has 8
+                tol = max(min(1e-6, abs(want) / 1000), 0.5 * 10 ** -places + 1e-9)
                 if k in MONEY:
                     tol = min(tol, 0.0051)                  # a dollar figure to the cent, however it is written
                 ok = isinstance(g, (int, float)) and abs(g - want) <= tol

@@ -37,9 +37,9 @@ check("DERIVED", "room below start before max loss binds", Q-crossover, 2000.0)
 check("DERIVED", "room = (max% - daily%) x quota", (MAXLOSS-DAILY)*Q, 2000.0)
 
 for nm,d,m,pub in [("2-Step S1",0.05,0.10,95000.0),("2-Step S2",0.05,0.08,97000.0),
-                   ("Express",0.03,0.03,100000.0),("Instant",0.03,0.06,97000.0)]:
+                   ("Flex",0.04,0.04,100000.0),("Express",0.03,0.03,100000.0),("Instant",0.03,0.06,97000.0)]:
     check("DERIVED", f"{nm} crossover", Q*(1-m+d), pub)
-print("             -> Express: crossover IS the starting balance. Both ceilings bind from $1 lost.")
+print("             -> Express and Flex: crossover IS the starting balance. Both ceilings bind from $1 lost.")
 
 # Three daily bases are now on the compare page. On a fresh day (E = day start = high):
 #   initial (Bitfunded):      daily floor = D - dQ        -> crossover E = Q(1 - m + d)     (above)
@@ -230,14 +230,14 @@ for claim, src in [
     ("Trader Stage limits by path: 4/6, 3/3, 5/8, Instant 3/6", "Bitfunded help centre, Challenge & Trader Stage"),
     ("a daily or maximum loss breach disqualifies automatically; any other breach may", "Bitfunded ToU 7.3, 10.2 (2026-12-08); help centre, Challenge & Trader Stage"),
     ("a review before every payout; a restricted practice found there: a 50% penalty on the withdrawable profit", "Bitfunded ToU 10.1 (2026-12-08); help centre, RTP s.8, read 2026-12-28"),
-    ("a review may ask for explanations; a payout or refund paid on a breach is repaid within 14 days; one appeal within 7", "Bitfunded ToU 10.3, 10.4, 10.5 (2026-12-08), read 2026-12-28"),
+    ("a review may ask for explanations; a payout or refund paid on a breach is repaid within 14 days of a written demand; one appeal within 7", "Bitfunded ToU 10.3, 10.4, 10.5 (2026-12-08), read 2026-12-28"),
     ("refund: 2-Step only, not one from a promotion, with the third successful payout", "Bitfunded ToU 12.2 (2026-12-08); FAQ; help centre, Challenge & Trader Stage"),
     ("payouts: 2 per 30 days on one challenge, 5 across; Instant one a month, 5% profit from the second", "Bitfunded FAQ; help centre, How to withdraw?, read 2026-12-28"),
     ("Profit-Sharing Day: by default 30 days after the first trade, then after each withdrawal, 2 to 60; open trades are closed that day", "Bitfunded help centre, How to withdraw?, read 2026-12-28"),
     ("identity checks at any time, and from $10,000 of cumulative profit before a further withdrawal", "Bitfunded ToU 5.4 (2026-12-08); help centre, How to withdraw?, read 2026-12-28"),
     ("a payout goes to a wallet in the trader's own name, and the balance is adjusted after it", "Bitfunded ToU 14.4, 14.5 (2026-12-08), read 2026-12-28"),
-    ("a challenge already bought keeps its price and parameters; its refund follows the current Terms; the rest is not stated", "Bitfunded ToU 6.2, 6.3, 11.3, 12.3, 25.1, 25.2 (2026-12-08)"),
-    ("the older Terms: a minimum of 5 trading days on the 1-Step and each 2-Step stage; no change of strategy once funded", "Bitfunded ToU before 2026-12-08, read 2026-09-23 and 2026-10-18"),
+    ("a challenge already bought keeps its price and parameters; the rest is not stated, the refund included: the current Terms prevail over any earlier version of the Refund and Cancellation Policy, and are the entire agreement with the Rules and two policies", "Bitfunded ToU 6.2, 6.3, 11.3, 12.2, 12.3, 25.1, 25.2, 28.1 (2026-12-08), read 2026-12-28"),
+    ("the older Terms: a minimum of 5 trading days on the 1-Step and each 2-Step stage; no change of strategy once funded; no marketed strategy; one active account per level; the fee back on every challenge level, once completed, at the first profit split", "Bitfunded ToU before 2026-12-08, read 2026-09-21, 2026-09-23 and 2026-10-18"),
     ("residents of restricted jurisdictions barred; no published list found", "Bitfunded ToU 4.2(a) (2026-12-08)"),
     ("affiliate 15% (intro) vs 12% (section b)", "Bitfunded AP Policy - CONTRADICTS ITSELF"),
 ]:
@@ -427,6 +427,17 @@ for _pk, _x in [(p, x) for p in ("1step", "2step_s1", "2step_s2") for x in ("dai
     _c = _GC.cite(_GC.FIRMS["bitfunded"], _x, _pk)
     check("SOURCED", f"Bitfunded {_pk} {_x}: Challenge & Trader Stage (the Terms state none since 2026-12-08), not Criteria to be Success",
           float(bool(_c) and "Challenge & Trader Stage" in _c["c"] and "9(a)" not in _c["c"] and "Criteria" not in _c["c"]), 1.0)
+_bf = _GC.FIRMS["bitfunded"]
+for _pk, _stage, _xs in (("flex_s1", "Stage 1", ("daily_pct", "max_pct", "target_pct", "min_days", "max_leverage")), ("flex_s2", "Stage 2", ("daily_pct", "max_pct", "target_pct", "min_days", "max_leverage")),
+                         ("trader_flex", "Trader Stage", ("daily_pct", "max_pct", "max_leverage"))):
+    _cs = [_GC.cite(_bf, _x, _pk, fallback=False) for _x in _xs]
+    check("SOURCED", f"Bitfunded {_pk}: {', '.join(_xs)} cite the home page's Flex tab, {_stage}, the only document that names it",
+          float(all(bool(_c) and _c["c"] == f"home page: Challenge Plans, Flex tab ({_stage})" for _c in _cs)), 1.0)
+check("SOURCED", "Bitfunded Flex: the split, the fee refund and the margin steps are pending, never another product's",
+      float(all(_bf["products"][_pk]["split"] is None and _pk not in _bf["concentration_penalty_ladder"] for _pk in ("flex_s1", "flex_s2", "trader_flex"))
+            and _bf["products"]["flex_s1"]["refund"] is None and "Flex: pending." in _bf["refund"]), 1.0)
+check("SOURCED", "Bitfunded Flex: the limits on holding time and open positions say the firm's page doesn't name Flex",
+      float(all("Flex isn't named" in _GC.cite(_bf, _x, _pk, fallback=False)["c"] for _pk in ("flex_s1", "flex_s2", "trader_flex") for _x in ("hold_cap", "max_open"))), 1.0)
 for _pg in ("compare", "ledger", "faq", "dashboard", "chat", "terms", "tearsheet"):
     _t = _read(f"web/public/{_pg}.html")
     check("DERIVED", f"{_pg}: previews as itself (its own og:title)", float(f'<meta property="og:title" content="{_html.escape(_en[_pg + ".og.title"], quote=True).replace("&#x27;", chr(39))}">' in _t), 1.0)

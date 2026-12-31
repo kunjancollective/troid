@@ -155,7 +155,9 @@ layout at every width, the smallest TradingView draws) and one label cell, so th
 
 **A firm's page (2026-12-29).** Two patterns, never mixed in one row. A figure is a row: its label at the start in `--dim`,
 its value at the end, both in Plex Mono, its source line under it; a value too long for its line fills it and reads from the
-start. Text is a name beside a reading column: the name in Plex Mono in a 220 px column (above the text at 760 px and under),
+start. A rule the firm gives for its other products and not for this one reads *pending* in place of the value, with the
+documents troid read for it, and when, under it. Text is a name beside a reading column: the name in Plex Mono in a 220 px
+column (above the text at 760 px and under),
 the words in Inter 14/21. A rule longer than 200 characters (600 for an entry in the log) is a list, a sentence to a line and the parts of a list inside
 one under it; its words are firms.json's, every one and in order, and the clause a sentence is from is dimmed. The margin
 limit carries the firm's steps as a table, and names the products troid has none recorded for. Where a firm's documents

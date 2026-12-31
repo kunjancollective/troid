@@ -603,7 +603,8 @@
    "src": [
     "tc"
    ],
-   "evidence": "restricted_countries 'Cuba, Iran, North Korea, Syria, Vietnam (T&C)' — the five countries attributed to the T&C (clause not recorded); the MT5 bar for the US is T&C s.2 (_us_note quotes it). Pakistan is from propfirmmatch and the UAE MT5 bar has no clause: both kept under not_from_terms and never used to exclude."
+   "evidence": "restricted_countries 'Cuba, Iran, North Korea, Syria, Vietnam (T&C)' — the five countries attributed to the T&C (clause not recorded); the MT5 bar for the US is T&C s.2 (_us_note quotes it). Pakistan is from propfirmmatch and the UAE MT5 bar has no clause: both kept under not_from_terms and never used to exclude.",
+   "superseded": "2026-12-29: for Pakistan. BrightFunded's help centre excludes it too (article 9286630; firms.json provenance help_countries_1229), so it counts as excluded: the stricter of the firm's two documents."
   }
  ],
  "brightfunded_unmapped": [

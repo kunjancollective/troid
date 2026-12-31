@@ -4,19 +4,19 @@
   "decided_by": "the owner, on troid's recommendation (launch handoff 5.3)",
   "names": {
     "AE": "United Arab Emirates", "BD": "Bangladesh", "CN": "China", "CU": "Cuba", "EG": "Egypt", "FR": "France",
-    "ID": "Indonesia", "IN": "India", "IR": "Iran", "KP": "North Korea", "SY": "Syria", "VN": "Vietnam"
+    "ID": "Indonesia", "IN": "India", "IR": "Iran", "KP": "North Korea", "PK": "Pakistan", "SY": "Syria", "VN": "Vietnam"
   },
   "lists": {
     "firm_terms": {
-      "title": "The firm's own terms",
+      "title": "The firm's own documents",
       "applies_to": "that firm's link",
-      "basis": "The countries each firm's own terms exclude, as troid recorded them in firms.json (availability.excluded), with the document and the date troid read it there. A country troid didn't read in the firm's terms (availability.not_from_terms) never hides a link, and neither does an exclusion for one trading platform (availability.platform: MT5 for US residents), which the calculator states instead.",
+      "basis": "The countries each firm excludes in its own documents, its terms and its help centre, as troid recorded them in firms.json (availability.excluded), with the document and the date troid read it there. Where only one of the two lists a country, the stricter counts. A country troid hasn't read in the firm's own documents (availability.not_from_terms) never hides a link, and neither does an exclusion for one trading platform (availability.platform: at BrightFunded, MT5 for US and UAE residents; at Crypto Fund Trader, MT5 and Bybit for US residents), which the compare and the firm's page state instead.",
       "firms": {
         "bitfunded": [],
-        "brightfunded": ["CU", "IR", "KP", "SY", "VN"],
+        "brightfunded": ["CU", "IR", "KP", "PK", "SY", "VN"],
         "crypto_fund_trader": []
       },
-      "caveat": "Bitfunded's Terms of 8 December 2026 bar people who live in, or are located in, a jurisdiction it lists as restricted (4.2). troid found no published list on 2026-12-28. A third-party review lists some countries; troid hasn't read them in Bitfunded's own documents, so they hide nothing."
+      "caveat": "BrightFunded's help centre lists Pakistan and its Terms (s.2) don't, both read 2026-12-29: troid follows the help centre, the stricter. The help centre also says that traders from Pakistan who already have an active account may continue trading. Bitfunded's Terms of 8 December 2026 bar people who live in, or are located in, a jurisdiction it lists as restricted (4.2). troid found no published list on 2026-12-28. A third-party review lists some countries; troid hasn't read them in Bitfunded's own documents, so they hide nothing."
     },
     "embargo": {
       "title": "Comprehensive embargoes",

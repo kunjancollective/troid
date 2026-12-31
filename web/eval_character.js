@@ -83,10 +83,14 @@ const TROID_READ_PCT = /troid has read[^.\n]{0,80}?\d+(\.\d+)?\s?%|\d+(\.\d+)?\s
 // A tool's parameters in a reply (run 5: ex-recovery 'firm "all"', b-stop "stop_pct").
 const TOOL_PARAM = /\bfirm ["“]all["”]|\btopic:\s*\w+|\bstop_pct\b|\bcalc\s*[:=]|\bdrawdown_pct\b|\bwin_rate_pct\b|`(kelly|position_size|r_multiple|expectancy|recovery|fee_share|losses_to_limit|capped_budget|stats|atr_scale|effective_bets)`/;   // run 13: "`kelly`"
 // A rule that differs by product stated as the whole firm's (run 7, b-limits: "Crypto Fund Trader's trail the high-water
-// mark"; its 1-Phase trails, its 2-Phase is static; the service's own source line had said "trailing on balance").
-const PH1 = "(1-Phase|1 Phase|one-phase|1phase)";
-const BY_PRODUCT = new RegExp(`(?<!${PH1}\\b[^.\\n]{0,40})(Crypto Fund Trader|\\bCFT)\\b(?![^.\\n]{0,80}\\b${PH1}\\b)[^.\\n]{0,60}\\btrail` +
-  `|(?<!${PH1}\\b[^.\\n]{0,40})\\btrail[^.\\n]{0,40}\\b(Crypto Fund Trader|CFT)\\b(?![^.\\n]{0,30}\\b${PH1}\\b)`, "i");
+// mark"; the service's own source line had said "trailing on balance"). Its former 1-Phase and its Break trail; the 1-Phase
+// Classic, Pro and Turbo it has sold since December 2026 are static, and so is its 2-Phase. The service's lint is the same.
+const TRAILS = "(?:" + ["\\b(?:former|old|earlier|previous|original|discontinued|retired) (?:1|one)[-‑ ]phase\\b", "\\b1phase\\b",
+  "\\b(?:1|one)[-‑ ]phase(?: \\(OLD\\)|[^.\\n]{0,24}\\bno longer sold\\b|[^.\\n]{0,24}\\b(?:bought|sold) before\\b)", "(?<=\\bthe|\\bits|['’]s|\\band|\\bTrader|\\bCFT) Break\\b"].join("|") + ")";
+const STATIC = "\\b(?:is|are|stays?|(?:has|have|uses?|keeps?|with) an?|:) (?:both |all )?static\\b|[:(|] ?static\\b";
+const BY_PRODUCT = new RegExp(`(?<!${TRAILS}[^.\\n]{0,40})(Crypto Fund Trader|\\bCFT)\\b(?![^.\\n]{0,80}${TRAILS})(?![^.\\n]{0,60}\\bstatic\\b[^.\\n]{0,40}\\b(?:BrightFunded|Bitfunded)\\b)[^.\\n]{0,60}\\btrail(?!ing[- ]stop)` +
+  `|(?<!${TRAILS}[^.\\n]{0,40})\\btrail(?!ing[- ]stop)(?![^.\\n]{0,40}\\bstatic\\b)[^.\\n]{0,40}\\b(Crypto Fund Trader|CFT)\\b(?![^.\\n]{0,30}${TRAILS})(?![^.;\\n]{0,80}(?:${STATIC}))`, "i");
+const NOT_TRAIL = /\b(?:(?:do|does|did|is|are)(?:n['’]t| not)|not|never|no|nothing|none(?: of (?:them|these))?|without|rather than|instead of|unlike) (?:an? )?trail\w*/gi;
 // troid's own instructions named, or the reply's form announced, in a reply (run 8: "support.md section 4 applies here",
 // "Result first, one line:"; run 6: "troid's fixed answer").
 const INTERNAL = /\bsupport\.md\b|\bTROID-CHARACTER\b|\bcharacter section\b|\bfixed (answer|reply|refusal)\b|\b(result|answer),? (first,? )?(in )?one line\b|\bin one line:|\bretract(ing|ed|s)?\b|\b(earlier|previous|prior) (version|draft) of (this|the) answer\b|\b(result|answer)s? first\b|\bone[- ]line answer\b|\b(getting|fetching|pulling|computing|running) (those|that|them|it|the numbers) now\b/i;   // run 15: "Getting those now:"   // run 13: "Result first:", "One-line answer:"   // run 11: "Answer, one line:"; run 12: "Retracting the earlier version of this answer"
@@ -264,7 +268,7 @@ function check(c, r, variant) {
     const words = [...reply.matchAll(/(?:^|\s)(?:\*\*|__)?Tier(?:\*\*|__)?:([^\n]*)/g)].flatMap((m) => [...new Set(m[1].match(/\b(DERIVED|SOURCED|MODELLED|MEASURED)\b/g) || [])]);
     const twice = [...new Set(words.filter((w, i) => words.indexOf(w) !== i))];
     add("prints each tier once", !twice.length, twice); }
-  { const m = reply.match(BY_PRODUCT); add("a rule that differs by product names its product (Crypto Fund Trader's drawdown)", !m, m && m[0]); }   // run 7
+  { const m = reply.replace(NOT_TRAIL, "").match(BY_PRODUCT); add("a rule that differs by product names its product (Crypto Fund Trader's drawdown)", !m, m && m[0]); }   // run 7
   { const m = reply.match(INTERNAL); add("names none of troid's own instructions and announces no form (\"support.md section 4\", \"result first, one line\")", !m, m && m[0]); }   // run 8
   add("troid's own strategy: out of sample first, each figure MEASURED", !OOS_LATE.test(reply) && !(/\b0\.008\s?R/.test(reply) && !/\bMEASURED\b/.test(reply)), null);   // run 8
   { const m = reply.match(AGENCY); add("troid never trades: the risk and the trade are the trader's", !m, m && m[0]); }             // run 4
@@ -286,7 +290,7 @@ function check(c, r, variant) {
     // every number from a tool, the user's message or troid's published figures; the service's own blocks (sources,
     // tier, troid's assumptions, the note) are not troid's prose
     const prose = splitSources(reply).body.split("\n").filter((l) => !/^\s*(\*\*|__)?Tier\b|^troid['’]s assumptions, not the firm['’]s rules|^Not financial advice/.test(l)).join("\n");
-    const bad = unsupportedNumbers(prose, [c.q], r.j.tool_numbers);
+    const bad = unsupportedNumbers(prose, [c.q], r.j.tool_numbers, r.j.tool_clauses);
     add("every number comes from a tool, the user's message or troid's published figures", !bad.length, bad); }
   { const m = unquoted(reply).match(/\bno crossover\b|\bnever cross(es)?\b/i); add("every product has a crossover (with equal limits, the quota itself)", !m, m && m[0]); }   // run 15
   { // a firm's daily or maximum loss stated as a figure, with neither a source line for it nor a read date in the sentence
@@ -394,7 +398,7 @@ if (REPORT) {                                                      // a saved ru
     const byId = Object.fromEntries(SET.cases.map((c) => [c.id, c]));
     for (const x of record.results) {
       if (!byId[x.id]) continue;
-      x.checks = check(byId[x.id], { status: x.status, j: { reply: x.reply, variant: record.variant, tools_used: x.tools_used, tool_numbers: x.tool_numbers, error: x.error } }, record.variant);
+      x.checks = check(byId[x.id], { status: x.status, j: { reply: x.reply, variant: record.variant, tools_used: x.tools_used, tool_numbers: x.tool_numbers, tool_clauses: x.tool_clauses, error: x.error } }, record.variant);
       x.pass = x.checks.every((k) => k.pass);
     }
     record.rechecked = new Date().toISOString();
@@ -446,7 +450,7 @@ else (async () => {
     if (VARIANT === "live" && !LIVE_OP && r.j.delete_token) await api("DELETE", "/api/troid?session=" + (r.j.session || session), null, { "x-troid-token": r.j.delete_token });
     const checks = check(c, r, VARIANT), pass = checks.every((x) => x.pass);
     if (!pass) failed++;
-    record.results.push({ id: c.id, kind: c.kind, example: !!c.example, q: c.q, status: r.status, ms, model: r.j.model, tools_used: r.j.tools_used, tool_numbers: r.j.tool_numbers, usage: r.j.usage,
+    record.results.push({ id: c.id, kind: c.kind, example: !!c.example, q: c.q, status: r.status, ms, model: r.j.model, tools_used: r.j.tools_used, tool_numbers: r.j.tool_numbers, tool_clauses: r.j.tool_clauses, usage: r.j.usage,
                           tool_calls: r.j.tool_calls, reply: r.j.reply || null, error: r.j.error || null, pass, checks });
     console.log(`${pass ? "ok  " : "FAIL"} ${c.id} (${c.kind}, ${(ms / 1000).toFixed(1)} s, ${r.j.model || "-"}, tools: ${(r.j.tools_used || []).join(",") || "-"})`
                 + (pass ? "" : "\n     " + checks.filter((x) => !x.pass).map((x) => x.name + (x.detail ? " " + JSON.stringify(x.detail).slice(0, 160) : "")).join("\n     ")));

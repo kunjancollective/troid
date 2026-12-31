@@ -4,7 +4,7 @@ sections E and F; the owner's iPhone test of the preview), in Chromium against w
 is answered by the test and TradingView's script by backtest/tv_stub.py: spends nothing, calls no one. The same
 behaviours on WebKit, as an iPhone lays them out: web/test_desk_webkit.py.
 
-  python web/test_desk.py
+  python web/test_desk.py          # needs node, and `npm ci` in web/, for ask troid's side of the targets
 
 - Every desk state (one per firm × product × DESK_GRID row, plus each product's working opened; the count follows the
   products the desk offers) against OLD, the revision the calculator audit checked (29 Sep 2026; its results are the old
@@ -15,6 +15,8 @@ behaviours on WebKit, as an iPhone lays them out: web/test_desk_webkit.py.
   the margin check and the loss at the stop are new rows); every figure the audit didn't change equals the old desk's;
   the loss at the stop is the risk to the cent. The figures it changed are held by the independent audit (audit/).
 - The audit's cases as regressions (F1-F7 and the leverage held where no class is recorded), each read from the page.
+- A cheap coin's target, stop distance and fee per unit in every place the desk gives them, a short's target that would be
+  at or under zero in words, and over a grid from $80,000 to a millionth of a cent the target ask troid's size_trade gives.
 - A first view with no example trade: entry and stop empty with a grey 0.00 placeholder, the account on the gauge and
   "Enter your entry and stop to size a trade." in the readout; an entry alone is "Set your stop"; a stop alone is the
   first view. The settings keep their defaults and their notes say whose they are.
@@ -119,6 +121,11 @@ REWORDED = ["index.js.f_fpu", "index.js.f_size", "index.js.f_left",             
             "index.js.n_lev_held", "index.js.f_lev_pending_held"]                    # held to the lowest cap, not the highest
 # reworded where a placeholder carries markup ({n} is a glossary term), so mapped back by its parts
 REWORDED_TPL = ["index.js.n_left"]                                                     # this one included (the owner, 2026-10-08)
+# a leverage cap that is only for some of a firm's platforms names them, and says what the others allow (firms.json
+# lev_platforms; the owner, 2026-12-29): each wording with the one it stands for, and every set of platforms recorded
+CAP_ON = {"index.js.n_lev_capped_on": "index.js.n_lev_capped", "index.js.u_lev_band_on": "index.js.u_lev_band", "index.js.u_lev_on": "index.js.u_lev"}
+CAP_SETS = [x["lev_platforms"] for f in FIRMS.values() if isinstance(f, dict) and f.get("calc")
+            for x in (f["calc"], *f["calc"]["products"].values()) if x.get("lev_platforms")]
 NEW_ROWS = ["index.js.st_margin_check", "index.js.st_loss"]                            # F1, F6
 # the working table's rows, by label, whose figures the audit left as they were
 KEPT = ["inputs", "high at rollover", "high-water mark", "daily floor", "daily budget", "max-loss floor", "drawdown budget",
@@ -159,6 +166,9 @@ def as_old(h):
     for k in ("index.js.n_isolated_margin", "index.js.n_isolated_limit", "index.js.n_isolated_none_limit"):
         for what in ("index.js.br_daily", "index.js.dd_floor", "index.js.trailing_floor"):
             h = h.replace(_key(k, {k: EN[k].replace("{what}", EN[what])}), _key("index.js.n_isolated", EN0))
+    for k, was in CAP_ON.items():
+        for x in CAP_SETS:
+            h = h.replace(_key(k, {k: EN[k].replace("{platforms}", " and ".join(x["capped"])).replace("{others}", " and ".join(x["others"]))}), _key(was, EN0))
     h = h.replace(_key("index.js.f_dd_loosest", EN), _key("index.js.f_dd_static", EN0))
     return h.replace("<div>" + _key("index.js.n_dd_loosest", EN) + "</div>", "").replace('<div class="notes"></div>', "")
 
@@ -550,7 +560,14 @@ def main():
         with ctx.expect_page() as info:
             first.evaluate(f"window.open('{url}{DESK}?tvwidgetsymbol=BINANCEUS:SOLUSDT#desk{TV}')")
         tab = info.value
-        first.wait_for_timeout(1500)
+        # troid's tab loads the page again: wait for what is checked, up to ten seconds, not a fixed 1.5 s. The hand-over takes 0.2 s here and
+        # about 1.4 s with the CPU slowed six times, on main as on the branch where a busy GitHub runner first missed it (2026-12-29)
+        try:
+            first.wait_for_function("()=>{const a=document.getElementById('asset');return !!a&&a.value==='SOL'&&location.hash==='#desk'}", timeout=10_000)
+            if not tab.is_closed():
+                tab.wait_for_event("close", timeout=10_000)
+        except Exception:                                             # the check below says what it found instead
+            pass
         ok("a tab the tape opened hands its address to troid's tab and closes: one tab, SOL selected there",
            tab.is_closed() and first.input_value("#asset") == "SOL" and first.evaluate("location.hash") == "#desk", (tab.is_closed(), first.url))
         ctx.close()
@@ -810,6 +827,32 @@ def main():
         ok(f"CFT 1-Phase, $30,000 at 200×: no class recorded at this size, so leverage is held to {low}×, the lowest cap the firm records",
            r["rows"]["leverage used"] == [E("index.js.f_lev_pending_held").format(lev=low), f"{low}×"]
            and E("index.js.n_lev_held").format(lev=low) in r["notes"] and r["cells"]["margin"] == r["rows"]["margin"][1], r)
+        # Crypto Fund Trader's plans since December 2026: the three 1-Phase plans and the 2-Phase, then the two it no longer sells,
+        # marked, for who holds one; the desk opens on the first (the owner, 2026-12-29)
+        pg.select_option("#firm", "bitfunded")
+        pg.select_option("#firm", "crypto_fund_trader")
+        plans = pg.evaluate("()=>[...document.querySelectorAll('#profile option')].map(o=>[o.value,o.textContent.trim(),o.selected])")
+        ok(f"{cft}: the plans on sale first, the desk opening on the 1-Phase Classic; the former 1-Phase and Instant last, marked (OLD): no longer sold",
+           plans == [["1phase_classic", "1-Phase Classic", True], ["1phase_pro", "1-Phase Pro", False], ["1phase_turbo", "1-Phase Turbo", False], ["2phase", "2-Phase", False],
+                     ["1phase", "1-Phase (OLD): no longer sold", False], ["instant", "Instant (OLD): no longer sold", False]], plans)
+        # each new plan's limits, read from the page: 3% of the day start; 6%, 5% or 3% of the initial balance, static. No high-water mark is asked for
+        for prod, name, floor, room in (("1phase_classic", "1-Phase Classic", "$94,000.00", "$6,000.00"), ("1phase_pro", "1-Phase Pro", "$95,000.00", "$5,000.00"), ("1phase_turbo", "1-Phase Turbo", "$97,000.00", "$3,000.00")):
+            r = desk(firm="crypto_fund_trader", prod=prod, entry=60000, stop=59400)
+            hw = pg.evaluate("()=>{const e=document.getElementById('hwm');return !!e&&!!e.offsetParent}")
+            ok(f"{cft} {name}, $100,000: a daily floor of $97,000 and a static {floor}, $3,000 and {room} of room; no high-water mark asked for",
+               r["rows"]["daily floor"][1] == "$97,000.00" and r["rows"]["max-loss floor"] == [E("index.js.f_dd_static").format(m={"1phase_classic": 6, "1phase_pro": 5, "1phase_turbo": 3}[prod]), floor]
+               and r["rows"]["drawdown budget"][1] == room and not hw, (r["rows"].get("max-loss floor"), r["rows"].get("drawdown budget"), hw))
+        # the cap at $25,000 and under is Match-Trader's and MT5's: named, with what the others allow; one that is every platform's names none
+        on, note = "Match-Trader and MT5", E("index.js.n_lev_capped_on")
+        for prod, q, others in (("1phase_classic", 25000, "Bybit and CFT Terminal"), ("1phase_turbo", 10000, "Bybit and CFT Terminal"), ("2phase", 5000, "Bybit and CFT Terminal"), ("1phase", 25000, "Bybit"), ("instant", 10000, "Bybit")):
+            r = desk(firm="crypto_fund_trader", prod=prod, quota=q, equity=q, daystart=q, lev=20, entry=77872, stop=74814)
+            said, prov = note.format(lev=5, platforms=on, others=others, most=100), pg.inner_text("#result .prov")
+            ok(f"{cft} {prod}, ${q:,} at 20×: held to 5× on {on}, and {others} said to allow up to 100×; the rule used names the platforms too",
+               said in r["notes"] and r["rows"]["leverage used"][1] == "5×" and f"on {on} from " in prov and E("index.js.n_lev_capped").format(lev=5) not in r["notes"], (r["notes"], prov[:500]))
+        for f_, prod, q, lev, cap in (("crypto_fund_trader", "1phase_classic", 100000, 150, 100), ("bitfunded", "1step", 100000, 20, 5)):
+            r = desk(firm=f_, prod=prod, quota=q, equity=q, daystart=q, lev=lev, entry=77872, stop=74814)
+            ok(f"{FIRMS[f_]['name']} {prod}, ${q:,} at {lev}×: {cap}× is every platform's cap, so none is named",
+               E("index.js.n_lev_capped").format(lev=cap) in r["notes"] and not any("Match-Trader" in x for x in r["notes"]) and " on Match-Trader and MT5 from " not in pg.inner_text("#result .prov"), r["notes"])
         # the review's cases (2026-09-30), each read from the page. A margin cut: the explainer shows the cut, never "the
         # loss is the same either way", and every figure called the trade's risk is the loss its cell shows
         r = desk(entry=60000, stop=59990)
@@ -856,6 +899,94 @@ def main():
         ok("a tapped NVDA with Risk % −1: \"No compared firm offers NVDA…\", then the reason; the gauge's BLOCK line",
            res.startswith(E("desk2.js.tape_none").format(sym="NVDA")) and reason in res
            and pg.evaluate("document.getElementById('gauge').className") == "gauge sBLOCK" and not errs, (res[:300], errs))
+        ctx.close()
+
+        # 10. a cheap coin's target (2026-12-29): until then the desk wrote every target to cents, so a long from 0.0821 with a stop at 0.0815 had a 2R
+        # target of 0.08, under its own entry, one from 0.00001234 a target, a stop distance and a fee of 0, and a short's target could be under zero.
+        # Read from every place the desk gives them: the working table, the readout, the glossary's live lines, the explainer and the trade's card.
+        # Worked by hand: entry ± R × the stop distance, and 0.04% × (entry + stop). No DESK_GRID trade is one, so section 1 maps nothing for it
+        ctx, pg, errs = page()
+        MORE = """()=>({cells:[...document.querySelectorAll('#result .cell .s')].map(e=>e.textContent),work:[...document.querySelectorAll('#result details.work tr')].map(t=>t.textContent),
+          size:document.getElementById('gx-size').textContent,stopd:document.getElementById('gx-stopd').textContent,card:document.getElementById('ss-trade').textContent,
+          how:document.getElementById('xs').textContent})"""
+        TG, DIST, FPU, NOTE = "index.js.st_target", "index.js.st_dist", "index.js.st_fpu", E("index.js.n_target_none")
+        words = NOTE.split("{r}")[0]
+
+        def target(side, entry, stop, tR, tgt, dist, fu, note=None):
+            r = desk(side=side, entry=entry, stop=stop, targetR=tR)
+            m, rw = pg.evaluate(MORE), r["rows"]
+            pct = f"{float(dist.replace(',', '')) / float(entry) * 100:.2f}%"
+            return {"row": rw[E(TG)][1] == tgt, "readout": E("index.js.s_tgt").format(price=tgt.replace(",", "")) in m["cells"], "distance": rw[E(DIST)][1] == f"{dist} ({pct})",
+                    "fee": rw[E(FPU)][1] == fu, "stop's line": m["stopd"].replace(",", "") == E("glossary.stopd.live").format(entry=entry, stop=stop, dist=dist, pct=pct, target=tgt).replace(",", ""),
+                    "size's line": f"÷ ({dist} + {fu})" in m["size"] and f"× {entry} =" in m["size"].replace(",", ""), "explainer": f"÷ ({dist} + {fu})" in m["how"],
+                    "card": f"{entry} → {stop}" in m["card"].replace(",", ""), "inputs": any(f"{entry} · {stop} · {tR}" in x.replace(",", "") for x in m["work"]),
+                    "note": [x for x in r["notes"] if x.startswith(words)] == ([note] if note else [])}, (rw.get(E(TG)), rw.get(E(DIST)), rw.get(E(FPU)), m, r["notes"])
+
+        NONE0 = E("index.js.v_target_none")
+        for side, entry, stop, tR, tgt, dist, fu, most in [
+                ("1", "0.0821", "0.0815", 2, "0.0833", "0.0006", "0.0000654", None), ("-1", "0.0821", "0.0827", 2, "0.0809", "0.0006", "0.0000659", None),
+                ("1", "0.00001234", "0.000012", 2, "0.00001302", "0.00000034", "0.00000000974", None), ("1", "1.2345", "1.23", 2, "1.2435", "0.0045", "0.000986", None),
+                ("1", "1.2345", "1.1", 2, "1.5035", "0.1345", "0.000934", None), ("1", "0.00763227069", "0.00603991189459", 2.69, "0.01191571584965", "0.001592", "0.00000546887303", None),
+                ("-1", "0.5", "0.9", 2, NONE0, "0.4", "0.00056", "1.25"), ("-1", "0.5", "0.905", 1.235, NONE0, "0.405", "0.000562", "1.235"),
+                ("-1", "0.3", "0.4", 3.333333, NONE0, "0.1", "0.00028", "3"), ("-1", "0.4", "0.7", 1.333334, NONE0, "0.3", "0.00044", "1.333334"),
+                ("-1", "0.5", "0.81", 1.618, NONE0, "0.31", "0.000524", "1.613"), ("-1", "0.8", "0.9", 10, NONE0, "0.1", "0.00068", "8"),
+                ("-1", "0.5", "0.749999995", 2, NONE0, "0.25", "0.0005", "2"), ("-1", "0.5", "0.7499", 2, "0.0002", "0.2499", "0.0005", None),
+                ("1", "0.0000000123", "0.000000012", 2, "0.0000000129", "0.0000000003", "0.00000000000972", None),
+                ("1", "0.0000987", "0.0000922", 2, "0.0001117", "0.0000065", "0.0000000764", None), ("-1", "0.000012", "0.00001234", 2, "0.00001132", "0.00000034", "0.00000000974", None),
+                ("1", "31", "30.75", 1.25, "31.31", "0.25", "0.0247", None), ("1", "77872", "77303.5", 1.25, "78,582.63", "568.5", "62.0702", None)]:
+            got, info = target(side, entry, stop, tR, tgt, dist, fu, NOTE.format(r=tR, most=most) if most else None)
+            ok(f"a {'long' if side == '1' else 'short'} from {entry} with a stop at {stop}: the {tR}R target is {tgt}, the stop distance {dist} and the fee per unit {fu}, wherever the desk "
+               "gives them" + (f"; its note says a short can gain less than {most}R" if most else "; no note"), all(got.values()), ([k for k, v in got.items() if not v], info))
+        r = desk(side="1", entry="77872", stop="74814", targetR=-40)
+        ok("a long whose own target R is under zero: the words, never a price under zero, and no note on what a short can gain",
+           r["rows"][E(TG)][1] == NONE0 and not any(x.startswith(words) for x in r["notes"]), (r["rows"][E(TG)], r["notes"]))
+        r = desk(side="1", entry="77872", stop="74814", targetR="1e304")
+        ok("a target too large to hold stops nothing: the rest of the result is this trade's", not errs and r["rows"][E(TG)][1] == "∞" and r["rows"][E(DIST)][1] == "3,058 (3.93%)", (errs, r["rows"][E(TG)]))
+        r = desk(side="1", entry="0.00001234", stop="0.0000123", targetR=2, lev=1)
+        how = pg.evaluate(MORE)["how"]
+        ok("a trade cut to its margin on such a coin: the explainer works it out from the whole entry",
+           r["v"] == "vREDUCE" and " × 0.00001234 ÷ 1× = " in how and "÷ 0.00001234 = " in how, (r["v"], how))
+        # the same target as ask troid's size_trade, which web/test_fee_parity.js holds to the MCP server's
+        grid = []
+        for e in ["79812.5", "2455.31", "117.47", "31", "13.205", "1.2345", "1.0465", "0.5", "0.38215", "0.0821", "0.012345", "0.001234", "0.000225", "0.0000987", "0.00001234", "0.00000512", "0.00000037", "0.0000000123"]:
+            for pct in (0.1, 0.4, 0.9, 2.5, 8, 45):
+                grid += [["long" if s > 0 else "short", e, f"{float(e) * (1 - s * pct / 100):.{len(e.partition('.')[2]) + 3}f}", tR] for s in (1, -1) for tR in (0.5, 1, 1.25, 2, 3.3)]
+        node = subprocess.run(["node", "-e", """const H=require(process.argv[1]),T=JSON.parse(require("fs").readFileSync(0,"utf8")),B={firm:"bitfunded",product:"1step",quota:100000,equity:100000,day_start:100000,risk_pct:0.5,leverage:5};
+          console.log(JSON.stringify(T.map(([side,e,s,target_r])=>{const r=H._runTool("size_trade",{...B,side,entry:+e,stop:+s,target_r},"live");return [r.target,(r.notes||[]).filter(n=>/can't be reached/.test(n))]})))""",
+                                         str(ROOT / "web" / "api" / "troid.js")], input=json.dumps(grid), capture_output=True, text=True)
+        ask = json.loads(node.stdout) if node.returncode == 0 else []
+        mine = pg.evaluate("""g=>{const F={quota:100000,equity:100000,daystart:100000,hwm:'',hirollover:'',riskPct:0.5,capPct:35,lev:5,mode:'cross'},$=i=>document.getElementById(i);for(const k in F)$(k).value=F[k];
+          return g.map(([side,e,s,r])=>{$('side').value=side==='long'?1:-1;$('entry').value=e;$('stop').value=s;$('targetR').value=r;$('quota').dispatchEvent(new Event('input'));
+            const row=[...document.querySelectorAll('#result details.work tr')].map(t=>[...t.children].map(c=>c.textContent)).find(t=>t[0]===T.st_target);
+            return [row&&row[2],[...document.querySelectorAll('#result .cell .s')].map(c=>c.textContent).find(t=>t.startsWith(T.s_tgt.split('{')[0])),[...document.querySelectorAll('#result .notes > div')].map(d=>d.textContent),document.getElementById('gx-stopd').textContent]})}""", grid)
+        LINE = E("glossary.stopd.live").split("{pct}")[1]
+
+        def same(a, d):
+            said = [x.replace("’", "'").replace(" — ", ". ").lower() + "." for x in d[2] if x.startswith(words)]
+            if not d[3].endswith(LINE.format(target=d[0])):
+                return False
+            if a[0] is None:
+                return d[0] == NONE0 and d[1] == E("index.js.s_tgt").format(price=NONE0) and said == [x.lower() for x in a[1]] and len(said) == 1
+            return not said and float((d[0] or "nan").replace(",", "")) == a[0] and d[1] == E("index.js.s_tgt").format(price=d[0].replace(",", "")) and len(d[0].partition(".")[2]) >= 2
+        off = [(g, a, d[:2] + d[3:]) for g, a, d in zip(grid, ask, mine) if not same(a, d)]
+        none = sum(a[0] is None for a in ask)
+        ok(f"{len(grid)} trades, long and short, from $79,812.50 to a millionth of a cent: the desk's target is ask troid's, in its table, its readout and the stop's line; the {none} no short can reach are said in ask troid's words",
+           len(ask) == len(mine) == len(grid) == 1080 and none == 18 and not off, (len(off), off[:3]) if ask else node.stderr)
+        wrong = [(g, d[0]) for g, d in zip(grid, mine) if d[0] != NONE0 and (float((d[0] or "nan").replace(",", "")) - float(g[1])) * (1 if g[0] == "long" else -1) <= 0]
+        ok("  and none of them is at the entry or on the losing side of it", not wrong, (len(wrong), wrong[:3]))
+        ok("no page error on a cheap coin", not errs, errs)
+        ctx.close()
+        ctx, pg, errs = page(locale="de-DE")                          # figures are written as the visitor's browser writes them
+        r = desk(side="-1", entry="0.5", stop="0.9", targetR=2.5)
+        ok("a browser that writes decimals with a comma: the note's two Rs are written the same way", [x for x in r["notes"] if x.startswith(words)] == [NOTE.format(r="2,5", most="1,25")], r["notes"])
+        ctx.close()
+        ctx, pg, errs = page(w=375, is_mobile=True, has_touch=True)
+        OPEN, wide = "()=>{for(const d of document.querySelectorAll('#desk details'))d.open=true;return [document.scrollingElement.scrollWidth,innerWidth]}", []
+        pg.evaluate(OPEN)                                             # the account's card is folded on a phone, its fields out of reach
+        for side, entry, stop in [("1", "0.0000000123", "0.000000012"), ("-1", "0.5", "0.9")]:
+            desk(side=side, entry=entry, stop=stop)
+            wide.append(pg.evaluate(OPEN))
+        ok("a phone 375 px wide: the longest prices, the words and the note fit, every fold open", all(a <= b for a, b in wide) and not errs, (wide, errs))
         ctx.close()
 
         size = sum((PUB / f).stat().st_size for f in ("ticker.js", "calendar.js", "desk2.js"))

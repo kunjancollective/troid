@@ -20,19 +20,23 @@ Risk tooling and research for prop-firm traders (Bitfunded rule set).
 
 Bitfunded rewrote its Terms on 2026-12-08 (read 2026-12-24): every older clause number is dead.
 
-- 9.1(g) — purchased signals prohibited; 9.1(b) — copied, mirrored or coordinated trading; 9.1(c) — bots.
+- 9.1(g) — purchased signals prohibited; 9.1(b) — copied, mirrored or coordinated trading; 9.1(c) — bots, unless permitted in writing.
 - The owner's rule (2026-12-24, replacing "entry logic is never a product here"): troid may publish free, logged, educational
   chart studies. Each is logged before its outcome is known, every outcome stays public, and its measured record sits beside
   it. Never sold, never in troid Pro, never sized to a reader's account, never called confident or a recommendation. Nothing
   publishes until Bitfunded has answered in writing and the rules have been tested on history.
 - Hold limit is TIERED (help centre, Restricted Trading Practices s.1): majors 10d, other crypto 7d, TradFi 5d, in exact hours (FAQ). Engine uses 60 bars for BTC; set per asset.
 - 5 simultaneous trades max (RTP s.3).
-- Concentration is a PENALTY LADDER by product (RTP, Excessive Risk Concentration ('All In' Trading), read 2026-10-04), in the firm's words "N% payout penalty": 2-Step & 1-Step 65–74% → 50%, 75–89% → 60%, 90–95% → 65%, 96–100% → 70%; Instant Funding 55–64% → 50%, 65–74% → 55%, 75–89% → 60%, 90–95% → 65%, 96–100% → 70%. Which one the Express, or an account
+- Concentration is a PENALTY LADDER by product (RTP s.2, Excessive Risk Concentration ('All In' Trading), read 2026-10-04 and 2026-12-28), in the firm's words "N% payout penalty": 2-Step & 1-Step 65–74% → 50%, 75–89% → 60%, 90–95% → 65%, 96–100% → 70%; Instant Funding 55–64% → 50%, 65–74% → 55%, 75–89% → 60%, 90–95% → 65%, 96–100% → 70%. Which one the Express, or an account
   funded after a challenge, has isn't recorded: the owner's to settle (asked 2026-12-28).
   The margin of every open position counts together (RTP s.3, read 2026-12-28), not one trade's or correlated trades' alone.
 - 2 closed trades (3 on Instant) per payout period, each ≥10 min, before a payout (RTP s.4). Repeated trading without SL/TP can be
   classed as excessive risk (RTP s.5).
 - Day Trader Challenge ($10k, 1–8 hours, 2×–5× boost) is a different product; the strategy cannot run in its window.
+- Flex (two stages, target 4% then 8%) is on the home page alone (Challenge Plans, read 2026-12-29): 4/4 in both stages and once
+  funded, so its crossover is the starting balance. Its split, refund and margin limit are stated nowhere: pending, never another
+  plan's. The RTP names the 2-Step, 1-Step and Instant, not Flex: its hold limit, 5 open trades and 2 closed ones are applied to
+  Flex as the stricter reading.
 - No minimum trading days (FAQ). The engines keep 5: their configs are frozen, and 5 is the stricter figure.
 - 9.1(b) — no opposite positions within or across accounts. Not detectable from a trade plan: state it, don't claim to check it.
 - 9.1(d), (e), (h) — no exploiting of price errors, latency or the simulation (high-frequency trading, tick-scalping, arbitrage), no
@@ -40,20 +44,25 @@ Bitfunded rewrote its Terms on 2026-12-08 (read 2026-12-24): every older clause 
 - Funded (Trader Stage) limits differ by path (help centre, Challenge & Trader Stage): after 1-Step 4/6, after
   Express 3/3, after 2-Step 5/8, Instant 3/6. A daily or maximum loss breach disqualifies automatically; for any other breach
   Bitfunded may (7.3), or act in proportion (10.2). Bitfunded reviews before every payout (10.1) and may ask for explanations
-  (10.4); a restricted practice found there: a 50% penalty (RTP s.8). It can end an account without a breach too, on notice (23.2).
+  (10.4); a restricted practice found there: a 50% penalty (RTP s.8). It can end an account without a breach too (23.2):
+  at once for legal, security or payment-partner reasons, else on notice.
 - Reset 00:00 UTC+8 = 16:00 UTC, effective by 00:10 UTC+8 (16:10 UTC); don't count on a fresh daily budget before 16:10.
 - Refund: 2-Step only, with the third successful payout (12.2), never on one from a promotion (help centre).
-- Payouts: 2 per 30 days on one challenge and 5 across; Instant one a month, 5% profit from the second (FAQ). Each but Instant's
+- Payouts: 2 per 30 days on one challenge and 5 across, one a month after 10 in total; Instant one a month, 5% profit from the second (FAQ). Each but Instant's
   first waits for the Profit-Sharing Day (by default 30 days after the first trade, then after each withdrawal), when open
   trades are closed (help centre).
   Identity checks can be asked for at any time, and always from $10,000 of profit (5.4; help centre). Paid only to a wallet in the
   trader's own name (14.4), and the balance is adjusted after it (14.5): withdrawn profit no longer widens the room above the floor.
-- A challenge bought before 8 December 2026: its price, targets, limits and split stay as bought (6.2, 11.3), the refund follows
-  the current Terms (12.3). Whether the rest counts as fixed at purchase isn't stated, and using the service accepts a change
-  (25.2): say to ask Bitfunded in writing, and until it answers to follow whichever rule is stricter. Two older ones were: 5 trading
-  days (1-Step, each 2-Step stage) and no change of strategy between the evaluation and the funded account.
+- A challenge bought before 8 December 2026: its price, targets, limits and split stay as bought (6.2, 11.3; 6.3 for the
+  exceptions). Whether the rest counts as fixed at purchase isn't stated, and using the service accepts a change (25.2): say to
+  ask Bitfunded in writing, and until it answers to follow whichever rule is stricter. Older ones that were: 5 trading days
+  (1-Step, each 2-Step stage), no change of strategy between the evaluation and the funded account, no marketed strategy, one
+  account per level. The refund is open too: the older Terms promised it on every level once completed, at the first profit split
+  (the help centre and the FAQ: the 2-Step only); the current ones prevail over any earlier version of the Refund and Cancellation
+  Policy (12.3) and are, with the Rules and two policies, the entire agreement (28.1). Never state it as settled; outside the
+  2-Step, say not to count on it.
 - 4.2 — residents of Restricted Jurisdictions barred, whatever ID they hold; no published list found. Never promote a way around it.
-- 5.1 one User Profile; 6.3 one active Trader Stage account per size. Max $355,000 across 7 sizes. An account is personal (5.2):
+- 5.1 one User Profile; one active Trader Stage account per size (FAQ; 6.3 lets Bitfunded set it). Max $355,000 across 7 sizes. An account is personal (5.2):
   none shared, sold or bought for someone else. A breach of section 5 can close every account (10.2).
 
 ## Layout
@@ -75,6 +84,14 @@ Bitfunded rewrote its Terms on 2026-12-08 (read 2026-12-24): every older clause 
   renders `/sources`; `figures.json` holds the canonical figures and where each is read from; `claim_check.py`, run by
   `verify_claims.py`, fails on a public number with no tier and source, a claim word with no citation, or a page that
   disagrees with `figures.json` (challenge-proof audit, 2026-09-26; exceptions in `claim_allow.json`, each with why).
+- `backtest/studies/` — the daily studies' research, MEASURED and exploratory (`RESULTS.md`, from `sweep_test.py`,
+  `wave_test.py` and `levels_test.py`), and their level engine, `levels.py`: closed 4h bars in, levels out with the bars that
+  made them. It holds no future bar, so no level can look ahead. On 2026-12-30 the owner checked 20 of its charts and settled
+  six points. Two now differ from the handoff: the Fibonacci leg joins the last swing high and the last swing low, or a higher
+  high or lower low between them, and a finished wave count needs wave 5 past wave 3. A third, the 180-bar limit on order
+  blocks, was added to the handoff and stays. `test_levels.py` (run by `tests.yml`) makes `levels_test.py`'s hunts, bounces and
+  breaks again from it, and holds it to a second reading of every definition: change a definition in both, and that is a new
+  test, not a fix. No page of the site shows the studies; these files can be read in the public repository.
 - `.github/workflows/` — `shadow.yml` is the daily loop (16:20 UTC, commits the diff, only on `RESULT: 0 failed`);
   `tests.yml` runs every page and tool test (`web/test_*`, `backtest/test_shadow2.py`, `phone_check.py`) on every pull
   request and fails on a test file it does not list; `web/test_mcp_server.py` takes the newest mcp that troid's server allows
@@ -98,7 +115,7 @@ Bitfunded rewrote its Terms on 2026-12-08 (read 2026-12-24): every older clause 
   `audit.js`'s line, with "Rules read" on its own line (`site.json` `calc_audit`). Only that pull request's merge moves
   the line: `.github/workflows/audit-age.yml` reads main's `audit.json` daily and, past 8 days old, opens an issue naming
   the audit pull requests still open, once per stuck week (W45 and W46 passed and waited unmerged, 2026-11-16).
-- `mcp/` — the troid MCP server. Tools must never place orders or generate signals; the daily studies are a separate, published page.
+- `mcp/` — the troid MCP server. Tools must never place orders or generate signals; the daily studies are a separate page (none is published yet).
 - troid Pro's waitlist (`web/templates/pro.html` → `web/pro/waitlist.html`, `web/api/pro/waitlist.js`), published since
   gate 0 cleared (Vercel Pro, 2026-09-28): served at /pro only with `TROID_WAITLIST=on` and its key in Vercel, and
   `site.json` `pro_waitlist` adds the FAQ's "Will troid charge?", the Terms' waitlist paragraph, /pro to the sitemap and
@@ -137,9 +154,10 @@ Bitfunded rewrote its Terms on 2026-12-08 (read 2026-12-24): every older clause 
   verdict, readout or working: under the result on a phone, under the Your risk card from 1100 px, the selected firm's
   line only and only when its link is live, the same in every state (`web/test_desk_aff.py`);
   every affiliate link, wherever a page shows one, sits in `data-geo="<firm>"` and shows only once `/api/where` (Vercel's
-  country header) puts the visitor outside that firm's lists in `geo.json` (its own terms, from firms.json's
-  `availability.excluded`; the embargo and law lists for every firm; the owner, 2026-10-03), hidden on any failure
-  (fail closed), never changing a figure (`backtest/geo.py`, `web/public/geo.js`, `web/test_geo.py`);
+  country header) puts the visitor outside that firm's lists in `geo.json` (its own terms and help centre, from
+  firms.json's `availability.excluded`: where only one of them lists a country, the stricter counts (the owner,
+  2026-12-29); the embargo and law lists for every firm; the owner, 2026-10-03), hidden on any failure (fail closed),
+  never changing a figure (`backtest/geo.py`, `web/public/geo.js`, `web/test_geo.py`);
   `phone_check.py` proves no page runs off a phone (375/390 px at 100–130% text, form controls
   sized as WebKit sizes them); `web/i18n/README.md` has the workflow. Every page's head comes from `site_build.head_extra()` (canonical,
   og:type and site name, the X card) and its JSON-LD from `site_build.jsonld()`, which `finish()` places before `</head>`
