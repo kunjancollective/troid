@@ -6,7 +6,7 @@
 Forward-fills any gaps with flat bars so engine.py's regular-step contract holds,
 and prints how many it filled. Reads api.binance.us, the one feed everything here runs on
 (CLAUDE.md, Feeds). BINANCE_HOSTS (comma-separated) names other hosts, tried in order; the
-workflows set it to api.binance.us too. Until 2026-12-30 this tried api.binance.com first. It
+workflows set it to api.binance.us too. Until 2026-12-31 this tried api.binance.com first. It
 refuses GitHub's runners most of the time, not always: four runs of the ledger read it.
 NOT tested from the sandbox that wrote it (no egress there) — run it in Claude Code.
 """

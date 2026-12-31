@@ -143,7 +143,7 @@ ok("on the stored bars the ledger logs nothing twice and keeps its state",
 
 def forget(d, k=5):
     """The journal without its k newest trades, so that a run has some to log; what every file then holds. More than one, because the
-    newest may be a trade that a run on api.binance.com logged before 2026-12-30, and no run on api.binance.us gives that one again."""
+    newest may be a trade that a run on api.binance.com logged before 2026-12-31, and no run on api.binance.us gives that one again."""
     lines = (d / "journal.csv").read_text().splitlines(keepends=True)
     (d / "journal.csv").write_text("".join(lines[:-k]))
     return held(d)
