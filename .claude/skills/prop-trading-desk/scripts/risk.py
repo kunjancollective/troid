@@ -264,6 +264,58 @@ def resolve_target(args, entry: float, stop: float) -> float | None:
     return None
 
 
+# The trade's own numbers, checked in this one place before any figure is worked out from them, by the rule
+# kunjancollective/troid#102 gives ask troid (tradeFigures() in web/api/troid.js) and the MCP server (_bad_figures() in
+# mcp/server.py). Until 2026-12-29 a leverage of -5 read OK with a margin of -$9,262.69, an entry, stop or risk of NaN OK with no
+# size, a stop 150% under a long's entry OK, and a target under that entry OK with a reward-to-risk of 16.67.
+TRADE_FIGURES = ("entry", "stop", "stop_pct", "stop_atr", "atr", "target", "target_r", "target_pct", "leverage", "risk_usd", "risk_pct")
+
+
+def trade_figures(args) -> tuple[argparse.Namespace, list[str]]:
+    """Return (the trade with its numbers as numbers, what is wrong with each one that can't be right).
+
+    Each one given is checked, used by the trade or not: a number above zero as float() reads one (".5" and "6e4" too), or
+    with commas between thousands ("60,000"). One left out stays out. A blank one is refused, not taken as left out: an empty
+    variable in a shell would size the trade at the default leverage or risk.
+    """
+    trade, bad, got = argparse.Namespace(**vars(args)), [], {}
+    for name in TRADE_FIGURES:
+        text = getattr(args, name)
+        if text is None:
+            continue
+        try:
+            number = float(text.replace(",", "") if PLAIN_NUMBER.fullmatch(text.strip()) else text)
+            got[name] = text.strip()[:40]
+        except ValueError:
+            number, got[name] = math.nan, json.dumps(text, ensure_ascii=False)[:40]
+        if 0 < number <= sys.float_info.max:                          # NaN and infinity fail it, as in balances()
+            setattr(trade, name, number)
+        else:
+            bad.append(f"--{name.replace('_', '-')} must be a number above zero (got {got[name]})")
+    if bad:
+        return trade, bad
+
+    # Each is a number above zero. Together they can still put a price at zero or below, where nothing trades, or the target
+    # where the trade loses. A stop on the wrong side of the entry is size_trade's to block, as before, and named before a target
+    # that is only as far off as that stop puts it.
+    long, entry = args.side == "long", trade.entry
+    stop = resolve_stop(trade, entry)
+    target = resolve_target(trade, entry, stop)
+    if stop <= 0 and trade.stop_atr is not None:
+        bad.append(f"--stop-atr x --atr must be under the entry on a long (got {trade.stop_atr * trade.atr:.15g}): "
+                   "the stop would be at zero or below")
+    elif stop <= 0:
+        bad.append(f"--stop-pct must be under 100 on a long (got {got['stop_pct']}): the stop would be at zero or below")
+    if trade.target is not None and (target <= entry if long else target >= entry):
+        bad.append(f"--target must be {'above' if long else 'under'} the entry on a {args.side} (got {got['target']})")
+    elif target is not None and target <= 0 and trade.target_r is None:
+        bad.append(f"--target-pct must be under 100 on a short (got {got['target_pct']}): the target would be at zero or below")
+    elif target is not None and target <= 0 and stop > entry:
+        bad.append(f"--target-r x the stop distance must be under the entry on a short (got {trade.target_r * (stop - entry):.15g}): "
+                   "the target would be at zero or below")
+    return trade, bad
+
+
 def size_trade(cfg: dict, args) -> dict:
     b = budgets(cfg)
     rules, risk_cfg = cfg["rules"], cfg.get("risk", {})
@@ -506,7 +558,10 @@ def load_config(path: str, profile: str | None = None) -> dict:
     p = Path(path)
     if not p.is_file():
         sys.exit(f"No config at {path}. Copy config.example.json to config.json.")
-    cfg = json.loads(p.read_text())
+    try:
+        cfg = json.loads(p.read_text())
+    except ValueError as e:                   # it names the line and column: a balance typed 102,000 without quotes, say
+        sys.exit(f"{path} isn't valid JSON: {e}")
     name = profile or cfg.get("active_profile")
     profiles = cfg.get("profiles", {})
     if name:
@@ -535,19 +590,22 @@ def main(argv=None) -> int:
     b = sub.add_parser("budget"); b.add_argument("--json", **jsonflag)
 
     s = sub.add_parser("size"); s.add_argument("--json", **jsonflag)
+    # A computed "-1.2e-05", or "-5,000", is the flag's value, as Python 3.14 reads it: until then argparse takes it for another
+    # flag and says none was given.
+    s._negative_number_matcher = re.compile(r"-(\.?\d|inf|nan)", re.IGNORECASE)
     s.add_argument("--symbol", required=True)
     s.add_argument("--side", required=True, choices=["long", "short"])
-    s.add_argument("--entry", type=float, required=True)
-    s.add_argument("--stop", type=float)
-    s.add_argument("--stop-pct", dest="stop_pct", type=float)
-    s.add_argument("--stop-atr", dest="stop_atr", type=float)
-    s.add_argument("--atr", type=float, help="ATR value from TradingView")
-    s.add_argument("--target", type=float)
-    s.add_argument("--target-r", dest="target_r", type=float)
-    s.add_argument("--target-pct", dest="target_pct", type=float)
-    s.add_argument("--leverage", type=float)
-    s.add_argument("--risk-usd", dest="risk_usd", type=float)
-    s.add_argument("--risk-pct", dest="risk_pct", type=float)
+    s.add_argument("--entry", required=True)
+    s.add_argument("--stop")
+    s.add_argument("--stop-pct", dest="stop_pct")
+    s.add_argument("--stop-atr", dest="stop_atr")
+    s.add_argument("--atr", help="ATR value from TradingView")
+    s.add_argument("--target")
+    s.add_argument("--target-r", dest="target_r")
+    s.add_argument("--target-pct", dest="target_pct")
+    s.add_argument("--leverage")
+    s.add_argument("--risk-usd", dest="risk_usd")
+    s.add_argument("--risk-pct", dest="risk_pct")
 
     args = ap.parse_args(argv)
     args.json = getattr(args, "json", False)
@@ -561,6 +619,9 @@ def main(argv=None) -> int:
             print_budget(b, cfg.get("_active", ""))
         return 0
 
+    args, bad = trade_figures(args)
+    if bad:
+        sys.exit("; ".join(bad))
     r = size_trade(cfg, args)
     if args.json:
         print(json.dumps(r, indent=2, default=str))
