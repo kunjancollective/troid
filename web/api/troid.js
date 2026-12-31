@@ -77,6 +77,7 @@ const path = require("path");
 const crypto = require("crypto");
 const Anthropic = require("@anthropic-ai/sdk").default;
 const NUMBERS = require("./_numbers.js");                                    // where a reply's numbers come from
+const OFFERS = require("./_offers.js");                                      // whether an answer offers a product
 const PLAN_TOLD = require("./_plan_told.js");                                // whether an answer tells what the plan check found
 
 const ENABLED = process.env.TROID_ASSISTANT === "on";
@@ -3034,7 +3035,7 @@ const NOT_BUDGET_AFTER_RX = /^\s*(?:[A-Za-z’'-]+\s+){0,2}(account|accounts|cha
 // left on my challenge") is no budget, nor is one that a tool took this turn as the account's balance, its day's start or a trade's risk ("I risk $300 a
 // trade"): until 2026-12-29 a right answer to such a question gave way to the challenges the amount would buy. It stays one where the question asks what to
 // buy, where the money stands beside the account ("$300 and my account failed", "$300 for my challenge"), or where the answer offers a product (offersNone)
-const MY_ACCOUNT = "(?:my|our) (?:[\\w$,.%-]+ ){0,3}?(?:accounts?|challenges?|evaluations?|payouts?|[123][- ]?(?:step|phase)|express|instant|flex|classic|pro|turbo)\\b";
+const MY_ACCOUNT = "(?:my|our) (?:(?:Crypto Fund Trader|[\\w$,.%-]+) ){0,3}?(?:accounts?|challenges?|evaluations?|payouts?|[123][- ]?(?:step|phase)|express|instant|flex|classic|pro|turbo|ascend|break(?![- ]?even))\\b";
 const OF_ACCOUNT_RX = new RegExp("#(?!\\s*(?:to|I['’]?d? (?:want|like) to) (?:put|add|pay|invest|spend|move|scale)\\b)[^.?!\\n]*?\\b(?:in|on|from|of|off|before|to (?:pass|go to|reach)|for this) (?:\\w+ ){0,3}?" + MY_ACCOUNT +
   "|\\b" + MY_ACCOUNT + "(?:(?!\\b(?:and|but)\\b|[,;])[^.?!\\n])*#|\\b(?:withheld|withdrew|to withdraw (?:from|as)|as a funded trader)\\b", "i");
 const TO_BUY_RX = new RegExp("\\b(?:which|what|best|cheapest|any|another|new|next|second|bigger|larger)\\b[^.?!\\n]{0,30}\\b(?:firms?|challenges?|evaluations?|products?|accounts? (?:can|should|do|to|is|would|for))\\b|\\bwhat (?:can|should|could|do|would) (?:I|you) (?:buy|get|take|pick|do with)\\b|" +
@@ -3067,18 +3068,10 @@ function budgetPicks(t) {
   if (BUDGET_PICK_RX.test(body)) return true;
   return body.split(/(?<=[.!?])\s+|\n+/).some((s) => /(?:\$|€)\s?\d/.test(s) && BUDGET_BUY_RX.test(s) && new Set((s.match(BUDGET_PRODUCT_RX) || []).map((x) => x.toLowerCase())).size === 1);
 }
-// The answer offers no product: it names one only in a sentence that states that product's rule ("The Express is open to you again" states none), neither
-// alone ("Yes, the 1-Step: …") nor as something to take ("another 1-Step", "Instant suits you", "it costs nothing in the end")
-const ONE = "(?:Express|Instant|Flex|[12]-Step|1-Phase(?: (?:Classic|Pro|Turbo)\\b(?!,? (?:(?:and|or) )?(?:Classic|Pro|Turbo)\\b))?|[23]-Phase|Ascend|Break)\\b", ONE_RX = new RegExp("\\b" + ONE, "i");
-const RULE_SAID_RX = /\b(?:payouts?|pays?|paid|profits?|shares?|splits?|refund\w*|comes? back|closed trades?|daily|maximum|loss(?:es)?|limits?|floors?|penalt\w*|margin|ladder|balance|withdraw\w*|leverage)\b/i;
-const OFFERED_RX = new RegExp("^\\W*(?:(?:yes|no|the|an?|another|only|(?:\\w+ ){0,2}\\w+['’]s)\\W+)*" + ONE + "\\W*(?:[.:,(]|$)|\\b(?:another|new|fresh|bigger|larger|smaller) " + ONE +
-  "|\\b(?:buy|buys|buying|afford\\w*|cheap\\w*|fits|suits|costs? (?:only|just|nothing|less|[$€])|makes sense|possible|enough|open to you|start(?:ing)? (?:again|over|with|on)|go (?:for|with))", "i");
-// Which plans a page of the firm's names, and which it doesn't (what the plan check says of Flex), is no offer, and neither is that a plan is no longer
-// sold: that much of a sentence is set aside, and the rest still counts ("the 1-Phase is no longer sold: take the 1-Phase Classic" offers one)
-const ONES = "(?:the )?" + ONE, OF_PLAN_RX = new RegExp("\\bnames (?:only )?" + ONES + "(?:(?:,|,? and|,? or) " + ONES + ")*(?:,? (?:but )?not " + ONES + ")?(?!(?: (?:Classic|Pro|Turbo))? as\\b)|\\b(?:doesn['’]t|does not) name " + ONES + "|\\b" + ONE + " (?:isn['’]t|is not) named\\b|\\b" + ONE + "(?: \\(OLD\\))? (?:is|are) no longer sold\\b", "gi");
-// Crypto Fund Trader's three by their short names ("the Turbo is open to you") read as by their full ones; all of them in one list stay a list, and "a classic mistake" is no plan
-const SHORT_RX = /(?<!(?:-Phase|-Step|troid) |\b(?:Classic|Pro|Turbo)(?:,|,? and|,? or) )\b(?:Classic|Pro|Turbo)\b(?!,? (?:(?:and|or) )?(?:Classic|Pro|Turbo)\b)/g;
-const offersNone = (t) => stripSources(String(t)).replace(/\*\*|__/g, "").split(/\n+/).flatMap(sentencesOf).map((s) => s.replace(SHORT_RX, "1-Phase $&").replace(OF_PLAN_RX, " ")).every((s) => !ONE_RX.test(s) || (RULE_SAID_RX.test(s) && !OFFERED_RX.test(s)));
+// The answer offers no product: it names one only where it states that product's rule ("The Express is open to you again" states none), and nothing in it picks,
+// praises or prices one. web/api/_offers.js reads it, with the question; it takes from here how a text splits into sentences, its sums and troid's own prices
+const sumsIn = (s) => [...String(s).matchAll(MONEY_RX)].map((m) => +m[1].replace(/,/g, "") * (m[2] ? 1000 : 1)), PRICES = () => { const M = new Map(); for (const r of pricedProducts()) for (const v of [r.price, r.promo_price, r.activation_fee]) if (v) M.set(v, (M.get(v) || []).concat(r.label.toLowerCase())); return M; };
+const offersNone = (t, asked, why) => OFFERS.offersNone(t, asked, { sentencesOf, stripSources, sumsIn, prices: PRICES(), firms: context().firms }, why);
 // every product the list holds named beside its price on a line of its own, with its source and read date or that it has
 // none, cheapest first; and the reply's text ending with the fixed line
 const escRx = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -3094,7 +3087,8 @@ function budgetGaps(t, out) {
   }
   return { missing, undated, ordered: at.every((v, k) => k === 0 || v >= at[k - 1]), closes: body.endsWith(BUDGET_CLOSE) };
 }
-const budgetFor = (t, tools, asked) => budgetFromTools(tools) || budgetOf(asked, offersNone(t), accountsOwn(tools));
+// the answer is read for an offer only where the question names money that would get the list: the first reading of a server's life takes 0.2 s
+const budgetFor = (t, tools, asked) => budgetFromTools(tools) || (budgetOf(asked, false) && budgetOf(asked, offersNone(t, asked), accountsOwn(tools)));
 function budgetNote(t, tools, asked) {
   const b = budgetFor(t, tools, asked);
   if (!b) return null;
@@ -3704,6 +3698,7 @@ module.exports._widensMaxLoss = widensMaxLoss;
 module.exports._budgetOf = budgetOf;
 module.exports._budgetPicks = budgetPicks;
 module.exports._budgetGaps = budgetGaps;
+module.exports._offersNone = offersNone;
 module.exports._budgetListed = budgetListed;
 module.exports._budgetText = budgetText;
 module.exports._promptEcho = promptEcho;
