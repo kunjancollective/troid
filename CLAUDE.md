@@ -110,7 +110,8 @@ Bitfunded rewrote its Terms on 2026-12-08 (read 2026-12-24): every older clause 
   `web/public/audit.json` and `audit/reports/<week>.md`; `audit/SPEC.md` is the contract the desk and the model were
   written from, separately; `.github/workflows/audit.yml` runs it on every pull request (passing at once when nothing
   the desk reads changed: its code, `firms.json`, the words it finds rows by, the generators, `audit/`) and on Sundays
-  at 22:00 UTC, when it commits the result to `audit/<week>` and opens a pull request for the owner, never to main. The desk shows it in
+  at 22:00 UTC, when it commits the result, and the home page's line built from it (`site_build.py --audit-line`, after the audit has
+  read the desk), to `audit/<week>` and opens a pull request for the owner, never to main. The desk shows it in
   `audit.js`'s line, with "Rules read" on its own line (`site.json` `calc_audit`). Only that pull request's merge moves
   the line: `.github/workflows/audit-age.yml` reads main's `audit.json` daily and, past 8 days old, opens an issue naming
   the audit pull requests still open, once per stuck week (W45 and W46 passed and waited unmerged, 2026-11-16).

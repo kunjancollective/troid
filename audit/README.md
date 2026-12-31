@@ -13,7 +13,7 @@ the desk's or the generators'. (HANDOFF-calculator-audit, 29 Sep 2026.)
 | `provenance.py` | Which rules the desk sizes with, the source `firms.json` records for each and the date troid read it: the report's unsourced, pending and stale lists, and the range the desk's "Rules read" line must show. |
 | `cases.py` | The seed's 23 edge cases and a named regression for each fix, each pinned to figures worked by hand; the desk's grid (six rows) on every product it offers; 1,000 random cases seeded by the ISO week. |
 | `run.py` | Serves the built site, drives the English desk and the right-to-left `/ar` (a draft preview built for the run) in Chromium, compares, runs the data checks, and writes `web/public/audit.json` and `reports/<week>.md`. |
-| `reports/` | One report a week, committed with `audit.json` through a pull request the Sunday run opens (`.github/workflows/audit.yml`). |
+| `reports/` | One report a week, committed with `audit.json` and the home page's line built from it, through a pull request the Sunday run opens (`.github/workflows/audit.yml`). |
 
 ## Running it
 
@@ -57,6 +57,12 @@ that work; a second would make "a pull request with a failing audit can't merge"
   shows a red check but can still be merged. When it is required, shadow.yml, calendar.yml and data.yml (which push
   straight to main) need a bypass.
 
+GitHub holds the checks of a pull request that a workflow opened until someone with write access approves them: on
+each week's pull request `tests`, `verify` and `audit` wait, with no jobs, until the owner presses "Approve workflows to
+run" in its merge box. That is GitHub's rule for the workflow's own token, not a setting here, and nothing here works
+around it: W49, W51 and W52 were merged with none of the three run. The publish job starts one more run of the audit on
+the branch, which needs no approval.
+
 A week run again replaces the branch only while it holds nothing but troid-audit's own commits: a commit anyone else
 pushed to `audit/<week>` stops the run with an error, and the push is leased on the commit it read, so a branch that
 moved meanwhile is refused too.
@@ -80,6 +86,15 @@ it drove under `pages` and a draft driven as a preview (Arabic) by its language 
 claim, on its own line, written at build time from `firms.json`. `web/i18n/site.json` `calc_audit` takes both off the
 page. Tests: `python web/test_audit_line.py`; `backtest/verify_claims.py` holds `audit.json` to its report and the
 rules line to `firms.json`.
+
+The week's pull request carries the page as well as `audit.json`, so main never holds one week's file and another
+week's line. After the audit job has read the desk, never before, the publish job runs
+`python3 backtest/site_build.py --audit-line`: the line on the home page as the build writes it, the page's entry in
+`sitemap.xml`, and nothing else a build at that hour might change (the status light gone still, a new calendar read).
+Until 2026-12-28 the workflow committed `audit.json` and the report alone: merged so, W49, W51 and W52 each left the
+page a week behind, and `web/test_audit_line.py` red on every pull request, until the next shadow run built it. If the
+home page's text changes on main while a week's pull request waits, the two conflict: run the week again by hand
+(Actions > audit > Run workflow, with its week), which rebuilds the branch from main.
 
 The line moves only when a week's pull request is merged. `.github/workflows/audit-age.yml` reads main's `audit.json`
 once a day and, past 8 days old, opens an issue ("audit line stale: still on <week> (<date>)") naming the audit pull
