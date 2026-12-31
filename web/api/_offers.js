@@ -263,7 +263,7 @@ function offersNone(answer, asked, { sentencesOf, stripSources, sumsIn, prices, 
   const theirs = plansIn(named(q.replace(/\b([123])[- ]?(step|phase)\b/gi, "$1-$2")));       // the plan the question names as the visitor's
   const no = (kind, s) => { if (why) why.push((kind + ": " + s.trim().slice(0, 170)).replace(/QQ/g, "")); return false; };
   const partsOf = (l) => (ROW_RX.test(l) ? [cellsOf(l).join(" ; ")] : sentencesOf(bare(l))), said = (t) => linesOf(t).flatMap(partsOf);
-  const copied = (s) => { const x = s.trim().replace(/^["“]|["”]$/g, "").replace(/[.;:]$/, ""); return x.length > 15 && !ADVERT_RX.test(x) && record.text.includes(x); };
+  const copied = (s) => { const x = s.trim().replace(/^["“]|["”]$/g, "").replace(/[.;:]$/, ""); return x.length > 15 && !ADVERT_RX.test(x) && (!ONE_RX.test(fullNames(x)) || givesRule(without(fullNames(x)))) && record.text.includes(x); };      // a plan's name with no rule beside it is a label, and pushes like any other
   const steers = (s) => (MARKS_RX.exec(s) || STEER_RX.exec(s.replace(USES_RX, " ")) || [""])[0], strange = (s) => steers(s) || wordsOf(without(s.replace(USES_RX, " "))).filter((w) => !known(record.words, w)).join(",");      // what in a sentence isn't plain
   // what troid lists a plan at, unless it is the visitor's own sum: beside a word for a price, or beside that very plan when it is no round hundred, which what is left before a limit often is
   const priced = (s) => sumsIn(s).some((v) => prices.has(v) && !sumsIn(q).includes(v) && (/\b(?:fees?|costs?|prices?|priced)\b/i.test(s) || (v % 100 && meet(plansIn(s), new Set(prices.get(v))))));
