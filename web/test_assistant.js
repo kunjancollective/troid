@@ -1319,6 +1319,61 @@ ok("firm_rules: a product's rules, each with its document and read date, pending
    fr.rules.find((r) => r.rule === "maximum loss %").value === 8 && fr.sources.find((x) => /^maximum loss % 8/.test(x.rule)).read_on.join() === "2026-10-18,2026-12-24"
    && fr.sources.find((x) => /^trading fee per side %/.test(x.rule)).read_on.join() === "2026-10-18,2026-12-24" && /^SOURCED/.test(fr.tier)
    && /pending product/.test(RT("firm_rules", { firm: "brightfunded", product: "2step_bright" }, "candidate").error), fr);
+// firm_rules and check_budget say the same of every plan. A plan with no drawdown type or daily basis of its own takes its
+// firm's; BrightFunded had only the firm's, in the 1-Step's words, so from 2026-11-04 to 2026-12-30 its four 2-Step plans
+// read "trailing" and "3%" beside check_budget's static floor and 4% or 5%
+{ const fs = require("fs"), path = require("path"), FIRMS = () => JSON.parse(fs.readFileSync(path.join(__dirname, "context", "firms.json"), "utf8"));
+  // what both tools say of every plan in the data given, from a process of its own that reads that data
+  const bothOn = (D) => {
+    const dir = fs.mkdtempSync(path.join(require("os").tmpdir(), "troid-plans-")), real = ([k, x]) => !k.startsWith("_") && x && typeof x === "object";
+    const plans = Object.entries(D).filter((e) => real(e) && e[1].products).flatMap(([firm, f]) => Object.entries(f.products).filter(real).map(([product]) => [firm, product]));
+    fs.mkdirSync(path.join(dir, "context")); fs.writeFileSync(path.join(dir, "context", "firms.json"), JSON.stringify(D));
+    const out = require("child_process").execFileSync(process.execPath, ["-e", `const T = require(process.argv[1]).tools;
+      process.stdout.write(JSON.stringify(JSON.parse(process.argv[2]).map(([firm, product]) => ({ firm, product,
+        said: T.firm_rules({ firm, product }), used: T.check_budget({ firm, product, quota: 100000, equity: 100000 }) }))))`,
+      path.join(__dirname, "api", "troid.js"), JSON.stringify(plans)], { cwd: dir, encoding: "utf8" });
+    fs.rmSync(dir, { recursive: true });
+    return JSON.parse(out); };
+  const pcts = (s) => [...String(s).matchAll(/(\d+(?:\.\d+)?)%/g)].map((m) => +m[1]);
+  const BASIS = { initial: /initial[_ ]balance/, day_start: /^(day-start )?balance at \d\d:\d\d UTC/, max_balance_equity: /max\(balance, equity\) at rollover/ };
+  // each plan whose two sentences say other than check_budget works from ("type", "daily"), or aren't its own to say ("inherited")
+  const slips = (D) => bothOn(D).flatMap(({ firm, product, said, used }) => {
+    const plans = D[firm].products, bad = [], row = (r) => (said.rules.find((x) => x.rule === r) || {}).value;
+    const type = row("drawdown type"), basis = row("daily limit basis"), daily = row("daily loss limit %");
+    const states = (/^(static|trailing)\b/.exec(type) || [])[1] || null, from = Object.keys(BASIS).find((k) => BASIS[k].test(basis)) || null;      // "product-dependent: ..." states no type
+    if (!used.error) {
+      const limit = used.daily_floor == null ? daily : (100000 - used.daily_floor) / 1000;     // the percentage its floor is worked out with
+      const floor = used.sources.filter((x) => /^(max|lock at) /.test(x.rule)).flatMap((x) => pcts(x.rule));
+      if (states !== used.drawdown_type || (states && pcts(type).some((p) => !floor.includes(p)))) bad.push(["type", `"${type}"; check_budget: ${used.drawdown_type}, ${floor}%`]);
+      if (from !== used.daily_basis || daily !== limit || pcts(basis).some((p) => p !== limit)) bad.push(["daily", `${daily}%, "${basis}"; check_budget: ${limit}%, ${used.daily_basis}`]);
+    }
+    // the firm's sentence can stand for a plan when it says it goes by plan, or has no plan's percentage in it and is no plan's own;
+    // and it can't give a drawdown type to a plan check_budget doesn't know
+    for (const [k, v] of [["drawdown_type", type], ["daily_basis", basis]]) if (!(k in plans[product]) && v !== undefined && !/^(product-dependent|by product):/.test(v)
+      && (pcts(v).length || Object.values(plans).some((p) => p && p[k] === v) || (used.error && k === "drawdown_type" && states))) bad.push(["inherited", `${k} "${v}"`]);
+    return bad.map(([kind, what]) => ({ plan: firm + "/" + product, kind, what })); });
+  const of = (list, ...kinds) => list.filter((x) => kinds.includes(x.kind)), names = (list) => [...new Set(list.map((x) => x.plan))].join(" ");
+  const now = slips(FIRMS()), apart = of(now, "type", "daily"), taken = of(now, "inherited");
+  ok("firm_rules agrees with check_budget on every plan of every firm: the drawdown type, the daily percentage and what the daily limit is measured from", !apart.length, [names(apart), apart]);
+  ok("firm_rules: no plan takes its firm's sentence where that sentence is one plan's", !taken.length, [names(taken), taken]);
+  // the same check on the data as it was: those four plans, on both sentences, and no other
+  const TWO = ["2step_bright_s1", "2step_bright_s2", "2step_classic_s1", "2step_classic_s2"], FOUR = TWO.map((p) => "brightfunded/" + p).join(" "), was = FIRMS();
+  for (const p of TWO) { delete was.brightfunded.products[p].drawdown_type; delete was.brightfunded.products[p].daily_basis; }
+  const then = slips(was);
+  ok("that check on the data as it was until 2026-12-30: BrightFunded's four 2-Step plans fail it, each on both sentences, and no other plan does",
+     ["type", "daily", "inherited"].every((k) => names(of(then, k)) === FOUR), then);
+  // a new plan with no sentences of its own: one check_budget doesn't know, and one with the 1-Step's own figures, where the two tools agree
+  const grown = FIRMS();
+  grown.bitfunded.products.new_plan = { daily_pct: 4, max_pct: 6 };
+  grown.brightfunded.products.new_plan = { daily_pct: 3, max_pct: 6 }; grown.brightfunded.calc.products.new_plan = { label: "New plan" };
+  const added = slips(grown);
+  ok("that check on a new plan with no sentences of its own: it fails, even where its figures are another plan's and the two tools agree",
+     names(of(added, "inherited")) === "bitfunded/new_plan brightfunded/new_plan" && !of(added, "type", "daily").length, added);
+  // and where each comes from: the 2-Step's drawdown type cited the 1-Step's articles
+  const cited = (p) => T.firm_rules({ firm: "brightfunded", product: p }).sources.filter((x) => /^(drawdown type|daily limit basis) /.test(x.rule)).map((x) => x.urls);
+  ok("firm_rules: each BrightFunded plan's two sentences cite its own articles, and no other plan's", ["1step", ...TWO].every((p) => {
+    const own = p === "1step" ? /1-step-daily/ : /bright/.test(p) ? /2-step-bright/ : /2-step-classic/, both = cited(p);
+    return both.length === 2 && both.every((urls) => urls.some((u) => own.test(u)) && urls.every((u) => own.test(u) || !/\d-step/.test(u))); }), ["1step", ...TWO].map(cited)); }
 // how many products firms.json records at a 10% maximum loss: the tool cites each, so the count is the file's, not a literal
 const AT10 = Object.entries(JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "..", "firms.json"), "utf8")))
   .filter(([k, f]) => !k.startsWith("_") && f && f.products).reduce((n, [, f]) => n + Object.entries(f.products)
