@@ -41,11 +41,15 @@ jobs:
 
       # Fetch from the first bar of the frozen history (engine.T0 = 2026-01-08 04:00 UTC),
       # then extend the FROZEN file with only the bars after its last bar. The frozen bars
-      # are the sample the journal was built on. api.binance.com answers 451 on GitHub's
-      # runners and api.binance.us differs from it on every bar, so replaying the whole
-      # history on the live feed would journal a different past as if it were new.
+      # are the sample the journal was built on, from api.binance.us. api.binance.com differs from
+      # it on every bar, so a replay on it journals a different past as if it were new. It refuses
+      # GitHub's runners (451) most of the time, not always: four runs from 13 October to 26 December
+      # 2026 read it and logged four trades. So BINANCE_HOSTS pins the feed, as in data.yml, and
+      # stitch_bars.py and forward.py stop the run if a file names any other.
       - name: Pull fresh bars and extend the frozen history
         working-directory: backtest
+        env:
+          BINANCE_HOSTS: https://api.binance.us
         run: |
           python fetch_binance.py BTCUSDT 2026-01-08T04:00:00 data/fresh_4h.csv
           head -1 data/fresh_4h.csv
