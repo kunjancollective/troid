@@ -297,20 +297,22 @@ def trade_figures(args) -> tuple[argparse.Namespace, list[str]]:
 
     # Each is a number above zero. Together they can still put a price at zero or below, where nothing trades, or the target
     # where the trade loses. A stop on the wrong side of the entry is size_trade's to block, as before, and named before a target
-    # that is only as far off as that stop puts it.
+    # that is only as far off as that stop puts it. One worked out to a hair above zero counts as zero, as in size_trade():
+    # 10R on a stop 10% away is zero at an entry of 60,000 and, by float arithmetic, a trillionth above it at 1,550.79.
     long, entry = args.side == "long", trade.entry
     stop = resolve_stop(trade, entry)
     target = resolve_target(trade, entry, stop)
-    if stop <= 0 and trade.stop_atr is not None:
+    zero = entry * 1e-7
+    if trade.stop is None and stop <= zero and trade.stop_atr is not None:
         bad.append(f"--stop-atr x --atr must be under the entry on a long (got {trade.stop_atr * trade.atr:.15g}): "
                    "the stop would be at zero or below")
-    elif stop <= 0:
+    elif trade.stop is None and stop <= zero:
         bad.append(f"--stop-pct must be under 100 on a long (got {got['stop_pct']}): the stop would be at zero or below")
     if trade.target is not None and (target <= entry if long else target >= entry):
         bad.append(f"--target must be {'above' if long else 'under'} the entry on a {args.side} (got {got['target']})")
-    elif target is not None and target <= 0 and trade.target_r is None:
+    elif trade.target is None and target is not None and target <= zero and trade.target_r is None:
         bad.append(f"--target-pct must be under 100 on a short (got {got['target_pct']}): the target would be at zero or below")
-    elif target is not None and target <= 0 and stop > entry:
+    elif trade.target is None and target is not None and target <= zero and stop > entry:
         bad.append(f"--target-r x the stop distance must be under the entry on a short (got {trade.target_r * (stop - entry):.15g}): "
                    "the target would be at zero or below")
     return trade, bad

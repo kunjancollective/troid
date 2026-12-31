@@ -163,7 +163,7 @@ for aim, what, stop in ((("--target-r", "2"), "2R below the entry", "0.9"), (("-
                         (("--target-r", "1.333333"), "1.333333R below the entry", "0.9"), (("--target-r", "1.333334"), "1.333334R below the entry", "0.875"), (("--target-r", "1.618"), "1.618R below the entry", "0.81"),
                         (("--target-r", "2"), "2R below the entry", "0.749999995")):
     out, js = sized("short", "0.5", stop, *aim)
-    if STOPS and stop != "0.749999995":              # that one is a hair above zero: a hundred-millionth, which no market has as a price for a coin at 0.5
+    if STOPS:
         ok(f"a short from 0.5 with a stop at {stop} and {' '.join(aim)} is stopped, by the name of {aim[0]}", js is None and out.startswith(aim[0] + " "), out)
         continue
     most = {"0.9": FAR, "0.905": FAR.replace("1.25R", "1.235R"), "0.875": FAR.replace("1.25R", "1.333334R"), "0.81": FAR.replace("1.25R", "1.613R"), "0.749999995": FAR.replace("1.25R", "2R")}[stop]
