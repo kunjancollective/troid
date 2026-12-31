@@ -315,7 +315,13 @@ with tempfile.TemporaryDirectory(prefix="troid-mcp-") as tmp:
 if hasattr(S, "_cannot_start"):
     S.sys, kept = types.SimpleNamespace(executable="/usr/bin/python3", version_info=(3, 9, 6), modules={}), S.sys
     said = S._cannot_start(None, None)
+    given = {}
+    for path in (r"C:\Users\Ana\AppData\Local\Programs\Python\Python313\python.exe", r"C:\Program Files\Python313\python.exe", "/opt/a (b)/python3"):
+        S.sys = types.SimpleNamespace(executable=path, version_info=(3, 13, 0), modules={})
+        given[path] = [x for x in S._cannot_start(None, None).splitlines() if " -m pip install " in x][-1:]
     S.sys = kept
+    ok("the command starts with the path as it is, which PowerShell needs, and in quotes only where the path has a space or a bracket",
+       all(line and line[0].startswith(f"  {path} -m" if " " not in path else f'  "{path}" -m') for path, line in given.items()), given)
     ok("on a Python too old for the package it says so, and gives no command that can't work there", "Python 3.10 or later" in said and "started with Python 3.9 (/usr/bin/python3)" in said and not told(said), said)
 
 print(f"\nRESULT: {len(fails)} failed ({n} checks)" + (f"; FAILED: {fails}" if fails else ""))

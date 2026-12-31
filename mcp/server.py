@@ -28,7 +28,8 @@ def _cannot_start(e2, e1):
     """Why this Python can't load the package, and what to do about it. The commands are this Python's own: a bare "pip" is often
     another one's. Until 2026-12-29 it said "pip install 'mcp[cli]'", whatever was wrong, to people who had just done that."""
     from importlib.metadata import PackageNotFoundError, version
-    python, install = sys.executable, f'"{sys.executable}" -m pip install'
+    python = sys.executable                         # quotes only where the path needs them: PowerShell takes a line that starts with one as text
+    install = (python if re.fullmatch(r"[\w.:/\\+@-]+", python) else f'"{python}"') + " -m pip install"
     if sys.version_info < (3, 10):
         return (f"troid's MCP server needs the mcp package, which needs Python 3.10 or later, and it was started with Python "
                 f"{sys.version_info[0]}.{sys.version_info[1]} ({python}). Install the package in a newer Python, and put that one's full path "
