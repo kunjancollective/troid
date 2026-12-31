@@ -203,7 +203,7 @@ ISO.forEach(([pct, next, x], i) => {
   ok("the MCP server's explanation of cross margin says when isolated margin saves the account, not that it always does",
      /Under isolated, the exchange would liquidate at ~20% for the position's own margin, and the account survives only if that comes before the daily limit and the floor, and takes less than either has left/.test(JSON.stringify(cross)), cross); }
 // ask troid where the desk and the script have no case above: the DANGER line alone; a trailing floor by its own name; two figures
-// that round alike told apart; a floor whose type is pending, which has no place in the order
+// that round alike told apart; a floor whose type is pending, placed at its loosest reading (until 2026-12-29 it had no place in the order)
 { const T = (x) => RC("size_trade", { quota: 100000, equity: 100000, day_start: 100000, side: "long", entry: 60000, risk_pct: 0.5, leverage: 5, margin_mode: "isolated", ...x }, "live").notes.filter((n) => /^isolated|^DANGER/.test(n));
   const eq = (name, x, want) => ok(name, JSON.stringify(T(x)) === JSON.stringify([want]), T(x));
   eq("ask troid, isolated at 100× with a 1.5% stop: the DANGER line alone", { firm: "crypto_fund_trader", product: "1phase", high_water_mark: 100000, stop: 59100, leverage: 100 }, "DANGER — exchange liquidation (isolated) binds at 0.50% adverse, inside your stop");
@@ -211,10 +211,53 @@ ISO.forEach(([pct, next, x], i) => {
      "isolated: past your stop, the trailing floor comes next, at 4.71%; it fails the account before the exchange would liquidate at 19.60%");
   eq("ask troid, a limit and a liquidation both 4.52% to two decimals: written to three", { firm: "crypto_fund_trader", product: "1phase", high_water_mark: 100000, stop: 59700, leverage: 20 },
      "isolated: past your stop, the daily limit comes next, at 4.519%; it fails the account before the exchange would liquidate at 4.523%");
-  const off = "; the max-loss floor, whose drawdown type is pending for this firm, isn't in this order and can come first", cft = { firm: "crypto_fund_trader", product: "instant", quota: 10000, equity: 9500, day_start: 9500 };
-  eq("ask troid, Crypto Fund Trader's Instant, a 1.5% stop: the daily limit, and the pending floor can come first", { ...cft, stop: 59100 },
-     "isolated: past your stop, the daily limit comes next, at 12.52%; it fails the account before the exchange would liquidate at 19.60%" + off);
-  eq("ask troid, the same, a 3.9% stop: before the daily limit, never \"before the floor\"", { ...cft, stop: 57660 }, "isolated: exchange liquidates at 19.6% for the position's own margin, before the daily limit" + off); }
+  const cft = { firm: "crypto_fund_trader", product: "instant", quota: 10000, equity: 10000, day_start: 10000 }, loosest = "; the max-loss floor, whose drawdown type is pending for this firm, is placed at its loosest reading: a trailing floor can be nearer";
+  eq("ask troid, Crypto Fund Trader's Instant at $9,500, a 1.5% stop: the max-loss floor, $100 away at its loosest reading", { ...cft, equity: 9500, day_start: 9500, stop: 59100 },
+     "isolated: past your stop, the max-loss floor comes next, at 4.47%; it fails the account before the exchange would liquidate at 19.60%" + loosest);
+  eq("ask troid, the same at $10,000: the daily limit, and a trailing floor can come first", { ...cft, stop: 59100 },
+     "isolated: past your stop, the daily limit comes next, at 12.52%; it fails the account before the exchange would liquidate at 19.60%" + loosest + " and come first");
+  eq("ask troid, the same, a 3.9% stop: the exchange, before a floor that is in the order now", { ...cft, stop: 57660 }, "isolated: exchange liquidates at 19.6% for the position's own margin, before the floor" + loosest + " and come first"); }
+// --- every product's floors, room, verdict and size are the audit model's, which audit/run.py holds the desk to: accounts above and
+// below the quota, each high left out, too low, at its bound and above it. Two of the model's rules (F3, a drawdown type that isn't
+// recorded; F4, a high given too low) had reached the desk on 2026-09-29 and ask troid only on 2026-12-29
+{ const TRADE = { side: "long", entry: 60000, stop: 58800, risk_pct: 0.5, leverage: 5, margin_mode: "cross" }, ACCOUNTS = [];
+  for (const equity of [93000, 94500, 97500, 103000, 107000]) for (const day_start of [94000, 100000, 104500])
+    for (const [high_water_mark, high_at_rollover] of [[], [92000, 92000], [Math.max(100000, equity), day_start], [108000, 109000]]) ACCOUNTS.push({ quota: 100000, equity, day_start, high_water_mark, high_at_rollover });
+  const PY4 = PY.slice(0, PY.indexOf("out = []")) + `
+T = dict(side=1, entry=60000, stop=58800, targetR=2, riskPct=0.5, capPct=35, lev=5, mode="cross")
+def desk(f, p, a):
+    d = M.model(f, p, dict(T, **a.get("x", {}), quota=a["quota"], equity=a["equity"], daystart=a["day_start"], hwm=a.get("high_water_mark", ""), hirollover=a.get("high_at_rollover", "")))
+    return {k: d.get(k) for k in ("v", "dF", "ddF", "dB", "ddB", "eff", "qty", "loss", "left", "dd_loosest", "hwm_raised", "hi_raised", "margin", "used", "ddist", "ddist_none", "fdist", "fdist_none")}
+print(json.dumps([[f, p, M.rules(f, p), [desk(f, p, a) for a in json.loads(sys.argv[1])]] for f, p in M.offered()]))
+`;
+  const ask = (accounts) => JSON.parse(execFileSync("python3", ["-c", PY4, JSON.stringify(accounts)], { cwd: ROOT, encoding: "utf8", maxBuffer: 1 << 26 }));
+  const model = ask(ACCOUNTS), off = [], met = { v: {}, loosest: 0, hwm: 0, hi: 0 };
+  const near = (a, b, t) => (a == null || b == null ? a == b : Math.abs(a - b) < t);
+  for (const [firm, product, rule, want] of model) want.forEach((d, i) => {
+    const a = { firm, product, ...ACCOUNTS[i] }, b = RC("check_budget", a, "live"), t = RC("size_trade", { ...a, ...TRADE }, "live");
+    // the model marks a raised high on any product; it is said where the product's floor is measured from it
+    const says = { "high-water mark raised": rule.dd === "trailing" && !!d.hwm_raised, "high at rollover raised": rule.basis === "max_balance_equity" && !!d.hi_raised, "drawdown type pending — sized against the loosest": !!d.dd_loosest };
+    met.v[d.v] = (met.v[d.v] || 0) + 1; met.hwm += says["high-water mark raised"]; met.hi += says["high at rollover raised"]; met.loosest += !!d.dd_loosest;
+    if (!([b, t].every((r) => near(r.daily_floor, d.dF, 0.006) && near(r.dd_floor, d.ddF, 0.006) && near(r.effective_budget, d.eff, 0.006) && r.binding === (d.dB <= d.ddB ? "daily loss limit" : "max drawdown")
+      && Object.entries(says).every(([w, yes]) => r.notes.filter((x) => x.startsWith(w)).length === +yes)) && t.verdict === d.v && near(t.quantity, d.qty, 1e-6) && near(t.risk, d.loss, 0.006) && near(t.losses_remaining, d.left, 0.5))) off.push([a, d, b, t.verdict, t.quantity]);
+  });
+  ok(`ask troid's floors, room, verdict and size are the audit model's on each of the ${model.length} products, ${ACCOUNTS.length} accounts each, and it says so where a high was raised or the loosest reading used`,
+     !off.length && model.length >= 16 && ["OK", "REDUCE", "BLOCK"].every((v) => met.v[v] > 50) && met.loosest === ACCOUNTS.length * model.filter(([, , rule]) => rule.dd == null).length && met.hwm > 20 && met.hi > 50, off.length ? [off.length, off[0]] : met);
+  // and on balances with cents in them, where a daily limit that is a share of the day start (Crypto Fund Trader's) leaves a room that
+  // isn't a whole number of cents: each figure size_trade works out from the room is the model's own, to the last place it shows.
+  // Until 2026-12-29 it worked from the room to the cent, and counted a loss too many or cut a trade the desk doesn't
+  const c2 = (x) => Math.round(x * 100) / 100, CENTS = [], apart = [], seen = { v: {}, fractions: 0, whole: 0 };
+  for (const quota of [2500, 10000, 50000]) for (const [start, lost] of [[1.127368, 0], [1.04612, 0], [1.012017, 0], [0.988404, 0], [1.119576, 0.013172], [1.045672, 0.034444], [0.997128, 0.021336], [1.08262, 0.043304]])
+    for (const [risk_pct, budget_cap_pct, leverage, margin_mode] of [[0.5, 60, 1, "cross"], [1, 25, 5, "isolated"], [1, 20, 5, "cross"], [2, 35, 2, "isolated"]]) { const day_start = c2(quota * start);
+      CENTS.push({ quota, equity: c2(quota * (start - lost)), day_start, high_water_mark: day_start, high_at_rollover: day_start, trade: { ...TRADE, risk_pct, budget_cap_pct, leverage, margin_mode }, x: { riskPct: risk_pct, capPct: budget_cap_pct, lev: leverage, mode: margin_mode } }); }
+  const shown = (got, want, places) => (want == null ? got == null : Math.abs(got - want) <= 0.5 * 10 ** -places + 1e-9);
+  for (const [firm, product, , want] of ask(CENTS)) want.forEach((d, i) => { const { trade, x, ...account } = CENTS[i], t = RC("size_trade", { firm, product, ...account, ...trade }, "live"), sized = d.v !== "BLOCK";
+    const to = (e) => ((t.circuit_breakers || []).find((c) => e.test(c.event)) || {}).adverse_move_pct;
+    seen.v[d.v] = (seen.v[d.v] || 0) + 1; seen[Math.abs(d.eff - c2(d.eff)) > 1e-6 ? "fractions" : "whole"]++;
+    const wrong = [["verdict", t.verdict === d.v], ["room", shown(t.effective_budget, d.eff, 2)], ["risk", shown(t.risk, d.loss, 2)], ["quantity", shown(t.quantity, d.qty, 6)], ["margin", shown(t.margin, d.margin, 2)], ["share of the budget", shown(t.consumes_pct_of_budget, d.used, 2)],
+      ["losses left", !sized || t.losses_remaining === d.left], ["daily distance", !sized || d.ddist_none || shown(to(/^daily limit$/), d.ddist, 2)], ["floor distance", !sized || d.fdist_none || shown(to(/floor$/), d.fdist, 2)], ["cut", !sized || (d.v === "REDUCE") === t.notes.some((n) => /^cut from/.test(n))]].filter(([, right]) => !right).map(([what]) => what);
+    if (wrong.length) apart.push([firm, product, CENTS[i], wrong, d, t.verdict, t.losses_remaining, t.quantity]); });
+  ok(`  and sizes from the room itself: on ${CENTS.length} accounts and trades with cents in them, on each product, each figure is the model's to the last place shown`, !apart.length && seen.fractions > 150 && seen.whole > 500, apart.length ? [apart.length, apart[0]] : seen); }
 // --- the margin rule: Bitfunded counts every open position together (the owner's card, 2026-12-28). ask troid's check and the
 // MCP server's read the same plan the same way, both as the firm's page says (its steps are written out here, from Restricted
 // Trading Practices s.2, not read from firms.json), and the server's rule sentences are firms.json's, word for word.
