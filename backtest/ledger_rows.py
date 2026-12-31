@@ -15,9 +15,12 @@ KEY = ("logged_utc", "exit_utc", "side", "kind")
 
 
 def read(journal=JOURNAL, other=OTHER):
-    """Every row of the journal, in its order, each with "counts": False if other_feed.csv names it. Every row it names must be there."""
+    """Every row of the journal, in its order, each with "counts": False if other_feed.csv names it. Every row it names must be there,
+    and without its names nothing is built: the three rows would count again, and no page would say so."""
     rows = list(csv.DictReader(journal.open())) if journal.exists() else []
     named = {tuple(r[k] for k in KEY) for r in csv.DictReader(other.open())} if other.exists() else set()
+    if not named:
+        raise SystemExit(f"{other.name} names no row: the ledger would count the rows it leaves out")
     lost = named - {tuple(r[k] for k in KEY) for r in rows}
     if lost:
         raise SystemExit(f"{other.name} names rows the journal doesn't hold: {sorted(lost)}")

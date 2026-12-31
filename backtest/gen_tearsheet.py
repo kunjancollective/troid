@@ -5,7 +5,7 @@
                                  other published language (site_build.targets())
 
 Returns series: each closed trade's P&L in dollars, summed by exit day, divided by the
-quota. Trades logged from another feed's bars are left out, as on the ledger page
+quota. The three trades that other_feed.csv names are left out, as on the ledger page
 (ledger_rows.py). Days with no exit are zero, so the calendar is complete from the first
 entry to the last bar processed. Returns are on the fixed quota, so cumulative figures are
 sums, not products (compounded=False). Crypto trades seven days a week: 365 periods a year.
