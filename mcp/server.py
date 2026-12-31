@@ -4,8 +4,8 @@
 Connect alongside a market-data server (TradingView) and your AI can size a setup
 against the real rule set and check it for disqualification risk, in conversation.
 
-  pip install "mcp[cli]"
-  python server.py                    # stdio
+  python3 -m pip install "mcp[cli]>=1.2,<3"     # 1.x and 2.x both work; Python 3.10 or later
+  python3 server.py                             # stdio
 
 Design constraints, deliberate:
   - No tool places, modifies or closes an order. Ever.
@@ -16,17 +16,67 @@ Design constraints, deliberate:
   - Arithmetic is shared with scripts/risk.py. Do not fork it; import it.
 """
 from __future__ import annotations
-import sys, math, json
+import functools, sys, math, json
 from decimal import Context, Decimal, ROUND_HALF_UP
 from pathlib import Path
 import re, unicodedata
 
-try:
-    from mcp.server.fastmcp import FastMCP
-except ImportError:
-    sys.exit("pip install 'mcp[cli]'")
+NEEDS = "mcp[cli]>=1.2,<3"                  # as mcp/README.md gives it
 
-mcp = FastMCP("troid")
+
+def _cannot_start(e2, e1):
+    """Why this Python can't load the package, and what to do about it. The commands are this Python's own: a bare "pip" is often
+    another one's. Until 2026-12-29 it said "pip install 'mcp[cli]'", whatever was wrong, to people who had just done that."""
+    from importlib.metadata import PackageNotFoundError, version
+    python = sys.executable                         # quotes only where the path needs them: PowerShell takes a line that starts with one as text
+    install = (python if re.fullmatch(r"[\w.:/\\+@-]+", python) else f'"{python}"') + " -m pip install"
+    if sys.version_info < (3, 10):
+        return (f"troid's MCP server needs the mcp package, which needs Python 3.10 or later, and it was started with Python "
+                f"{sys.version_info[0]}.{sys.version_info[1]} ({python}). Install the package in a newer Python, and put that one's full path "
+                f"in your client's \"command\": mcp/README.md shows how.")
+    try:
+        have = version("mcp")
+    except PackageNotFoundError:
+        return (f"troid's MCP server needs the mcp package, and the Python it was started with ({python}) doesn't have it. Install it there:\n"
+                f"  {install} \"{NEEDS}\"\nOr put the full path of a Python that has it in your client's \"command\".")
+    why = e1 if getattr(e2, "name", None) == "mcp.server.mcpserver" else e2       # no 2.x here: what 1.x said is the reason
+    why = f": {why}" if str(have).split(".")[0] in ("1", "2") else ""             # another version may still carry 2.x's "pin mcp<2"
+    found = getattr(sys.modules.get("mcp"), "__file__", None)                     # a folder or a file of one's own named mcp comes first
+    return (f"mcp {have} is installed in {python}, and troid's MCP server can't use it{why}{f' (loaded from {found})' if found else ''}. "
+            f"It needs mcp 1.2 or later, below 3. This puts the newest of those in its place:\n  {install} --force-reinstall \"{NEEDS}\"")
+
+
+try:
+    from mcp.server.mcpserver import MCPServer                   # mcp 2.x
+    from mcp.server.mcpserver.exceptions import ToolError
+except ImportError as _e2:
+    try:
+        from mcp.server.fastmcp import FastMCP as MCPServer      # mcp 1.x: the same class under its first name
+        ToolError = RuntimeError                                 # 1.x tells the client any error's words
+    except ImportError as _e1:
+        sys.exit(_cannot_start(_e2, _e1))
+
+
+class Server(MCPServer):
+    """A call that fails says why, whichever mcp is installed: from 2.1 on it tells the client the words of its own ToolError and of
+    no other error, so a division by zero reads "Error executing tool size_trade" and nothing more."""
+
+    def tool(self, *args, **kwargs):
+        add = super().tool(*args, **kwargs)
+
+        def register(fn):
+            @functools.wraps(fn)
+            def call(*a, **k):
+                try:
+                    return fn(*a, **k)
+                except Exception as e:
+                    raise ToolError(str(e)) from e
+            add(call)
+            return fn
+        return register
+
+
+mcp = Server("troid")
 
 # Rule sets. Percentages, so they hold for every account size the firm offers.
 PROFILES = {

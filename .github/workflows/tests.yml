@@ -6,6 +6,7 @@ name: tests — every page and tool test, on every pull request
 # stale expectations after BrightFunded's plans changed on 16 Nov 2026).
 #
 # Reads files and drives the built pages in a local Chromium. Spends nothing, calls no model, needs no key.
+# web/test_mcp_server.py also installs the mcp package from PyPI, in environments of its own.
 # Every test runs even when one fails, and the last step fails the job with the list.
 #
 # Not run here, each with its reason:
@@ -62,7 +63,7 @@ jobs:
               web/test_audit_line.py web/test_calendar_fetch.py web/test_calendar_page.py web/test_chat_page.py
               web/test_risk.py
               web/test_compare_static.py web/test_desk.py web/test_desk_aff.py web/test_desk_links.py
-              web/test_firm_pages.py web/test_geo.py web/test_glossary_page.py web/test_lang_redirect.py
+              web/test_firm_pages.py web/test_geo.py web/test_glossary_page.py web/test_lang_redirect.py web/test_mcp_server.py
               web/test_pro_page.py web/test_retired_wording.py web/test_seo_head.py web/test_ticker_page.py"
           JS="test_assistant.js test_digest.js test_fee_parity.js test_key_expiry.js test_pro.js test_pro_waitlist.js test_ticker.js test_where.js"
           PY="$(echo $PY)"                  # one line, single spaces: the not-listed guard below matches on " name "
