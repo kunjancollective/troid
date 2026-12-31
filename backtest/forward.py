@@ -11,8 +11,9 @@ journal records the diff. Nothing here places an order.
 
 The bar file is the frozen sample the journal was built on, extended with live bars after
 its last bar (see stitch_bars.py). Replaying history on a different feed is a different
-sample, not more of the same one. The journal is keyed on exit time, not bar index, so a
-misaligned file cannot re-append trades it already holds.
+sample, not more of the same one, and the journal can't take a trade back, so a file whose
+first line names any feed but api.binance.us is refused before anything is logged. The journal
+is keyed on exit time, not bar index, so a misaligned file cannot re-append trades it already holds.
 
 Outputs:
   journal.csv   every closed trade, appended once, never rewritten; filled_bars counts
@@ -27,7 +28,7 @@ from __future__ import annotations
 import csv, json, os, sys, datetime as dt
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
-import engine as E, engine_v2 as V
+import engine as E, engine_v2 as V, stitch_bars
 
 CFG = json.load(open(Path(__file__).parent / "strategy_config.json"))
 BARS = Path(__file__).parent / "data" / (sys.argv[1] if len(sys.argv) > 1 else "btc_4h.csv")
@@ -59,6 +60,7 @@ def bar_time(i):
 
 def main():
     apply_config()
+    stitch_bars.one_feed(BARS)
     bars = E.load_bars(str(BARS))
     e20, e120, atr = E.indicators(bars)
     sigs = V.build_signals(bars, e20, e120, atr)

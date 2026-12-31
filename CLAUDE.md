@@ -77,7 +77,9 @@ Bitfunded rewrote its Terms on 2026-12-08 (read 2026-12-24): every older clause 
   sample from api.binance.us; `stitch_bars.py` extends it, nothing re-fetches it.
   `gen_ledger.py` and `gen_tearsheet.py` render `web/public/ledger.html` and
   `tearsheet.html` from `journal.csv`; `journal.csv` is append-only and its schema
-  widening on 2026-09-22 kept every row's `logged_utc`. `site_text.py` holds the text every page
+  widening on 2026-09-22 kept every row's `logged_utc`. `other_feed.csv` names the three rows that two runs logged from
+  api.binance.com's bars: `ledger_rows.py` leaves them out of the totals and the page shows them marked ◇ (the owner,
+  2026-12-31). `site_text.py` holds the text every page
   shares — the footer line and the verbatim 17 CFR 4.41(b)(1)(i) hypothetical-performance text — and
   `gen_compare.py` writes the footer into the marked `<!-- footer -->` region of every static page.
   `sources.json` holds every outside figure (who produced it, who reported it, published, read, quotes, caveat) and
@@ -248,7 +250,10 @@ clustered by entry day) neither of its hypotheses survived: pooled -0.016R, CI [
 
 ## Feeds
 
-api.binance.com refuses GitHub's runners (451). Everything runs on api.binance.us, one feed
-end to end: the ledger, the desk's live price and the still row under every page's header (`web/api/ticker.js`). The moving
-tape above it is TradingView's widget, its quotes in TradingView's frame: troid displays it, never reads or reuses it.
+Everything runs on api.binance.us, one feed end to end: the ledger, the desk's live price and the still row under every
+page's header (`web/api/ticker.js`). api.binance.com refuses GitHub's runners (451) most of the time, not always: four runs
+of the ledger read it between 2026-10-13 and 2026-12-26 and logged four trades. So `fetch_binance.py` asks api.binance.us
+alone, the workflows pin it (`BINANCE_HOSTS`), and `stitch_bars.py` and `forward.py` stop a run whose bars name any other
+feed (`backtest/test_one_feed.py`). The moving tape above the still row is TradingView's widget, its quotes in TradingView's
+frame: troid displays it, never reads or reuses it.
 Exchange feeds differ on every bar; never mix them, never re-fetch history.
