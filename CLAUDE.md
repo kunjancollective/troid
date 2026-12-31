@@ -77,7 +77,9 @@ Bitfunded rewrote its Terms on 2026-12-08 (read 2026-12-24): every older clause 
   sample from api.binance.us; `stitch_bars.py` extends it, nothing re-fetches it.
   `gen_ledger.py` and `gen_tearsheet.py` render `web/public/ledger.html` and
   `tearsheet.html` from `journal.csv`; `journal.csv` is append-only and its schema
-  widening on 2026-09-22 kept every row's `logged_utc`. `site_text.py` holds the text every page
+  widening on 2026-09-22 kept every row's `logged_utc`. `other_feed.csv` names the three rows that two runs logged from
+  api.binance.com's bars: `ledger_rows.py` leaves them out of the totals and the page shows them marked ◇ (the owner,
+  2026-12-31). `site_text.py` holds the text every page
   shares — the footer line and the verbatim 17 CFR 4.41(b)(1)(i) hypothetical-performance text — and
   `gen_compare.py` writes the footer into the marked `<!-- footer -->` region of every static page.
   `sources.json` holds every outside figure (who produced it, who reported it, published, read, quotes, caveat) and

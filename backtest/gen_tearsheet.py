@@ -5,9 +5,10 @@
                                  other published language (site_build.targets())
 
 Returns series: each closed trade's P&L in dollars, summed by exit day, divided by the
-quota. Days with no exit are zero, so the calendar is complete from the first entry to
-the last bar processed. Returns are on the fixed quota, so cumulative figures are sums,
-not products (compounded=False). Crypto trades seven days a week: 365 periods a year.
+quota. Trades logged from another feed's bars are left out, as on the ledger page
+(ledger_rows.py). Days with no exit are zero, so the calendar is complete from the first
+entry to the last bar processed. Returns are on the fixed quota, so cumulative figures are
+sums, not products (compounded=False). Crypto trades seven days a week: 365 periods a year.
 
 Every metric on the page is MEASURED. The header line says so, verbatim from the brief (tearsheet.head.box in
 web/i18n). troid's header box and footer are keyed; the report itself is quantstats' own English. A translated
@@ -25,6 +26,7 @@ logging.getLogger("matplotlib.font_manager").setLevel(logging.ERROR)   # quantst
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 import i18n
+import ledger_rows
 import site_build
 import site_text
 JOURNAL, STATE, CFG = HERE/"journal.csv", HERE/"state.json", HERE/"strategy_config.json"
@@ -33,7 +35,7 @@ QUOTA = 100_000.0
 
 
 def load():
-    rows = list(csv.DictReader(JOURNAL.open())) if JOURNAL.exists() else []
+    rows = ledger_rows.counted(ledger_rows.read(JOURNAL))
     st = json.loads(STATE.read_text()) if STATE.exists() else {}
     return rows, st
 
