@@ -1,9 +1,10 @@
 # The daily studies: the full rules, fixed before any run
 
-**Status: a test's rules, not a product.** Written on 30 December 2026. No result of these rules has been computed or looked at, for any year. A
-change after a result is a new version with its own name, and the old result stays. All three of its questions then take the bar of question 1. No
-study is shown before Bitfunded has answered in writing, the test is done, 14 days in a row have been logged on time, and the owner has approved
-the page.
+**Status: a test's rules, not a product.** Written on 30 December 2026, before any run. The test ran once, on 31 December 2026, on the owner's
+word: no measured edge, and it lost money after fees (MEASURED, `RESULTS.md`). So 2025 and 2026 stay shut. Below this paragraph the page is as it
+stood before the run. A change after a result is a new version with its own name, and the old result stays. All three of its questions then take
+the bar of question 1. No study is shown before Bitfunded has answered in writing, the test is done, 14 days in a row have been logged on time, and
+the owner has approved the page.
 
 > **Hypothetical performance.** These results are based on simulated or hypothetical performance results that have certain inherent limitations. Unlike the results shown in an actual performance record, these results do not represent actual trading. Also, because these trades have not actually been executed, these results may have under-or over-compensated for the impact, if any, of certain market factors, such as lack of liquidity. Simulated or hypothetical trading programs in general are also subject to the fact that they are designed with the benefit of hindsight. No representation is being made that any account will or is likely to achieve profits or losses similar to these being shown.
 >

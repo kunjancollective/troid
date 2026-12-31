@@ -1,15 +1,22 @@
-# First tests for the daily studies
+# The daily studies: every test, as it came out
 
 > **Hypothetical performance.** These results are based on simulated or hypothetical performance results that have certain inherent limitations. Unlike the results shown in an actual performance record, these results do not represent actual trading. Also, because these trades have not actually been executed, these results may have under-or over-compensated for the impact, if any, of certain market factors, such as lack of liquidity. Simulated or hypothetical trading programs in general are also subject to the fact that they are designed with the benefit of hindsight. No representation is being made that any account will or is likely to achieve profits or losses similar to these being shown.
 >
-> troid's own strategy shows no measurable edge. Every row below is MEASURED, but for the last table's last column, which is MODELLED; none is stated as fact.
+> troid's own strategy shows no measurable edge. Every row below is MEASURED, but for the last column of the table under "What was wrong with the random rows", which is MODELLED; none is stated as fact.
+
+**The full rules were tested once, on 31 December 2026, on the years 2021 to 2024: no measured edge, and they lost money after fees.** MEASURED:
+10,016 closed studies averaged -0.078R after fees, 95% range -0.123R to -0.033R. The same studies in the wrong weeks averaged -0.037R, so the
+rules did no better than chance. Studies on which more parts agreed did no better either, and none of the twelve neighbouring settings made money.
+So 2025 and 2026 stay shut, as `DESIGN.md` says. The whole output is the last section.
+
+## The first tests (2026-12-24)
 
 MEASURED, exploratory, 2026-12-24. Run from the repo root; the rules are fixed at the top of each script. 4h bars, api.binance.us, no volume.
 
-**The "random" rows on this page are not a fair comparison** (found on 2026-12-30; why: the last section). Beside the five setups at named levels
-they lost 0.01R to 0.13R more than a fair one does, and a fair one can't settle whether any of the five beats chance. The random rows under the
-20-bar hunts ("sweep" below) and the wave counts were drawn the same way and have no fair one yet. Every other row stands. The tests also left out
-each trade whose stop was within 0.2% of its entry.
+**The "random" rows of the first tests are not a fair comparison** (found on 2026-12-30; why: "What was wrong with the random rows"). Beside the
+five setups at named levels they lost 0.01R to 0.13R more than a fair one does, and a fair one can't settle whether any of the five beats chance.
+The random rows under the 20-bar hunts ("sweep" below) and the wave counts were drawn the same way and have no fair one yet. Every other row
+stands. The tests also left out each trade whose stop was within 0.2% of its entry.
 
 ```
 A sweep, all                 n=16216 mean=-0.081R CI[-0.110,-0.051] win=48%
@@ -115,3 +122,136 @@ random bars of made-up prices with nothing in them to find (about 96,000 for eac
 
 All five lie inside the setup's own range. Other kinds of made-up prices move the last column by up to 0.02R (prior-day hunts: -0.097R to
 -0.118R, often outside their range). So this can't tell the levels from chance, either way.
+
+## The full rules, 2021 to 2024 (run once, 2026-12-31)
+
+The owner said "Run the test" on 31 December 2026. The rules are `DESIGN.md` as it stood before the run, in commit 5fe89e9: the SHA-256 of it and of
+`IDEAS.csv` below are that commit's. Below is all the program printed, as it is, but for the 42 lines that went into `IDEAS.csv`.
+
+A second program, not in this repository, was run on the same bars afterwards. Its looks, studies and ends were written from `DESIGN.md` and
+`levels.py` alone, before the run; its figures from the formulas on that page, after it. It gave the same 14,929 studies, each with the same end and
+result, the same 125 wrong weeks, and every line below the bars' hashes, word for word.
+
+No row below is a finding. Only the three questions could earn a yes, and none did.
+
+```
+MEASURED. 2021 to 2024, api.binance.us, 4-hour bars, 0.04% a side. The owner's word to run it: https://github.com/kunjancollective/troid/pull/118
+Python 3.13.18
+  b6b072581872ecd10d447ea6dfc4781429d1a90188049f8557f25fd5ff036490  DESIGN.md
+  3a47682546d66217ccf70b483d504e3d6eff30881af9ba8463b8251e0c3ef095  IDEAS.csv
+  e51598b7b8143d7865b98ae0b0e643dbba5e5bb6a5f88a58fde48f4f9b008cbf  levels.py
+  e7105eadd78f67df889e74ddaa2c7f504a5bf49977ec826c8ed320809b6cea82  study.py
+  b70bb4bf9d4b18cabfb4036aab2ea5ad8f5307455ff989579b19dedcbf23118d  study_test.py
+  cb8d927defbc75081bcc6dbed2495893811a5e147244b4ed8416a6fbaf6f3fd0  later_test.py
+  fef1ee93af748b1cd790e074f1e872f14ba2139d01782bc1f34680829e687f07  BTC, 8,766 bars
+  eb79b3a76af9cb16d3e2275649c2698bb0e073aa2dc524e92acf8ebe79cddf1a  ETH, 8,766 bars
+  5f0411329bf9babcb742439cc3e8b7ecc58dc6064cb5ca19affec3ffa4263f10  BNB, 8,766 bars
+  21ce1d367fc8451599281292c8da3caa3d57680a75715732cf69e6b24394d70a  SOL, 8,766 bars
+  b7c492060fe5ed8da135b8481dbdd9b463f6bce39efca015bf120b335d146cb7  DOGE, 8,766 bars
+  49d2326d4e38370de6e5c1fbdf2d89c59aa2d1855e9a27ecc01a152a484b840b  ADA, 8,766 bars
+  0e4ea27fff5e180ff6378b686a07fbf881de0582c0b9e7283ebeaadf53d070ee  LTC, 8,766 bars
+  74af6bd87619cce67b75da2ebb52059ddd775f42b22282eb75bf2ff552d7361a  XLM, 8,766 bars
+  5f9648c50dd4e735bba02a904f4678efa6e8095f4e7800ce63b0595c111aa55f  LINK, 6,498 bars
+  5b23c218300ab48c1730d0f80dc847f7f1df74cd3cdc34e7e9beab97af3b5af8  AVAX, 6,837 bars
+
+77,280 looks, and what each found:
+  TP1 pays less than 1R after fees                                36.8%
+  a study                                                         23.1%
+  nothing happened                                                18.9%
+  its stop has traded                                              7.6%
+  back past its level                                              4.4%
+  no opposing level                                                4.1%
+  both ways on one bar                                             3.3%
+  a flat bar in the last 14                                        1.0%
+  a freak bar in the last 84                                       0.7%
+  the stop is within 0.2% of the entry, or already passed          0.0%
+14,929 studies logged (2,939 more left out: the asset's last one was still open); 10,016 closed, from 7,359 events in 46 months. What became of them:
+  TP1                                                             10.5%  wrong weeks  10.6%
+  TP2                                                              7.9%  wrong weeks   8.0%
+  expired                                                          1.5%  wrong weeks   2.1%
+  never triggered: TP1 first                                      11.0%  wrong weeks  11.8%
+  never triggered: price did not come back                         4.8%  wrong weeks   4.2%
+  never triggered: stop first                                     17.1%  wrong weeks  17.8%
+  stopped                                                         47.1%  wrong weeks  45.5%
+  TP1 before the stop in 28.1% [26.7%, 29.6%] of those that met either; from where they started, 31.4% needed
+  The fees are 0.0426R a study
+
+1 money after fees?    -0.0781R, 95% range [-0.1233, -0.0330]: no
+    above +0.0756R, the bar with 65 ideas: no
+    above zero on two thirds of the 10 assets: no
+    above zero with any one year left out: no
+    above zero on BTC, ETH and SOL together: no
+    above zero in the 16:00 run: no
+    above zero without the studies that met a freak bar: no
+    above zero with two thirds of the 12 neighbours: no
+2 better than chance?  the whole range above the wrong weeks' -0.0369R: no
+3 more agree, better?  -0.0043R for each part more, 95% range [-0.0464, +0.0378]; all of it above zero and above the wrong weeks' -0.0006R: no
+So: no measured edge, and it lost money after fees
+
+Closed studies, their average R after fees and its 95% range. By luck alone about one range in twenty leaves its wrong weeks out.
+all                                          n= 10016  -0.078R [-0.123, -0.033]  wrong weeks -0.037R
+look at 00:00 UTC                            n=  1008  -0.131R [-0.229, -0.032]  wrong weeks -0.057R
+look at 04:00 UTC                            n=  1901  -0.137R [-0.215, -0.059]  wrong weeks -0.040R
+look at 08:00 UTC                            n=  1886  -0.081R [-0.155, -0.007]  wrong weeks -0.044R
+look at 12:00 UTC                            n=  1633  -0.105R [-0.185, -0.024]  wrong weeks -0.043R
+look at 16:00 UTC                            n=  1721  -0.060R [-0.142, +0.023]  wrong weeks -0.021R
+look at 20:00 UTC                            n=  1867  +0.019R [-0.059, +0.096]  wrong weeks -0.024R
+2021                                         n=  1700  -0.034R [-0.174, +0.107]  wrong weeks -0.033R
+2022                                         n=  2838  -0.067R [-0.159, +0.024]  wrong weeks -0.038R
+2023                                         n=  2730  -0.093R [-0.217, +0.031]  wrong weeks -0.048R
+2024                                         n=  2748  -0.102R [-0.191, -0.012]  wrong weeks -0.027R
+BTC                                          n=   967  -0.156R [-0.304, -0.008]  wrong weeks -0.064R
+ETH                                          n=  1097  -0.035R [-0.185, +0.115]  wrong weeks -0.044R
+BNB                                          n=  1066  -0.075R [-0.223, +0.072]  wrong weeks -0.030R
+SOL                                          n=  1040  -0.112R [-0.229, +0.005]  wrong weeks -0.011R
+DOGE                                         n=  1191  -0.017R [-0.142, +0.109]  wrong weeks -0.015R
+ADA                                          n=  1010  -0.094R [-0.232, +0.045]  wrong weeks -0.022R
+LTC                                          n=  1132  -0.046R [-0.159, +0.067]  wrong weeks -0.060R
+XLM                                          n=  1040  -0.057R [-0.186, +0.073]  wrong weeks -0.064R
+LINK                                         n=   684  -0.057R [-0.202, +0.089]  wrong weeks -0.047R
+AVAX                                         n=   789  -0.166R [-0.311, -0.022]  wrong weeks -0.014R
+made by a hunt of a day level                n=  4256  -0.152R [-0.224, -0.080]  wrong weeks -0.044R
+made by a hunt of a week level               n=   932  +0.059R [-0.122, +0.239]  wrong weeks -0.041R
+made by a hunt of equal highs or lows        n=   195  +0.416R [-0.032, +0.864]  wrong weeks -0.029R
+made by a bounce                             n=  4112  -0.027R [-0.094, +0.039]  wrong weeks -0.033R
+made by a break                              n=  1625  -0.077R [-0.164, +0.010]  wrong weeks -0.022R
+count 1                                      n=  2095  -0.060R [-0.148, +0.027]  wrong weeks -0.034R
+count 2                                      n=  3969  -0.090R [-0.159, -0.022]  wrong weeks -0.037R
+count 3                                      n=  2791  -0.063R [-0.146, +0.020]  wrong weeks -0.039R
+count 4                                      n=   932  -0.119R [-0.226, -0.012]  wrong weeks -0.036R
+count 5                                      n=   205  -0.093R [-0.338, +0.151]  wrong weeks -0.034R
+count 6                                      n=    24  insufficient
+support and resistance: agrees               n=  5958  -0.045R [-0.104, +0.015]  wrong weeks -0.031R
+support and resistance: does not             n=  4058  -0.127R [-0.210, -0.045]  wrong weeks -0.045R
+  the difference                                       +0.083R [-0.012, +0.178]  wrong weeks +0.014R
+liquidity hunt: agrees                       n=  6126  -0.082R [-0.140, -0.023]  wrong weeks -0.041R
+liquidity hunt: does not                     n=  3890  -0.073R [-0.141, -0.004]  wrong weeks -0.030R
+  the difference                                       -0.009R [-0.098, +0.080]  wrong weeks -0.011R
+liquidity levels: agrees                     n=  5101  -0.056R [-0.119, +0.008]  wrong weeks -0.036R
+liquidity levels: does not                   n=  4915  -0.102R [-0.159, -0.044]  wrong weeks -0.038R
+  the difference                                       +0.046R [-0.039, +0.131]  wrong weeks +0.002R
+BTC and ETH: agrees                          n=  1509  -0.157R [-0.299, -0.014]  wrong weeks -0.040R
+BTC and ETH: does not                        n=  8507  -0.064R [-0.109, -0.019]  wrong weeks -0.036R
+  the difference                                       -0.092R [-0.243, +0.058]  wrong weeks -0.004R
+Fibonacci: agrees                            n=  2535  -0.088R [-0.166, -0.010]  wrong weeks -0.037R
+Fibonacci: does not                          n=  7481  -0.075R [-0.126, -0.023]  wrong weeks -0.037R
+  the difference                                       -0.014R [-0.110, +0.083]  wrong weeks +0.000R
+order block: agrees                          n=  2074  -0.171R [-0.255, -0.086]  wrong weeks -0.043R
+order block: does not                        n=  7942  -0.054R [-0.105, -0.003]  wrong weeks -0.035R
+  the difference                                       -0.117R [-0.213, -0.020]  wrong weeks -0.008R
+counted from the look itself, all logged     n= 14929  -0.051R [-0.096, -0.006]  wrong weeks -0.031R
+with twice the fees                          n= 10016  -0.121R [-0.167, -0.074]
+without its five best                        n= 10011  -0.083R [-0.127, -0.040]
+neighbour: swing of 2 bars                             n=  8126  -0.116R [-0.172, -0.060]
+neighbour: swing of 4 bars                             n= 10413  -0.068R [-0.114, -0.023]
+neighbour: zones 1/3 ATR wide                          n= 10582  -0.099R [-0.142, -0.057]
+neighbour: zones 2/3 ATR wide                          n=  9137  -0.088R [-0.135, -0.041]
+neighbour: stops 1/15 and 1/3 ATR past their level     n= 10799  -0.079R [-0.123, -0.035]
+neighbour: stops 2/15 and 2/3 ATR past their level     n=  9126  -0.074R [-0.123, -0.026]
+neighbour: at most 28 bars                             n= 10214  -0.077R [-0.119, -0.034]
+neighbour: at most 56 bars                             n=  9897  -0.080R [-0.126, -0.035]
+neighbour: TP1 pays 2/3R or more                       n= 13439  -0.065R [-0.102, -0.028]
+neighbour: TP1 pays 4/3R or more                       n=  7356  -0.086R [-0.141, -0.032]
+neighbour: starts at bar 2's open, whatever the price  n= 11466  -0.066R [-0.115, -0.018]
+neighbour: the stop stays where it was after TP1       n=  9909  -0.083R [-0.129, -0.038]
+```

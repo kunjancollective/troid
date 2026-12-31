@@ -85,8 +85,9 @@ Bitfunded rewrote its Terms on 2026-12-08 (read 2026-12-24): every older clause 
   `verify_claims.py`, fails on a public number with no tier and source, a claim word with no citation, or a page that
   disagrees with `figures.json` (challenge-proof audit, 2026-09-26; exceptions in `claim_allow.json`, each with why).
 - `backtest/studies/` — the daily studies' research, MEASURED and exploratory (`RESULTS.md`, from `sweep_test.py`,
-  `wave_test.py`, `levels_test.py` and `splits_test.py`; the fair entries in its last section are MODELLED, by a program that
-  is not in this repository), and their level engine, `levels.py`: closed 4h bars in, levels out with the bars that made them.
+  `wave_test.py`, `levels_test.py` and `splits_test.py`; the fair entries in its section on the random rows are MODELLED,
+  by a program that is not in this repository), and their level engine, `levels.py`: closed 4h bars in, levels out with
+  the bars that made them.
   It holds no future bar, so no level can look ahead. On 2026-12-30 the owner checked 20 of its charts and settled six points.
   Two now differ from the handoff: the Fibonacci leg joins the last swing high and the last swing low, or a higher high or
   lower low between them, and a finished wave count needs wave 5 past wave 3. A third, the 180-bar limit on order blocks, was
@@ -95,10 +96,11 @@ Bitfunded rewrote its Terms on 2026-12-08 (read 2026-12-24): every older clause 
   a fix. No page of the site shows the studies; these files can be read in the public repository.
   `DESIGN.md` is the full rules of the daily studies, fixed on 2026-12-30 before any run: `study.py` is the rules,
   `study_test.py` the test, `later_test.py` the same rules on 2025 and 2026 with a much lower bar, and `test_study.py` holds
-  them to the words. The test runs on 2021 to 2024 once the owner has said so; its `load()` returns no later bar, and
-  `later_test.py` takes made-up prices only. 2025 and 2026 are opened at most once, as `DESIGN.md` says, on the owner's written
-  word. A rule changed after a run is a new version, and every idea tried is a line in `IDEAS.csv`: its length sets how high
-  question 1's bar is.
+  them to the words. The test ran once, on 2021 to 2024, on the owner's word (2026-12-31): 10,016 closed studies averaged
+  -0.078R after fees, 95% range -0.123R to -0.033R, and the same studies in the wrong weeks -0.037R. MEASURED. The label is
+  "no measured edge, and it lost money after fees", so 2025 and 2026 stay shut, for a version with volume too, whatever a
+  row of the output shows: `load()` returns no later bar, and `later_test.py` takes made-up prices only. A rule changed after
+  a run is a new version, and every idea tried is a line in `IDEAS.csv`: its length sets how high question 1's bar is.
 - `.github/workflows/` — `shadow.yml` is the daily loop (16:20 UTC, commits the diff, only on `RESULT: 0 failed`);
   `tests.yml` runs every page and tool test (`web/test_*`, `backtest/test_shadow2.py`, `phone_check.py`) on every pull
   request and fails on a test file it does not list;

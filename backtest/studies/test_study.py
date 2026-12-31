@@ -3,7 +3,7 @@
 study against a second reading; the looks on stored bars before 2025, none of them followed; and the tests' figures on made-up prices.
 
   python backtest/studies/test_study.py
-Reads files only. No result of the rules on any year is computed here.
+Reads files only. No result of the rules on any year is computed here: IDEAS.csv is held to what the one run printed.
 """
 from __future__ import annotations
 
@@ -929,6 +929,15 @@ def papers():
     mine = [r for r in rows if r["where"] == "RESULTS.md" and int(r["number"]) <= 23]
     bad = [r["number"] for r in mine if (int(r["closed"]), *(float(r[k]) for k in ("average R after fees", "95% from", "95% to"))) not in shown]
     ok("IDEAS.csv: the first tests' figures are RESULTS.md's", len(mine) == 23 and not bad, bad)
+    ran = (HERE / "RESULTS.md").read_text().split("## The full rules")[-1]
+    printed = {a.strip(): (b, c or "insufficient", d or "", e or "") for a, b, c, d, e in re.findall(
+        r"^(.+?) +n= *(\d+)  (?:([+-][\d.]+)R \[([+-][\d.]+), ([+-][\d.]+)\]|insufficient)", ran, flags=re.M)}
+    names = {"The full rules": "all"} | {r["idea"]: r["idea"].replace("The full rules, only: ", "").replace("Neighbour", "neighbour") for r in rows[24:]}
+    names |= {f"The full rules, only where it {w}: {p}": f"{p}: {v}" for w, v in (("agrees", "agrees"), ("does not agree", "does not"))
+              for p in S.PARTS[:S.READ]}
+    bad = [r["number"] for r in rows[23:] if r["where"] != "RESULTS.md" or printed.get(names[r["idea"]]) != (
+        r["closed"], r["average R after fees"], r["95% from"], r["95% to"])]
+    ok("IDEAS.csv: the full rules' 42 figures are the run's, as RESULTS.md has them", len(rows) == 65 and not bad, bad)
     said = (f"fewer than {S.WARM} bars", f"last {S.FLAT_BARS} bars", f"last {S.FREAK_BARS} bars", "last six bars",
             f"Bars {S.WAIT + 1} to {S.OPEN} can start it", f"close of bar {S.LIFE}", f"With {H.IDEAS} ideas", f"{len(H.SHIFTS)} copies",
             f"from {H.SHIFTS[0]} to {H.SHIFTS[-1]}", ", ".join(S.ORDER) + ". Fewer than three", ", ".join(H.TEN[:-1]) + " and " + H.TEN[-1])
