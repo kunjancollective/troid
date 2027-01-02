@@ -3768,7 +3768,7 @@
           "url": "https://cryptofundtrader.com/last-updates-faq/",
           "read_on": "2026-12-29",
           "doc_dated": "2026-12-28",
-          "read_via": "fetched from a sandbox on 2026-12-29 at 22:31 UTC (sha256 of the page c2a18498b201ab06), its text the same on 2026-12-30 at 03:19 UTC. A second FAQ page: its dateModified says 2026-12-28; the FAQ's says 2026-03-30, though the FAQ's text has changed since. Under BYBIT PLATFORM, 'WHICH COUNTRIES ARE ALLOWED?': 'Crypto Fund Trader does not impose any country restrictions on users who choose to evaluate via Bybit. However, all traders must use their own personal Bybit accounts and are fully responsible for complying with Bybit Terms of Service and jurisdictional restrictions. Traders from such countries may use Bybit demo accounts at their own discretion and risk.' Nothing says which of the firm's pages is the newer on this: here Bybit has 'More than 715 crypto futures trading pairs', in the FAQ 'more than 550', but this page covers Instant, which the Terms say is no longer sold, and not the 1-Phase Classic, Pro and Turbo or the CFT Terminal. The firm's home page, FAQ and Terms don't link to it; its sitemap lists it."
+          "read_via": "fetched from a sandbox on 2026-12-29 at 22:31 UTC (sha256 of the page c2a18498b201ab06), its text the same on 2026-12-30 at 03:19 UTC. A second FAQ page: its dateModified says 2026-12-28; the FAQ's says 2026-03-30, though the FAQ's text has changed since. Under BYBIT PLATFORM, 'WHICH COUNTRIES ARE ALLOWED?': 'Crypto Fund Trader does not impose any country restrictions on users who choose to evaluate via Bybit. However, all traders must use their own personal Bybit accounts and are fully responsible for complying with Bybit Terms of Service and jurisdictional restrictions. Traders from such countries may use Bybit demo accounts at their own discretion and risk.' The passage looks like the older wording, though the firm hasn't said so (its other pages read on 2026-12-31): it is word for word the one on the firm's Get Started page (cryptofundtrader.com/get-started/, dateModified 2025-06-11); its 'More than 715 crypto futures trading pairs' is the count in the firm's article of 2026-01-29, where the FAQ has said 'more than 550' since troid's read of 2026-09-24; and this page covers Instant, which the Terms say is no longer sold, and not the 1-Phase Classic, Pro and Turbo or the CFT Terminal. The firm's article of 2026-12-17 on the CFT Terminal (cryptofundtrader.com/cft-terminal-walkthrough/, dateModified 2026-12-21) says Bybit 'is restricted for new US residents', as the Terms do. The firm's home page, FAQ and Terms don't link to it; its sitemap lists it."
         }
       },
       "fields": {
@@ -4634,7 +4634,7 @@
           },
           {
             "src": "faq_updates_1229",
-            "doc": "'Last updates FAQ', a second FAQ page, last changed on 2026-12-28 by its own page data",
+            "doc": "'Last updates FAQ', a second FAQ page that still covers Instant and not the 1-Phase Classic, Pro and Turbo",
             "says": "no country limit: 'Crypto Fund Trader does not impose any country restrictions on users who choose to evaluate via Bybit', and Bybit's own terms apply"
           }
         ],
