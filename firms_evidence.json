@@ -598,6 +598,38 @@
    "evidence": "CALC. calc.hwm_basis = 'equity' (e4fd09f). _trailing_trap: 'Help-centre Scenario 3 ... open trade +4k floating -> limit rises to 98k ... BrightFunded tracks it on equity intraday. Needs hwm_basis: equity.' HANDOFF.md: 'help centre scenario 3: a +$4k unrealised high lifts the floor to $98k'. Which help article contains Scenario 3 is not recorded. SCOPE: 1-Step only (calc.products has only 1step; the 2-Step pages are unread)."
   },
   {
+   "field": "drawdown_type / daily_basis",
+   "product": "2step_bright_s1 and 2step_bright_s2",
+   "src": [
+    "help_2step_bright_1117",
+    "help_2step_bright_rules_1117",
+    "help_rules_1117",
+    "help_daily_loss_1117"
+   ],
+   "evidence": "2026-12-30: the plan's own two sentences. Until then it had none, and firm_rules gave it the firm's, worded for the 1-Step. The sources are the ones its drawdown and daily_basis entries already had, less comparison_1117 for the type: as read then, that table gave 8% and didn't say whether it trails (comparison_1116). READ AGAIN 2026-12-30 at 02:47 UTC from a sandbox, unchanged: '2-Step Bright: evaluation rules' (18450320, sha256 2605a36a862682ae, dateModified 2026-11-16T17:01:45Z as on 2026-11-17): 'Max loss: 8% static. Fixed from your starting balance and it never moves. On $100,000 the absolute limit is $92,000.' and 'On $100,000 the daily loss is $4,000.'; 'What is 2-Step Bright?' (18450311, 963d78fbd15c3dcf, dateModified 2026-11-23T13:18:26Z): '8% static, fixed from your starting balance'; the per-model table (18457132, 245b06092b69dfde, dateModified 2026-11-16T16:38:13Z as on 2026-11-17): 4%, '8% static'; 'How Does My Daily Permitted Loss Work?' (12291765, 48f9d4893e5afa1a, dateModified 2026-11-16T12:16:34Z as on 2026-11-17): 2-Step Bright 4%, 'always calculated as a percentage of your original challenge size', 'At rollover, we use the highest value between your balance and equity'. No source dated 2026-12-30 was added to firms.json: the pages say the same, and it would move BrightFunded's published read date, which the other rules on its page weren't read again for."
+  },
+  {
+   "field": "drawdown_type / daily_basis",
+   "product": "2step_classic_s1 and 2step_classic_s2",
+   "src": [
+    "help_rules_1104",
+    "help_2step_classic_1104",
+    "help_daily_loss_1104"
+   ],
+   "evidence": "2026-12-30: the plan's own two sentences, for the reason given for the 2-Step Bright. The sources are the ones its drawdown and daily_basis entries already had, less help_daily_loss_1104 for the type: that article is about the daily limit. READ AGAIN 2026-12-30 at 02:47 UTC from a sandbox, under the titles the pages have had since 2026-11-16: 'BrightFunded 2-Step – Classic (OLD)' (14284844, sha256 94786efcac82e88d, dateModified 2026-11-23T13:22:34Z): 'Maximum drawdown: 10% static. Fixed from the initial balance for the whole evaluation. On $100,000 the absolute limit is $90,000.' and 'The daily limit is calculated on the higher value between your equity and balance at the start of the day.'; 'What are the current rules for the evaluation process? (OLD)' (9241611, c774d056561e1e3b, dateModified 2026-11-16T11:02:48Z): 'Static — fixed from the original account balance, does not move', 2-Step Classic 10% static and '5% of original challenge balance'; 'How Does My Daily Permitted Loss Work?' (12291765, as above): 2-Step Classic 5%."
+  },
+  {
+   "field": "drawdown_type / daily_basis",
+   "product": "1step",
+   "src": [
+    "help_1step_daily_1117",
+    "help_1step_daily_rules_1117",
+    "help_rules_1117",
+    "help_daily_loss_1117"
+   ],
+   "evidence": "2026-12-30: the firm-level sentences and their sources, copied to the plan they were written for, so that no other plan has a claim to them (web/test_assistant.js fails a plan that takes them). READ AGAIN 2026-12-30 at 02:47 UTC from a sandbox, unchanged: '1-Step Daily: evaluation rules' (18450319, sha256 69b0eb9ccc7cd90f, dateModified 2026-11-16T17:01:06Z as on 2026-11-17): 'The limit follows your highest equity in real time, not only at the end of the day. It stops moving once it reaches your starting balance.' and 'On $100,000 the daily loss is $3,000.'; 'What is 1-Step Daily?' (18450308, ae61a4184b11cf40, dateModified 2026-11-23T13:17:59Z): 'When your equity reaches $106,000, the limit locks at $100,000 and stops moving.'"
+  },
+  {
    "field": "availability",
    "product": "*",
    "src": [

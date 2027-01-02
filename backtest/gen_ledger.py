@@ -21,6 +21,7 @@ from pathlib import Path
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE))
 import i18n
+import ledger_rows
 import site_build
 import site_text
 from noise_math import expected_max_normal
@@ -88,6 +89,16 @@ def word(T, section, value, markup=True):
 
 def flag(T):
     return f' <span title="{T.attr("ledger.flag.title")}">⚑</span>'
+
+
+def trade_row(T, r):
+    """A line of the list of trades. A trade that doesn't count (ledger_rows.py) is shown dim, with its mark."""
+    dim, ink = ("", "var(--signal)" if float(r["pnl"]) > 0 else "var(--bad)") if r["counts"] else (' style="color:var(--dim)"', "var(--dim)")
+    mark = (flag(T) if int(r.get("filled_bars") or 0) else "") + ("" if r["counts"] else f' <span title="{T.attr("ledger.other.title")}">◇</span>')
+    return f'''<tr{dim}><td>{r["exit_utc"][:10]}</td><td>{word(T, "kind", r["kind"])}</td><td>{word(T, "side", r["side"])}</td>
+<td class="num">{r["fills"]}</td><td class="num">{r["bars_held"]}</td><td>{code(T, r["reason"])}{mark}</td>
+<td class="num" style="color:{ink}">{float(r["pnl"]):+,.2f}</td>
+<td class="num">{float(r["r"]):+.2f}</td></tr>'''
 
 
 def equity_svg(T, rows, w=760, h=180):
@@ -228,7 +239,8 @@ CHART_JS = r"""(function(){
 
 def ledger_data():
     """What the page shows, from the journal, the state, the runs and the config."""
-    rows = list(csv.DictReader(JOURNAL.open())) if JOURNAL.exists() else []
+    every = ledger_rows.read(JOURNAL)
+    rows = ledger_rows.counted(every)
     st = json.loads(STATE.read_text()) if STATE.exists() else {}
     cfg = json.loads(CFG.read_text())
     n = len(rows); wins = sum(1 for r in rows if float(r["pnl"])>0)
@@ -249,7 +261,7 @@ def ledger_data():
     wk, mo = since(7), since(30)
     # the backfill was written in one run, so every backfilled row carries the same timestamp
     logged_live = [r for r in rows if r["logged_utc"] != rows[0]["logged_utc"]] if rows else []
-    return dict(rows=rows, st=st, cfg=cfg, n=n, wins=wins, net=net, exp=exp, se=se, noise30=noise30,
+    return dict(rows=rows, every=every, st=st, cfg=cfg, n=n, wins=wins, net=net, exp=exp, se=se, noise30=noise30,
                 flagged=flagged, pf=pf, wk=wk, mo=mo, logged_live=logged_live)
 
 
@@ -260,10 +272,8 @@ def render_ledger(T, live):
     rows, st, cfg, n, exp, se, noise30 = d["rows"], d["st"], d["cfg"], d["n"], d["exp"], d["se"], d["noise30"]
     net, wk, mo = d["net"], d["wk"], d["mo"]
 
-    trades_html = "".join(f'''<tr><td>{r["exit_utc"][:10]}</td><td>{word(T, "kind", r["kind"])}</td><td>{word(T, "side", r["side"])}</td>
-<td class="num">{r["fills"]}</td><td class="num">{r["bars_held"]}</td><td>{code(T, r["reason"])}{flag(T) if int(r.get("filled_bars") or 0) else ''}</td>
-<td class="num" style="color:{'var(--signal)' if float(r['pnl'])>0 else 'var(--bad)'}">{float(r["pnl"]):+,.2f}</td>
-<td class="num">{float(r["r"]):+.2f}</td></tr>''' for r in reversed(rows[-40:]))
+    shown = d["every"][-40:]
+    trades_html = "".join(trade_row(T, r) for r in reversed(shown))
 
     # one sentence per outcome of the two tests, so each translates whole
     ci = "contains" if abs(exp) < 1.96*se else "excludes"
@@ -271,7 +281,8 @@ def render_ledger(T, live):
     warn = (T(f"ledger.warn.measure_{ci}_{chance}", exp=f"{exp:+.3f}R", n=n, se=f"{se:.3f}R", noise=f"{noise30:+.3f}R")
             + " " + T("ledger.warn.published") + "\n"
             + T("ledger.warn.logged", live=len(d["logged_live"]), date=rows[0]["logged_utc"][:10] if rows else "—")
-            + (" " + T("ledger.warn.flagged", n=d["flagged"]) if d["flagged"] else ""))
+            + (" " + T("ledger.warn.flagged", n=d["flagged"]) if d["flagged"] else "")
+            + ("\n" + T("ledger.warn.other", n=len(d["every"]) - n) if len(d["every"]) > n else ""))
     status = word(T, "status", st["outcome"]) if st.get("outcome") else "—"
     # math.fsum, not sum: the exactly rounded total, the same on every Python (3.12's sum compensates and 3.11's
     # doesn't, so a total at a tie, -0.775 over this month's 14 trades on 29 Sep 2026, showed -0.77 or -0.78 by version)
@@ -331,7 +342,7 @@ h1.eyebrow{{line-height:inherit;max-width:none}}
 <div class="c"><div class="k">{T("ledger.cell.status")}</div><div class="v">{status}</div></div>
 </div>
 
-<div class="panel"><p class="eyebrow">{T("ledger.trades.eyebrow", n=min(n,40))}</p><div class="scroll"><table>
+<div class="panel"><p class="eyebrow">{T("ledger.trades.eyebrow", n=len(shown))}</p><div class="scroll"><table>
 <tr><th>{T("ledger.trades.th.closed")}</th><th>{T("ledger.trades.th.kind")}</th><th>{T("ledger.trades.th.side")}</th><th class="num">{T("ledger.trades.th.fills")}</th><th class="num">{T("ledger.trades.th.bars")}</th><th>{T("ledger.trades.th.exit")}</th><th class="num">{T("ledger.trades.th.pnl")}</th><th class="num">{T("ledger.trades.th.r")}</th></tr>
 {trades_html}</table></div><p class="hs">{T("ledger.src.journal")}</p></div>
 

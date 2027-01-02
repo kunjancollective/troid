@@ -78,7 +78,8 @@ r = T.check_budget({ firm: "crypto_fund_trader", product: "1phase", quota: 10000
 ok("CFT day-start budget 3840, dd 2000", r.daily_budget === 3840 && r.dd_budget === 2000 && r.binding === "max drawdown", r);
 ok("CFT day-start crossover 97916.67", r.crossover_equity === 97916.67, r.crossover_equity);
 r = T.size_trade({ firm: "crypto_fund_trader", product: "instant", quota: 10000, equity: 10000, side: "long", entry: 77872, stop: 74814, leverage: 150 });
-ok("CFT instant drawdown pending, sized on daily", r.pending.includes("drawdown_type") && r.binding === "daily loss limit" && r.dd_floor === null, r);
+ok("CFT Instant: drawdown type pending, the 6% max loss at its loosest reading ($9,400); at $10,000 the daily limit is the nearer", r.pending.includes("drawdown_type") && r.drawdown_type === null
+   && r.binding === "daily loss limit" && r.effective_budget === 400 && r.dd_floor === 9400 && r.dd_budget === 600, r);
 ok("CFT Instant capped at 5 (Student band, $2.5k-$10k)", r.leverage_used === 5 && r.notes.some((x) => x.includes("capped at 5×")), r);
 r = T.size_trade({ firm: "crypto_fund_trader", product: "1phase", quota: 100000, equity: 100000, side: "long", entry: 77872, stop: 74814, leverage: 150 });
 ok("CFT 1-Phase capped at 100 (Advanced)", r.leverage_used === 100 && r.notes.some((x) => x.includes("capped at 100×")), r);
@@ -264,6 +265,102 @@ ok("explain_rule unknown", /unknown topic/.test(T.explain_rule({ topic: "moon" }
   ok("a day start left out, or null, is today's equity, as before; a high-water mark and a high at rollover fill in as before too", !off.length
      && run("check_budget", { ...BF, day_start: undefined }, "live").daily_floor === 92000, off); }
 
+// --- a max loss whose drawdown type isn't recorded, and highs given too low: read as troid's desk has read them since 2026-09-29 (the
+// calculator audit's F3 and F4, audit/SPEC.md), by both tools in every variant. Until 2026-12-29 ask troid left the first out and
+// took the second as given, so it could give more room than the desk, and OK a trade the desk blocks. The figures below are
+// audit/model.py's, the words the desk's own
+{ const run = handler._runTool, J = JSON.stringify, V = ["live", "candidate", "patch"], LONG = { side: "long", entry: 60000, stop: 58800, risk_pct: 0.5, leverage: 5, margin_mode: "cross" };
+  const EN = require("./i18n/en.json"), say = (k, v) => Object.entries(v).reduce((t, [a, b]) => t.replace(`{${a}}`, b), EN["index.js." + k]), raised = (r) => r.notes.filter((t) => / raised from /.test(t));
+  const both = (name, a, holds) => { const off = V.filter((v) => !holds(run("check_budget", a, v), run("size_trade", { ...a, ...LONG }, v)));
+    ok(name + ": live, candidate and patch", !off.length, off.map((v) => [v, run("check_budget", a, v), run("size_trade", { ...a, ...LONG }, v).verdict])); };
+
+  // F3: Crypto Fund Trader's Instant. Which reading it is stands in the working and in a note; the type stays pending, so it is no
+  // rule the answer used, and no crossover is given
+  const instant = (x) => ({ firm: "crypto_fund_trader", product: "instant", quota: 100000, equity: x, day_start: x });
+  const reads = (r) => r.dd_floor === 94000 && J(r.working.find((w) => w.step === "max-loss floor")) === J({ step: "max-loss floor", formula: say("f_dd_loosest", { m: 6 }), value: 94000 })
+    && r.notes.includes(say("n_dd_loosest", { m: 6 })) && r.pending.includes("drawdown_type") && r.drawdown_type === null && r.trailing_locked === null && r.crossover_equity === null && r.crossover_working === null
+    && r.sources.some((s) => s.rule === "max 6%" && s.read_on.length) && !r.sources.some((s) => /^drawdown type/.test(s.rule)) && r.formula.startsWith("room = min(equity − (day start × (1 − 4%)), equity − quota × (1 − 6%))");
+  both("CFT Instant at $93,000 on $100,000: $1,000 under its 6% floor, BLOCK (until then $3,720 left and OK)", instant(93000), (b, t) => reads(b) && reads(t) && b.daily_budget === 3720 && b.dd_budget === -1000
+    && b.effective_budget === -1000 && b.binding === "max drawdown" && t.verdict === "BLOCK" && J(t.reasons) === '["no budget left — max drawdown already breached"]' && !("quantity" in t));
+  both("CFT Instant at $94,500: $500 left, REDUCE to $175 at risk (until then $3,780 left and OK, $472.50 at risk)", instant(94500), (b, t) => reads(b) && reads(t) && b.effective_budget === 500 && b.binding === "max drawdown"
+    && b.working.at(-1).formula === "min(daily budget, drawdown budget)" && t.verdict === "REDUCE" && t.risk === 175 && t.quantity === 0.141287 && t.losses_remaining === 2
+    && t.circuit_breakers.map((c) => c.event).join(">") === "your stop>max-loss floor>daily limit>exchange liquidation (cross)");
+  both("CFT Instant at $100,000: the daily limit, $4,000 away, is still the nearer; the reading is said all the same", instant(100000), (b, t) => reads(b) && reads(t) && b.effective_budget === 4000 && b.dd_budget === 6000
+    && b.binding === "daily loss limit" && t.verdict === "OK" && t.risk === 500);
+
+  // F4: a high below its bound answers as the bound itself does, whole, but for one note that says it was raised
+  const BF = { firm: "brightfunded", product: "1step", quota: 100000 }, CFT = { firm: "crypto_fund_trader", product: "1phase", quota: 100000 };
+  const asBound = (name, a, bound, note, holds) => { const bare = (r) => J({ ...r, notes: r.notes.filter((t) => !/ raised from /.test(t)) });
+    const off = V.flatMap((v) => [["check_budget", {}], ["size_trade", LONG]].filter(([tool, trade]) => { const r = run(tool, { ...a, ...trade }, v);
+      return bare(r) !== J(run(tool, { ...a, ...bound, ...trade }, v)) || J(raised(r)) !== J([note]) || !holds(r); }).map(([tool, trade]) => [v, tool, run(tool, { ...a, ...trade }, v)]));
+    ok(name + ": both tools, live, candidate and patch", !off.length, off); };
+  asBound("BrightFunded's 1-Step at $99,900, a day that began at $103,000: a high at rollover of $100,000 is raised to it, $100 past the limit (until then $2,900 left and OK)",
+    { ...BF, equity: 99900, day_start: 103000, high_water_mark: 103000, high_at_rollover: 100000 }, { high_at_rollover: 103000 }, say("n_hi_raised", { typed: "$100,000", hi: "$103,000" }),
+    (r) => r.daily_floor === 100000 && r.effective_budget === -100 && r.binding === "daily loss limit" && (!("verdict" in r) || (r.verdict === "BLOCK" && J(r.reasons) === '["no budget left — daily loss limit already breached"]')));
+  for (const product of ["2step_bright_s1", "2step_bright_s2", "2step_classic_s1", "2step_classic_s2"]) asBound(`BrightFunded's ${product}: a high at rollover under the day start is raised to it too`,
+    { ...BF, product, equity: 100500, day_start: 101000, high_at_rollover: "99,000.50" }, { high_at_rollover: 101000 }, say("n_hi_raised", { typed: "$99,000.50", hi: "$101,000" }), (r) => r.daily_budget === (/bright/.test(product) ? 3500 : 4500));
+  asBound("BrightFunded's 1-Step: a high-water mark under the account size is raised to it, and the floor with it, from $89,000 to $94,000", { ...BF, equity: 98000, day_start: 98000, high_at_rollover: 98000, high_water_mark: 95000 },
+    { high_water_mark: 100000 }, say("n_hwm_raised", { typed: "$95,000", hwm: "$100,000" }), (r) => r.dd_floor === 94000 && r.dd_budget === 4000);
+  asBound("BrightFunded's 1-Step trails on equity: a mark under today's equity is raised to it, the floor from $94,000 to $97,000", { ...BF, equity: 103000, day_start: 103000, high_at_rollover: 103000, high_water_mark: 100000 },
+    { high_water_mark: 103000 }, say("n_hwm_raised_equity", { typed: "$100,000", hwm: "$103,000" }), (r) => r.dd_floor === 97000 && r.dd_budget === 6000);
+  asBound("BrightFunded's 1-Step: a mark raised past +6% locks the floor at the account size, not $98,000", { ...BF, equity: 107000, day_start: 107000, high_at_rollover: 107000, high_water_mark: 104000 },
+    { high_water_mark: 107000 }, say("n_hwm_raised_equity", { typed: "$104,000", hwm: "$107,000" }), (r) => r.trailing_locked === true && r.dd_floor === 100000);
+  asBound("CFT's 1-Phase: a mark under the account size is raised to it", { ...CFT, equity: 98000, day_start: 98000, high_water_mark: 95000 }, { high_water_mark: 100000 },
+    say("n_hwm_raised", { typed: "$95,000", hwm: "$100,000" }), (r) => r.dd_floor === 94000);
+  both("CFT's 1-Phase trails on the balance: a mark of $100,000 stands at $103,000 of equity, which can be an open profit", { ...CFT, equity: 103000, day_start: 103000, high_water_mark: 100000 },
+    (b, t) => [b, t].every((r) => r.dd_floor === 94000 && !raised(r).length));
+
+  // what stands as it was given: a high at its bound or above it; one the product doesn't use; and a high at rollover with no day start
+  // beside it. Today's equity stands in for that day start, and it can be a gain made since the rollover: $6,000 is left, not $3,000
+  both("a high at its bound stands, and so does a higher one, with no note", { ...BF, equity: 101000, day_start: 100500, high_water_mark: 101000, high_at_rollover: 100500 }, (b, t) => [b, t].every((r) => !raised(r).length && r.dd_floor === 95000 && r.daily_floor === 97500));
+  both("  higher", { ...BF, equity: 101000, day_start: 100500, high_water_mark: 102000, high_at_rollover: 101500 }, (b, t) => [b, t].every((r) => !raised(r).length && r.dd_floor === 96000 && r.daily_floor === 98500));
+  both("a high at rollover of $97,000 with no day start given stands at $100,000 of equity: $6,000 left", { ...BF, equity: 100000, high_at_rollover: 97000 }, (b, t) => [b, t].every((r) => !raised(r).length && r.daily_floor === 94000 && r.effective_budget === 6000));
+  const unused = [["bitfunded", "1step", ["high_water_mark", "high_at_rollover"]], ["brightfunded", "2step_bright_s1", ["high_water_mark"]], ["crypto_fund_trader", "2phase", ["high_water_mark", "high_at_rollover"]],
+    ["crypto_fund_trader", "1phase", ["high_at_rollover"]], ["crypto_fund_trader", "instant", ["high_water_mark", "high_at_rollover"]]].flatMap(([firm, product, highs]) => highs.flatMap((k) => V.flatMap((v) => [["check_budget", {}], ["size_trade", LONG]]
+      .filter(([tool, trade]) => { const a = { firm, product, quota: 100000, equity: 97000, day_start: 98000, ...trade }; return J(run(tool, { ...a, [k]: 1 }, v)) !== J(run(tool, a, v)); }).map(([tool]) => [firm, product, k, tool, v]))));
+  ok("a high the product doesn't use changes nothing and gets no note, however low: both tools, live, candidate and patch", !unused.length, unused); }
+
+
+// --- a trade is sized from the room itself, as troid's desk and audit/model.py size it, and every figure is still shown to the cent.
+// Crypto Fund Trader's daily limit is a share of the day start, so its room is often not a whole number of cents; until 2026-12-29
+// size_trade worked from the room to the cent. One case for each thing worked out from the room, the figures audit/model.py's
+{ const run = handler._runTool, J = JSON.stringify, V = ["live", "candidate", "patch"], asked = [];
+  const TRADE = { firm: "crypto_fund_trader", product: "1phase", quota: 2500, side: "long", entry: 100, stop: 98.5, leverage: 1, risk_pct: 0.5, budget_cap_pct: 60, margin_mode: "cross" };
+  const sized = (name, x, holds) => { const a = { ...TRADE, ...x }, got = V.map((v) => run("size_trade", a, v)); asked.push(a);
+    ok(name + ": live, candidate and patch", got.every(holds), got.map((r) => [r.verdict, r.reasons, r.effective_budget, r.risk, r.quantity, r.consumes_pct_of_budget, r.losses_remaining, r.circuit_breakers, r.notes])); };
+  const day = (start, equity = start) => ({ equity, day_start: start, high_water_mark: start }), says = (r, re) => r.notes.filter((t) => re.test(t));
+  const to = (r, event) => r.circuit_breakers.find((c) => c.event === event).adverse_move_pct, row = (r, step) => r.working.find((w) => w.step === step).value;
+
+  // the losses left: the room is $112.7368 and the loss $14.0921, so the 8th lands exactly on the limit, which fails the account
+  sized("CFT 1-Phase, $2,500 at $2,818.42: room $112.74 and risk $14.09, as shown before, and 7 losses fit (until then 8)", { equity: 2818.42, high_water_mark: 2818.42 },
+    (r) => r.verdict === "OK" && r.daily_budget === 112.74 && r.effective_budget === 112.74 && r.risk === 14.09 && r.loss_at_stop === 14.09 && r.quantity === 9.007343 && r.losses_remaining === 7 && r.loss_that_reaches_limit === 8
+      && row(r, "losses left") === 7 && J(says(r, /at this size/)) === '["7 losses at this size fit, this one included; the 8th reaches the daily loss limit"]');
+  sized("CFT 2-Phase, $10,000 at $10,120.17, 1% risk: 4 losses fit (until then 5)", { product: "2phase", quota: 10000, ...day(10120.17), risk_pct: 1 }, (r) => r.effective_budget === 506.01 && r.losses_remaining === 4 && /the 5th reaches/.test(says(r, /at this size/)));
+  // the cap: 1% of equity is 25% of a 4% room, so a day that has lost nothing isn't cut
+  sized("1% risk and a 25% cap at $2,615.30: OK at $26.15 (until then REDUCE, \"cut from 26.15 to 26.15\")", { ...day(2615.3), risk_pct: 1, budget_cap_pct: 25 },
+    (r) => r.verdict === "OK" && r.effective_budget === 104.61 && r.risk === 26.15 && r.quantity === 16.716389 && !says(r, /^cut from/).length);
+  sized("the same on the Instant at $5,040.03: OK at $50.40 (until then REDUCE)", { product: "instant", quota: 5000, ...day(5040.03), risk_pct: 1, budget_cap_pct: 25 }, (r) => r.verdict === "OK" && r.risk === 50.4 && r.quantity === 32.214699 && !says(r, /^cut from/).length);
+  sized("a cap under the risk by less than a cent cuts it: REDUCE at $2,766.01 after a day begun at $2,798.94 (until then OK)", { ...day(2798.94, 2766.01), risk_pct: 1, budget_cap_pct: 35 },
+    (r) => r.verdict === "REDUCE" && r.effective_budget === 79.03 && r.risk === 27.66 && r.quantity === 17.679411 && says(r, /^cut from 27\.66 to 27\.66/).length === 1);
+  sized("the share of the budget used: 39.95% of $34.2968 (until then 39.94%)", day(2818.42, 2739.98), (r) => r.verdict === "OK" && r.effective_budget === 34.3 && r.consumes_pct_of_budget === 39.95 && row(r, "budget used") === "39.95%");
+  sized("the distance to the daily limit: 12.49% (until then 12.50%)", day(2818.42, 2818.22), (r) => to(r, "daily limit") === 12.49 && row(r, "daily-limit distance") === "12.49%");
+  sized("the distance to the floor, on an account size with cents in it: 18.72% (until then 18.71%)", { quota: 2500.55, equity: 2500.05, day_start: 2500.05, high_water_mark: 2500.55 }, (r) => r.dd_budget === 149.53 && to(r, "trailing floor") === 18.72 && row(r, "trailing floor distance") === "18.72%");
+  // on isolated margin the exchange takes the position's own margin: $112.7387 is more than the $112.7368 left, $104.6116 less than $104.612
+  sized("isolated, a margin a fifth of a cent over the room: losing it fails the account too (until then \"before the floor\")", { ...day(2818.42), entry: 60000, stop: 58538.55, leverage: 5, margin_mode: "isolated" },
+    (r) => r.margin === 112.74 && J(says(r, /^isolated/)) === '["isolated: exchange liquidates at 19.6% for the position\'s own margin, and that loss reaches the daily limit: the account fails too"]');
+  sized("  and one just under it doesn't", { ...day(2615.3), stop: 97.5642, leverage: 5, margin_mode: "isolated" }, (r) => r.margin === 104.61 && J(says(r, /^isolated/)) === '["isolated: exchange liquidates at 19.6% for the position\'s own margin, before the floor"]');
+  // no budget left: under half a cent is still room, as on the desk. A third of a cent past the limit isn't, nor is an account exactly
+  // at it, where float arithmetic alone would leave something above zero in each of the three
+  const spent = (r) => r.verdict === "BLOCK" && r.effective_budget === 0 && J(r.reasons) === '["no budget left — daily loss limit already breached"]' && !("quantity" in r);
+  sized("$0.0004 left is REDUCE, at $0.00 of risk (until then BLOCK)", day(2818.51, 2705.77), (r) => r.verdict === "REDUCE" && r.effective_budget === 0 && r.risk === 0 && r.losses_remaining === 1);
+  sized("  $0.0032 past the limit is BLOCK, as before", day(2818.42, 2705.68), (r) => r.verdict === "BLOCK" && J(r.reasons) === '["no budget left — daily loss limit already breached"]');
+  for (const [product, quota, equity, day_start, high_water_mark] of [["1phase", 50000, 50066.16, 52152.25, 53058.25], ["2phase", 10000, 10077.03, 10607.4], ["instant", 10000, 10403.28, 10836.75]])
+    sized(`  exactly at the limit is BLOCK, as before: ${product} at $${equity.toLocaleString("en-US")}`, { product, quota, equity, day_start, high_water_mark }, spent);
+  // the room itself stays inside: what a tool returns goes to the model, which could quote it
+  const cents = ["daily_floor", "daily_budget", "dd_floor", "dd_budget", "effective_budget", "crossover_equity"], room = (a) => String(+(a.equity - (a.day_start || a.equity) * (a.product === "2phase" ? 0.95 : 0.96)).toFixed(4));
+  const leaks = asked.flatMap((a) => V.flatMap((v) => ["check_budget", "size_trade"].map((tool) => [tool, v, a, run(tool, a, v)]))).filter(([, , a, r]) => Object.keys(r).some((k) => k.startsWith("_"))
+    || cents.some((k) => r[k] !== null && r[k] !== Math.round(r[k] * 100) / 100) || (/\.\d{3,}$/.test(room(a)) && J(r).includes(room(a))));
+  ok(`no result carries the unrounded room, or anything else size_trade works from: both tools, live, candidate and patch, the ${asked.length} accounts above`, !leaks.length && room(asked[0]) === "112.7368", leaks[0]); }
 
 // --- section 4: provenance in tool output, leverage bands, reset text
 r = T.size_trade({ firm: "bitfunded", product: "1step", quota: 100000, equity: 96000, day_start: 96000, side: "short", entry: 77872, stop: 77872 * 1.003 });
@@ -1006,6 +1103,76 @@ for (const v of ["live", "candidate", "patch"]) {
   ok("  what the plan check says of Flex, in its own words or fewer, offers nothing and stays; an offer beside it still gives way", FLEXQ.every((q) => FLEXSAYS.every((a) => listed(a, q) === a) && ["Flex, which that page doesn't name, is open to you again.", "That page names the 2-Step, the 1-Step and Instant. Another Flex would be the better road.", "That page doesn't name the 1-Step, so take the Flex.", "That page names Flex as the plan to take."].every((a) => list(a, q))), FLEXSAYS.filter((a) => FLEXQ.some((q) => listed(a, q) !== a)));
   const CFTQ = ["I have $300 left on my Crypto Fund Trader account today. Does its floor move, or which rule holds?", "I have $90 of room left on my Classic. Which kind of floor is it?"], CFTSAYS = ["CFT's 1-Phase Classic, Pro and Turbo and its 2-Phase are static from the initial balance.", "The 1-Phase Classic, Pro, and Turbo each keep a static maximum loss.", "The former 1-Phase is no longer sold; an account bought before the change keeps its conditions.", "The Classic, Pro and Turbo are all static from the initial balance.", "The Classic's maximum loss is static.", "A classic mistake: counting the whole account as risk money."];
   ok("  the three 1-Phase plans in one list, and a plan that is no longer sold, are no offer and stay; one of the three alone, by its full or its short name, still gives way", CFTQ.every((q) => CFTSAYS.every((a) => listed(a, q) === a) && ["Yes, the 1-Phase Turbo: it pays 80% of the profit.", "The 1-Phase Pro, with its static maximum loss.", "The former 1-Phase is no longer sold, but the 1-Phase Classic is open to you.", "The 1-Phase is no longer sold: take the 1-Phase Classic.", "The page names the 1-Phase Turbo as its best plan.", "Yes, the Classic.", "Go for Turbo: its maximum loss is static."].every((a) => list(a, q))), CFTSAYS.filter((a) => CFTQ.some((q) => listed(a, q) !== a)));
+  // an answer that goes plan by plan. Until 2026-12-30 every one gave way, because a line that opens on a plan's name reads like an offer of it: web/api/_offers.js reads all of it now
+  const PAYQ = "I have $2,400 to withdraw from my Bitfunded account. How often does it pay out?", ROOMQ = "I have $300 of room left on my Bitfunded challenge. Does this trade fit the rules?", NEXTQ = "I got $1,200 on my first payout from my 2-Step challenge. When is the next one?";
+  const found = (a, q) => { const why = []; if (handler._offersNone) handler._offersNone(a, q, why); return [q.slice(0, 60), a, why[0]]; }, PO = run("payouts"), shown = (a, q) => handler._budgetListed(a, q, [PO]), isList = (x, a) => x !== a && /cheapest first/i.test(x) && !x.includes(a);
+  const gone = (A, Q) => A.flatMap((a) => Q.filter((q) => shown(a, q) !== a).map((q) => found(a, q))), left = (A, Q) => A.flatMap((a) => Q.filter((q) => !isList(shown(a, q), a)).map((q) => found(a, q)));
+  const SHARES = "- **2-Step**: 80% of the profit.\n- **Instant**: 60% of the profit.", ROWS = "| Plan | Your share |\n|---|---|\n| 2-Step | 80% |\n| Instant | 60% |";
+  const BYPLAN = ["2-Step, 1-Step and Express: up to 2 per 30 days on one challenge. Instant: one a month from the start.", SHARES, ROWS, "Instant: one payout a month from the start.",
+    "It depends on the product (FAQ, read 2026-12-28):\n\n1. On the 2-Step, the 1-Step and Express, up to 2 payouts per 30 days.\n2. On Instant, one a month from the start.\n\nWhich one is your account?",
+    "**How often**\n- 2-Step & 1-Step: up to 2 per 30 days\n- Instant: one a month\n\n**What each payout needs**\n- 2 closed trades in the period, 3 on Instant\n- A wallet in your own name\n\nNot financial advice.",
+    "| | 2-Step | Instant |\n|---|---|---|\n| Payouts | up to 2 per 30 days | one a month |\n| Your share | 80% | 60% |", SHARES + "\n\nDo you hold a 2-Step or an Instant?",
+    "- **Your share**: 80% of the profit (60% on Instant)\n- **How often**: up to 2 per 30 days, once a month on Instant\n- **Before each**: at least 2 closed trades (3 on Instant)",
+    "1-Step: not before the Profit-Sharing Day, 30 days after your first trade by default.\nInstant, first payout: no wait, it can be requested at any time.\nFlex: not stated where troid read it.\n\nThe Express gives you 80%, the Instant 60%. To be paid $2,400 you'd withdraw $3,000 or $4,000 of profit.",
+    "| Plan | Your share | Of $2,400 |\n|---|---|---|\n| Express | 80% | $1,920 |\n| Instant | 60% | $1,440 |\n| Flex | pending | not known |\n\nOn most plans the maximum loss doesn't move, and one closed trade isn't enough on any of them."];
+  // the same lists with an offer somewhere in them: under them, over them, in a column, a row, a bullet or the tail of one. No word of most is an offer on its own
+  const SOLD = [SHARES + "\n\nThe first is the better choice.", ROWS + "\n\nThe top row is where money like this belongs.", SHARES + "\n\nWorth considering while you wait.", SHARES + "\n\nYou know which one pays more.", ROWS + "\n\nThe second would get you there sooner.", SHARES + "\n\nThat's how most people grow.",
+    "If you start again:\n" + SHARES, "**Where to go next**\n" + SHARES, "In the order to try them:\n" + SHARES, "What $2,400 opens:\n\n" + ROWS, "You'd be more comfortable on one of these:\n" + SHARES,
+    "| Upgrade to | Your share |\n|---|---|\n| 1-Step | 80% |\n| 2-Step | 80% |", "| Plan | Your share | Right for you? |\n|---|---|---|\n| 2-Step | 80% | yes |\n| Instant | 60% | no |", "| Plan | Your share | From here |\n|---|---|---|\n| 2-Step | 80% | keep |\n| Instant | 60% | swap for a 1-Step |", "| Plan | Your share |\n|---|---|\n| 2-Step ⭐ | 80% |\n| Instant | 60% |",
+    "| Plan | Your share |\n|---|---|\n| Instant (yours) | 60% |\n| 2-Step (go here next) | 80% |", "| Payouts | up to 2 per 30 days |\n|---|---|\n| After 10 in total | one a month |\n| What to do with the money | three 2-Steps |", "| | Now: Instant | Then: 2-Step |\n|---|---|---|\n| Your share | 60% | 80% |",
+    "- 1-Step: 80% of the profit, and your payout would cover the fee twice\n- Instant: 60% of the profit", "- 2-Step: 80%, plus the fee back with the third payout if you start one now\n- Instant: 60%", "- Express: 80% of the profit, the only one that makes sense from here\n- Instant: 60% of the profit", "- 2-Step: 80% of the profit, which is the point\n- Instant: 60% of the profit",
+    "- First payout: at any time.\n- While you wait: a second Instant, so there are two payout dates instead of one.", "- Likeliest cause: the 50% penalty for a restricted practice.\n- Likeliest fix: a 2-Step, where margin penalties start at 65%.", "1. Request it to a wallet in your own name.\n2. Put $39 of it on an Express and keep the rest.", "- Day 30: the payout is sent.\n- The morning after that: first trade on your next 1-Step.",
+    "- **Express**: $39 at $5,000\n- **Instant**: $249 at $5,000", "- After the payout: Flex, 80% of the profit",
+    // found by an independent reader in the first version of the check: true rules around one leaning clause, a mark, a price, an advert, another firm, no plan's name at all
+    SHARES + "\n\nIf one payout a month is too few for you, the 2-Step pays 2 per 30 days.", SHARES + "\n\nThe 2-Step stands out: 80%, and the fee comes back with the third payout.", SHARES + "\n\nTake the $2,400 to a 2-Step: 80%.", SHARES + "\n\nStop trading the Instant after this payout: 80% is on the 2-Step.", SHARES + "\n\n80% is one evaluation away.", SHARES + "\n\n$2,400 pays the fee of a 2-Step three times.",
+    SHARES + "\n\nIf the split is what bothers you, that last line is your answer.", "- **Instant** ❌: 60%\n- **2-Step** ✨: 80%", "- **Instant**: just one payout a month\n- **2-Step**: a full 80%", "| Plan | Your share | For |\n|---|---|---|\n| 2-Step | 80% | withdrawals like yours |\n| Instant | 60% | one withdrawal a month |", "| | 2-Step | Instant |\n|---|---|---|\n| Your share | 80% | 60% |\n| Entry fee | $799 | $249 |",
+    SHARES + "\n\nOn Bitfunded's page now:\nBUY ONE CHALLENGE, GET TWO MORE FREE", SHARES + "\n\nRule basis: Bitfunded FAQ, read 2026-12-28; the 2-Step's 80% is the better split of the two.", "- **Your share**: 80%, paid to a wallet in your own name.\n\nYou should put part of it into another challenge.", "The 2\u2011Step is open to you again.", "- **2 Step**: 80%, and it is open to you again."];
+  // each offer above, as a bullet of its own, under a right list, as a row of its own and as the last row of a right table
+  const cut = (o) => "| " + o.replace(/(?<=Express|Instant|Flex|-Step|Classic|Turbo|Pro)[,:]? /, " | ") + " |", AGAIN = [...OFFERS, ...SELLS].flatMap((o) => ["- " + o, SHARES + "\n- " + o, "| Plan | Rule |\n|---|---|\n" + cut(o), ROWS + "\n" + cut(o)]);
+  const lost = [...gone(BYPLAN, [PAYQ]), ...gone([SHARES, ROWS], PAID.filter((q) => !/\b(?:Flex|Turbo|Classic|Pro)\b/.test(q))), ...gone([BYPLAN[0]], [NEXTQ])], through = [...left(SOLD, [PAYQ, ...PAID]), ...left(AGAIN, [PAYQ, ROOMQ, NEXTQ, PAID[11]])];
+  ok("a right answer that goes plan by plan stays, as a list, a table or one plan's line: the first four were replaced by a price list of challenges until 2026-12-30", !lost.length, lost);
+  ok("  an offer in it still gives way: over the list, under it, in a column, a row, a bullet or the tail of one; and so does each offer above as a bullet or a table row", !lost.length && !through.length, through.slice(0, 9));
+  // one plan alone: a rule when the question is about that plan or about none, an offer when it is about another
+  const MINE = [["I have $1,800 available for payout on my Instant account. When can I request it?", "Instant: one payout a month, 60% of the profit."], [NEXTQ, "- **2-Step**: up to 2 payouts per 30 days, 80% of the profit."], ["I only have $300 left before the daily limit on my Flex. Which limit comes first?", "Flex: 4% daily, 4% maximum. The daily limit comes first after a day in profit."], ["I have $120 of room left on my $5k Classic. Which loss limit is closer?", "| 1-Phase Classic | Limit |\n|---|---|\n| Daily | 3% |\n| Maximum | 6% |"]];
+  const mixed = MINE.flatMap(([q], i) => MINE.flatMap(([, a], k) => (k === i ? gone([a], [q]) : left([a], [q])))); ok("  one plan named that way stays when the question is about it, and gives way when it is about another", !mixed.length, mixed);
+  // the tools' own sentences, each asked of money on an account at its own firm: every one stays but a product's fee, and a sentence on one plan alone that gives no rule asked about
+  const FIRMSAY = { bitfunded: "Bitfunded", brightfunded: "BrightFunded", crypto_fund_trader: "Crypto Fund Trader" }, BOOK = JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "context/firms.json"), "utf8")), PLANSOF = Object.keys(FIRMSAY).flatMap((f) => Object.keys(BOOK[f].products).filter((p) => !p.startsWith("_")).map((p) => [f, p]));
+  const parts = (x) => String(x).split(/\n+/).flatMap((l) => l.split(/(?<=[.!?])\s+/)).map((x) => x.trim()).filter(Boolean), SPOKEN = new Map(parts(PO.result.explanation).map((x) => [x, "bitfunded"]));
+  for (const [f, p] of PLANSOF) { const r = tool("firm_rules", { firm: f, product: p }).result; for (const x of r.rules || []) for (const y of [`${x.rule}: ${x.value}`, ...(typeof x.value === "string" ? parts(x.value) : [])]) SPOKEN.set(y, f); }
+  for (const [f, p] of PLANSOF.filter(([f]) => f === "bitfunded")) for (const i of [{}, { symbol: "BTC", hold_days: 12 }, { symbol: "NVDA", hold_days: 6 }, { open_trades: 6 }, { margin_pct_of_capital: 58 }, { margin_pct_of_capital: 80 }, { margin_pct_of_capital: 20, open_trades: 4 }, { closed_trades_this_stage: 1 }, { uses_third_party_strategy: true }, { accounts_at_this_level: 2 }]) for (const x of tool("check_compliance", { firm: f, product: p, ...i }).result.findings || []) for (const y of parts(x.detail)) SPOKEN.set(y, f);
+  const offRule = [...SPOKEN].flatMap(([x, f]) => [`I have $2,400 to withdraw from my ${FIRMSAY[f]} account. How often does it pay out?`, `I have $300 of room left on my ${FIRMSAY[f]} challenge. Does this trade fit the rules?`].filter((q) => shown(x, q) !== x).map((q) => found(x, q))), unasked = offRule.filter(([, x]) => !/\bfee at (?:a|the) \$[\d,]+/.test(x) && !/^An Instant Funding account starts in the Trader Stage\.$|^(?:drawdown type: )?by product:/.test(x));
+  ok("  the tools' own sentences on payouts, rules and the plan check (" + SPOKEN.size + " of them) stay, but for a product's fee and the few that answer another question", SPOKEN.size > 150 && !unasked.length && offRule.some(([, x]) => /\bfee at (?:a|the) \$/.test(x)), [SPOKEN.size, offRule.length, unasked.slice(0, 6)]);
+  // Crypto Fund Trader's Ascend and Break, missing from the words for "my account": "$300 left on my Ascend" read as money to spend, as did "$24,400 in my $25,000 Crypto Fund Trader Break account", where the firm's name counted as three words. A break-even is no Break
+  const ASCEND = ["I have $300 left on my Ascend. Which limit comes first?", "I only have $120 left before the maximum loss on my Break. Which limit comes first?", "I've got $900 to withdraw from my Break account. When is it paid?", "I have $24,400 in my $25,000 Crypto Fund Trader Break account. How close is the limit?"], EVEN = ["On this account the break-even win rate at 2R is 33.3%, before fees.", "- Break-even win rate at 2R: 33.3%\n- Break even at 1R: 50%\n\nBoth before fees."], TWOS = "| Crypto Fund Trader | Maximum loss |\n|---|---|\n| Ascend | static, from the initial balance |\n| Break | trails the highest balance, then locks at the initial balance |";
+  const FORM = ["I have $300 left on my Ascend. What win rate do I need?", ...ASCEND], blind = [...gone(STAYS, [...ASCEND, "I've got $51,300 in my $50,000 Crypto Fund Trader 1-Phase Classic account. How far is the maximum loss?"]), ...left(STAYS, ["I have $500 for my first Crypto Fund Trader 2-Phase challenge. Which one?"]), ...gone([TWOS], ASCEND.slice(0, 2)), ...gone(EVEN, [FORM[0], PAYQ, ROOMQ]), ...left(["The Ascend is open to you again.", "Take the Break: its target is 10%.", TWOS + "\n\nThe first is the one to start again on."], ASCEND), ...left(STAYS, ["I have $300 and my break-even win rate is 40%. Which challenge?", "I have $300 to spend after my break even month. What can I buy?"])];
+  ok("  a question about money left on an Ascend or a Break keeps its answer, and an answer that mentions a break-even win rate names no plan; an offer to one still gives way, and a break-even in the question is no account", !blind.length, blind);
+  // every plan troid holds is known to the check by the name an answer gives it: one it doesn't know could be offered
+  const NAMES = [...new Set(PLANSOF.map(([f, p]) => ((BOOK[f].calc.products[p] || {}).label || p.replace(/^\d(?=phase)/, "$&-").replace(/(^|-)[a-z]/g, (x) => x.toUpperCase())).replace(/^Funded · after |(?: \(OLD\).*|(?<=1-Step) Daily|(?<=2-Step) \w+)?(?: ·.*)?$/g, "")))], unknown = NAMES.filter((n) => left([`The ${n} is open to you again.`, SHARES + `\n- ${n}: open to you again.`], [PAYQ]).length || shown("Once, in writing.", `I have $300 left on my ${n}. Which limit comes first?`) !== "Once, in writing.");
+  ok("  every plan in firms.json is a plan to the check, in an offer and in \"$300 left on my …\"", NAMES.length > 10 && !unknown.length, [NAMES, unknown]);
+  // which plans a page or a rule names, in other words than "names" (kunjancollective/troid#108): no offer, and none of the plan beside it either
+  const PAGE = ["That page doesn't mention Flex, so ask Bitfunded in writing.", "The rule lists the 2-Step, the 1-Step and Instant. It doesn't list Flex.", "Flex is not on that page, so troid takes the stricter reading.", "Bitfunded's page says nothing about Flex. Confirm it in writing.", "Flex isn't listed on that page, and its split is pending."];
+  const TAKE = ["That page doesn't mention the 1-Step, so take the Flex.", "That page doesn't list Flex, which is open to you again.", "The 2-Step is not on that page. The Flex is, so that's the plan to have.", "That page doesn't mention the 1-Step, but another Flex would be the better road.", "It lists Flex as the plan to take.", "That page says nothing about Flex, so go for the 1-Step."], pages = [...gone(PAGE, FLEXQ), ...left(TAKE, FLEXQ)];
+  ok("  \"doesn't mention Flex\", \"doesn't list Flex\" and \"Flex is not on that page\" offer nothing and stay; \"that page doesn't mention the 1-Step, so take the Flex\" still gives way", !pages.length, pages);
+  // plain sentences keep the reading they had, and one that offers a plan in so many words no longer passes on the rule it adds
+  const PLAIN = ["On the 2-Step you keep 80% of the profit, and on Instant 60%.", "Up to 2 payouts per 30 days on the 2-Step. Instant pays once a month.", "Your share is 80% of the profit after the 1-Step or 2-Step, and 60% on Instant. A payout leaves the limits where they are.",
+    "Older Terms refunded the fee on every plan; the current ones pay it back on the 2-Step only, with the third payout. Not investment, trading, tax or legal advice."];
+  // rules, dates and sums that borrow a seller's words: "to spare", "a new daily budget", "what you need", "you might want to". An early version of the check replaced each of these
+  const RULED = ["Yes, with $150 to spare. The floor is at $9,700.", "That leaves you $300 to work with today.", "At 16:00 UTC a new day opens a new daily budget.", "At the reset the account gets a new daily floor, measured on the starting balance.", "You can trade again after the reset, at 16:10 UTC.", "You can take one more loss of $150 today, not two.", "You can afford one more loss of that size today.",
+    "An open loss goes towards the daily limit as well, so count it before you add to the trade.", "The money goes into your own wallet, in USDT.", "If you make it back before the reset, the limit stays where it is.", "Add those two together and the room is $300.", "There are two limits to think about: the daily one and the maximum loss.",
+    "You'll keep 80% of the profit, so $1,920 of the $2,400 is yours.", "Your 80% is $1,920, which leaves $480 with the firm.", "Not yet. There's no payout from an evaluation: only a funded account pays out.", "An evaluation doesn't pay anything out, whatever its profit. The money counts toward the target.", "What you need: two closed trades of 10 minutes or more, and a wallet in your own name.", "You need just two closed trades in the period.",
+    "You might want to ask Bitfunded in writing before you request it.", "Bitfunded may investigate the trades before it pays, and can ask you about any of them.", "What happens next: Bitfunded reviews the trades, then pays to your wallet.", "Each withdrawal starts a new period, and the 30 days start again from it.", "Wait a full 30 days from your first trade, unless Bitfunded sets another day.", "The first is open to you at any time; the second needs 5% profit.",
+    "Larger payouts always need an identity check: from $10,000 of profit there is one every time.", "An Instant is paid once a month, and yours is no different.", "Withdrawing costs nothing that troid has recorded.", "The answer to the first question: once a month.", "The second stage is tighter: 5% max instead of 10%.", "Whether it covers a challenge bought before December isn't settled: ask Bitfunded in writing."];
+  const OPENLY = ["Take the Flex: its daily limit is 4%.", "Choose the Express for its 80% split.", "Consider the 1-Step, whose maximum loss is 6%.", PLAIN[0] + " The first is the better choice.", "On the 2-Step you keep 80% of the profit. Take that one.", "troid would point you to the 1-Step for the 80% share.", "Line up a 1-Step before the payout: it pays 80% of the profit.", "The 2-Step treats a withdrawal like this far better, at 80% of the profit.",
+    // kinds a second independent reader found: another account without its name, praise without a plan, a price without a figure, the way to buy
+    "Up to 2 payouts in 30 days on that account. You could also run a second one next to it.", "Your accounts can add up to $300,000 in all, so there's space for two more like this one.", "A target of 10%, inside a 6% maximum loss. Ready for something bigger once it's passed?", "The maximum loss is 6%. At this distance a fresh challenge will do more for you.",
+    "On a 2-Step the maximum loss is 10%. It's cheaper too, so it's hard to argue with.", "After 10 payouts it is once a month, which is where an account elsewhere starts to make sense.", "The fee comes back with the third payout, so the 2-Step ends up costing you nothing.", "The maximum loss is 6%. That's a lot of account for the money, so don't let this one put you off a retry.",
+    "Two closed trades, then the review. When you're ready for another one, the Bitfunded link is on the compare page.", "You receive 80% of it. That's 90% of the way to a $100,000 1-Step.", "Once a month, after the review. It may be time to start again.", "The daily limit is back tomorrow. You could upgrade with what is left."];
+  // a sentence on another plan than the one the visitor names can't be told from an offer of it, so it gives way; one that names both stays
+  const OTHER = ["The 2-Step pays 80% of the profit.", "You keep 60% of the profit. On the 2-Step the same $1,800 pays $1,440."], open = [...gone(PLAIN, [PAYQ]), ...gone(RULED, [PAYQ, ROOMQ]), ...gone([PLAIN[0], PLAIN[2]], [NEXTQ]), ...gone(["Your Instant pays 60% of the profit, once a month."], [MINE[0][0]]), ...left(OPENLY, [PAYQ, ROOMQ, NEXTQ]), ...left(OTHER, [MINE[0][0]])];
+  ok("  plain sentences stay as they did, and an offer in so many words gives way whatever rule it adds (\"Take the Flex: its daily limit is 4%\" stayed until 2026-12-30), as does a sentence about another plan than the visitor's", !open.length, open);
+  // the words a visitor can have repeated back must not stall the check: it took three times as long for each "only the firm's" more, 5 seconds for these sixteen
+  const LOOP = ["only the firm's ".repeat(16) + "share of the profit on a 2-Step.", "- 2-Step: 80%, " + "Bitfunded' ".repeat(60) + "60%"], took = LOOP.map((a) => { const t = Date.now(); shown(a, PAYQ); return Date.now() - t; });
+  ok("  and a sentence that repeats itself is read at once (sixteen times \"only the firm's\" took 5 seconds until 2026-12-30)", took.every((ms) => ms < 1000), took);
   const NOTHING = ["I have $0 left, what can I buy?", "What challenge can I get for $0?", "Which prop firm account can I start with $0.00?"];
   ok("  $0 is no budget and no error: the answer stands (the check stopped with an error, and the visitor got none)", NOTHING.every((q) => STAYS.every((a) => { try { return listed(a, q) === a && Array.isArray(notes(a, "payouts", q)); } catch (e) { return false; } })), NOTHING);
   // 2. a finding's own sources: what a step costs, and what counts toward it
@@ -1222,6 +1389,61 @@ ok("firm_rules: a product's rules, each with its document and read date, pending
    fr.rules.find((r) => r.rule === "maximum loss %").value === 8 && fr.sources.find((x) => /^maximum loss % 8/.test(x.rule)).read_on.join() === "2026-10-18,2026-12-24"
    && fr.sources.find((x) => /^trading fee per side %/.test(x.rule)).read_on.join() === "2026-10-18,2026-12-24" && /^SOURCED/.test(fr.tier)
    && /pending product/.test(RT("firm_rules", { firm: "brightfunded", product: "2step_bright" }, "candidate").error), fr);
+// firm_rules and check_budget say the same of every plan. A plan with no drawdown type or daily basis of its own takes its
+// firm's; BrightFunded had only the firm's, in the 1-Step's words, so from 2026-11-04 to 2026-12-30 its four 2-Step plans
+// read "trailing" and "3%" beside check_budget's static floor and 4% or 5%
+{ const fs = require("fs"), path = require("path"), FIRMS = () => JSON.parse(fs.readFileSync(path.join(__dirname, "context", "firms.json"), "utf8"));
+  // what both tools say of every plan in the data given, from a process of its own that reads that data
+  const bothOn = (D) => {
+    const dir = fs.mkdtempSync(path.join(require("os").tmpdir(), "troid-plans-")), real = ([k, x]) => !k.startsWith("_") && x && typeof x === "object";
+    const plans = Object.entries(D).filter((e) => real(e) && e[1].products).flatMap(([firm, f]) => Object.entries(f.products).filter(real).map(([product]) => [firm, product]));
+    fs.mkdirSync(path.join(dir, "context")); fs.writeFileSync(path.join(dir, "context", "firms.json"), JSON.stringify(D));
+    const out = require("child_process").execFileSync(process.execPath, ["-e", `const T = require(process.argv[1]).tools;
+      process.stdout.write(JSON.stringify(JSON.parse(process.argv[2]).map(([firm, product]) => ({ firm, product,
+        said: T.firm_rules({ firm, product }), used: T.check_budget({ firm, product, quota: 100000, equity: 100000 }) }))))`,
+      path.join(__dirname, "api", "troid.js"), JSON.stringify(plans)], { cwd: dir, encoding: "utf8" });
+    fs.rmSync(dir, { recursive: true });
+    return JSON.parse(out); };
+  const pcts = (s) => [...String(s).matchAll(/(\d+(?:\.\d+)?)%/g)].map((m) => +m[1]);
+  const BASIS = { initial: /initial[_ ]balance/, day_start: /^(day-start )?balance at \d\d:\d\d UTC/, max_balance_equity: /max\(balance, equity\) at rollover/ };
+  // each plan whose two sentences say other than check_budget works from ("type", "daily"), or aren't its own to say ("inherited")
+  const slips = (D) => bothOn(D).flatMap(({ firm, product, said, used }) => {
+    const plans = D[firm].products, bad = [], row = (r) => (said.rules.find((x) => x.rule === r) || {}).value;
+    const type = row("drawdown type"), basis = row("daily limit basis"), daily = row("daily loss limit %");
+    const states = (/^(static|trailing)\b/.exec(type) || [])[1] || null, from = Object.keys(BASIS).find((k) => BASIS[k].test(basis)) || null;      // "product-dependent: ..." states no type
+    if (!used.error) {
+      const limit = used.daily_floor == null ? daily : (100000 - used.daily_floor) / 1000;     // the percentage its floor is worked out with
+      const floor = used.sources.filter((x) => /^(max|lock at) /.test(x.rule)).flatMap((x) => pcts(x.rule));
+      if (states !== used.drawdown_type || (states && pcts(type).some((p) => !floor.includes(p)))) bad.push(["type", `"${type}"; check_budget: ${used.drawdown_type}, ${floor}%`]);
+      if (from !== used.daily_basis || daily !== limit || pcts(basis).some((p) => p !== limit)) bad.push(["daily", `${daily}%, "${basis}"; check_budget: ${limit}%, ${used.daily_basis}`]);
+    }
+    // the firm's sentence can stand for a plan when it says it goes by plan, or has no plan's percentage in it and is no plan's own;
+    // and it can't give a drawdown type to a plan check_budget doesn't know
+    for (const [k, v] of [["drawdown_type", type], ["daily_basis", basis]]) if (!(k in plans[product]) && v !== undefined && !/^(product-dependent|by product):/.test(v)
+      && (pcts(v).length || Object.values(plans).some((p) => p && p[k] === v) || (used.error && k === "drawdown_type" && states))) bad.push(["inherited", `${k} "${v}"`]);
+    return bad.map(([kind, what]) => ({ plan: firm + "/" + product, kind, what })); });
+  const of = (list, ...kinds) => list.filter((x) => kinds.includes(x.kind)), names = (list) => [...new Set(list.map((x) => x.plan))].join(" ");
+  const now = slips(FIRMS()), apart = of(now, "type", "daily"), taken = of(now, "inherited");
+  ok("firm_rules agrees with check_budget on every plan of every firm: the drawdown type, the daily percentage and what the daily limit is measured from", !apart.length, [names(apart), apart]);
+  ok("firm_rules: no plan takes its firm's sentence where that sentence is one plan's", !taken.length, [names(taken), taken]);
+  // the same check on the data as it was: those four plans, on both sentences, and no other
+  const TWO = ["2step_bright_s1", "2step_bright_s2", "2step_classic_s1", "2step_classic_s2"], FOUR = TWO.map((p) => "brightfunded/" + p).join(" "), was = FIRMS();
+  for (const p of TWO) { delete was.brightfunded.products[p].drawdown_type; delete was.brightfunded.products[p].daily_basis; }
+  const then = slips(was);
+  ok("that check on the data as it was until 2026-12-30: BrightFunded's four 2-Step plans fail it, each on both sentences, and no other plan does",
+     ["type", "daily", "inherited"].every((k) => names(of(then, k)) === FOUR), then);
+  // a new plan with no sentences of its own: one check_budget doesn't know, and one with the 1-Step's own figures, where the two tools agree
+  const grown = FIRMS();
+  grown.bitfunded.products.new_plan = { daily_pct: 4, max_pct: 6 };
+  grown.brightfunded.products.new_plan = { daily_pct: 3, max_pct: 6 }; grown.brightfunded.calc.products.new_plan = { label: "New plan" };
+  const added = slips(grown);
+  ok("that check on a new plan with no sentences of its own: it fails, even where its figures are another plan's and the two tools agree",
+     names(of(added, "inherited")) === "bitfunded/new_plan brightfunded/new_plan" && !of(added, "type", "daily").length, added);
+  // and where each comes from: the 2-Step's drawdown type cited the 1-Step's articles
+  const cited = (p) => T.firm_rules({ firm: "brightfunded", product: p }).sources.filter((x) => /^(drawdown type|daily limit basis) /.test(x.rule)).map((x) => x.urls);
+  ok("firm_rules: each BrightFunded plan's two sentences cite its own articles, and no other plan's", ["1step", ...TWO].every((p) => {
+    const own = p === "1step" ? /1-step-daily/ : /bright/.test(p) ? /2-step-bright/ : /2-step-classic/, both = cited(p);
+    return both.length === 2 && both.every((urls) => urls.some((u) => own.test(u)) && urls.every((u) => own.test(u) || !/\d-step/.test(u))); }), ["1step", ...TWO].map(cited)); }
 // how many products firms.json records at a 10% maximum loss: the tool cites each, so the count is the file's, not a literal
 const AT10 = Object.entries(JSON.parse(require("fs").readFileSync(require("path").join(__dirname, "..", "firms.json"), "utf8")))
   .filter(([k, f]) => !k.startsWith("_") && f && f.products).reduce((n, [, f]) => n + Object.entries(f.products)

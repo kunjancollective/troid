@@ -13,17 +13,29 @@ re-fetched the whole history on a different feed than the sample, journaled 15
 alternate-history trades as "new". The history is now binance.us end to end, but the
 rule stands: the replay is a function of the frozen sample plus the live tail only.
 
-Fails loudly if the fresh feed skips the bar right after the frozen end. A fresh feed with
-nothing after the frozen end is a no-op: the frozen file is written as is.
+Fails loudly if either file's first line names any feed but api.binance.us, or none, and if
+the fresh feed skips the bar right after the frozen end. A fresh feed with nothing after the
+frozen end is a no-op: the frozen file is written as is.
 """
-import sys, csv, datetime as dt
+import re, sys, csv, datetime as dt
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).parent))
 import engine as E
 
+FEED = "https://api.binance.us"
+
 
 def iso(t):
     return dt.datetime.fromtimestamp(t, dt.timezone.utc).strftime("%Y-%m-%dT%H:%MZ")
+
+
+def one_feed(path):
+    """Stop unless the file's first line names api.binance.us, and no other host, as where its bars come from."""
+    with open(path) as f:
+        named = sorted(set(re.findall(r"https?://[^\s,;()\"]+", f.readline())))
+    if named != [FEED]:
+        sys.exit(f"{path}: its bars are from {' and '.join(named) or 'a feed its first line does not name'}. "
+                 f"The ledger runs on {FEED} alone, so this run stops here and logs nothing.")
 
 
 def read(path):
@@ -44,6 +56,8 @@ def read(path):
 
 
 def main(frozen_path, fresh_path, out_path):
+    one_feed(frozen_path)
+    one_feed(fresh_path)
     _, frozen = read(frozen_path)
     fresh_comment, fresh = read(fresh_path)
     end = frozen[-1][0]
@@ -60,8 +74,8 @@ def main(frozen_path, fresh_path, out_path):
         w = csv.writer(f)
         w.writerow([f"# frozen {frozen_path}: {len(frozen)} bars {iso(frozen[0][0])} -> {iso(end)}; "
                     + (f"then {len(tail)} bars {iso(tail[0][0])} -> {iso(tail[-1][0])} from {fresh_path}"
-                       + (f" ({fresh_comment.lstrip('# ')})" if fresh_comment else "")
-                       if tail else "no live bars yet") + "; t,o,h,l,c"])
+                       + f" ({fresh_comment.lstrip('# ')})"
+                       if tail else f"no live bars yet ({FEED})") + "; t,o,h,l,c"])
         w.writerows(bars)
     print(f"{out_path}: {len(frozen)} frozen + {len(tail)} live = {len(bars)} bars, "
           f"{iso(bars[0][0])} -> {iso(bars[-1][0])}")

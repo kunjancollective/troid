@@ -257,7 +257,7 @@ import re as _re0
 _re_nl = _re0.compile(r"newsletter|substack", _re0.I)
 def _read(rel): return (_ROOT / rel).read_text()
 for rel in ("README.md", "backtest/STRATEGY.md", "backtest/WALKFORWARD.md", "backtest/SHADOW2.md", "backtest/WALKFORWARD2.md",
-            "backtest/CROSSSECTION.md"):
+            "backtest/CROSSSECTION.md", "backtest/studies/DESIGN.md", "backtest/studies/RESULTS.md"):
     check("SOURCED", f"17 CFR 4.41(b)(1)(i) verbatim in {rel}", float(_T.HYPO in _read(rel)), 1.0)
 # troid-shadow-2's holdout rows are its results files', as walkforward2.py wrote them (SHADOW2.md): MEASURED, never fact
 _wf2 = _read("backtest/WALKFORWARD2.md")
@@ -617,8 +617,8 @@ else:
     print("  [DERIVED ] --    audit.json not published yet: the desk's audit line stays hidden")
 # the line as the build writes it (regions.desk_audit, 2026-10-12), for a reader or a crawler without audit.js: it names
 # an audit whose report is in the repo, with that report's run date and count, and no week later than audit.json's. It
-# may trail audit.json by a day (a week's pull request changes audit.json alone; the daily build catches the page up,
-# and audit.js does on load), so it is held to its own report, never to audit.json's figures
+# is held to its own report here; web/test_audit_line.py holds it to audit.json, which a week's pull request moves
+# together with the page (audit.yml; until 2026-12-28 it moved audit.json alone and the page trailed it)
 import regions as _regions
 _al = _re.search(r'<p class="audit" id="audit"([^>]*)>(.*?)</p>', _read("web/public/index.html"), _re.S)
 if _SB.SITE.get("calc_audit") and _al:

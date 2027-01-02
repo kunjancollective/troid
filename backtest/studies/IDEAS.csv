@@ -1,0 +1,66 @@
+number,written,idea,bars,closed,average R after fees,95% from,95% to,where
+1,2026-12-24,Hunt of the 20-bar high or low,"2021 to 2026, 20 assets",16216,-0.081,-0.110,-0.051,RESULTS.md
+2,2026-12-24,"The same, only with the 200-bar average","2021 to 2026, 20 assets",5757,-0.042,-0.087,+0.002,RESULTS.md
+3,2026-12-24,"End of Elliott wave 2, turns of 3 ATR","2021 to 2026, 20 assets",727,+0.015,-0.056,+0.085,RESULTS.md
+4,2026-12-24,"End of Elliott wave 4, turns of 3 ATR","2021 to 2026, 20 assets",220,-0.111,-0.197,-0.025,RESULTS.md
+5,2026-12-24,"End of Elliott wave 2, turns of 2 ATR","2021 to 2026, 20 assets",1189,-0.026,-0.083,+0.032,RESULTS.md
+6,2026-12-24,"End of Elliott wave 4, turns of 2 ATR","2021 to 2026, 20 assets",378,-0.069,-0.133,-0.004,RESULTS.md
+7,2026-12-24,"End of Elliott wave 2, turns of 4 ATR","2021 to 2026, 20 assets",523,-0.005,-0.085,+0.074,RESULTS.md
+8,2026-12-24,"End of Elliott wave 4, turns of 4 ATR","2021 to 2026, 20 assets",143,-0.116,-0.235,+0.003,RESULTS.md
+9,2026-12-28,Hunt of the prior day's high or low,"2021 to 2026, 20 assets",14797,-0.080,-0.106,-0.055,RESULTS.md
+10,2026-12-28,Hunt of the prior week's high or low,"2021 to 2026, 20 assets",5169,-0.103,-0.140,-0.067,RESULTS.md
+11,2026-12-28,Hunt of equal highs or lows,"2021 to 2026, 20 assets",1275,-0.111,-0.176,-0.046,RESULTS.md
+12,2026-12-28,Bounce off support or resistance,"2021 to 2026, 20 assets",12628,-0.030,-0.051,-0.008,RESULTS.md
+13,2026-12-28,Break of support or resistance,"2021 to 2026, 20 assets",10761,-0.018,-0.048,+0.012,RESULTS.md
+14,2026-12-28,Split of the trades above: bounces off a zone already in that role,"2021 to 2026, 20 assets",10885,-0.040,-0.064,-0.016,RESULTS.md
+15,2026-12-28,Split of the trades above: bounces off a zone not yet in that role,"2021 to 2026, 20 assets",1743,+0.037,-0.024,+0.097,RESULTS.md
+16,2026-12-28,Split of the trades above: breaks that changed the zone's role,"2021 to 2026, 20 assets",7452,-0.013,-0.051,+0.025,RESULTS.md
+17,2026-12-28,Split of the trades above: breaks that did not,"2021 to 2026, 20 assets",3309,-0.029,-0.069,+0.011,RESULTS.md
+18,2026-12-28,"Split of the trades above: day level, first pass","2021 to 2026, 20 assets",10546,-0.093,-0.122,-0.064,RESULTS.md
+19,2026-12-28,"Split of the trades above: day level, traded through before","2021 to 2026, 20 assets",1881,-0.066,-0.123,-0.008,RESULTS.md
+20,2026-12-28,"Split of the trades above: day level, closed beyond before","2021 to 2026, 20 assets",2370,-0.037,-0.092,+0.018,RESULTS.md
+21,2026-12-28,"Split of the trades above: week level, first pass","2021 to 2026, 20 assets",1953,-0.089,-0.149,-0.030,RESULTS.md
+22,2026-12-28,"Split of the trades above: week level, traded through before","2021 to 2026, 20 assets",623,-0.108,-0.195,-0.021,RESULTS.md
+23,2026-12-28,"Split of the trades above: week level, closed beyond before","2021 to 2026, 20 assets",2593,-0.112,-0.160,-0.065,RESULTS.md
+24,2026-12-30,The full rules,"2021 to 2024, 10 assets",10016,-0.078,-0.123,-0.033,RESULTS.md
+25,2026-12-30,"The full rules, only: look at 00:00 UTC","2021 to 2024, 10 assets",1008,-0.131,-0.229,-0.032,RESULTS.md
+26,2026-12-30,"The full rules, only: look at 04:00 UTC","2021 to 2024, 10 assets",1901,-0.137,-0.215,-0.059,RESULTS.md
+27,2026-12-30,"The full rules, only: look at 08:00 UTC","2021 to 2024, 10 assets",1886,-0.081,-0.155,-0.007,RESULTS.md
+28,2026-12-30,"The full rules, only: look at 12:00 UTC","2021 to 2024, 10 assets",1633,-0.105,-0.185,-0.024,RESULTS.md
+29,2026-12-30,"The full rules, only: look at 16:00 UTC","2021 to 2024, 10 assets",1721,-0.060,-0.142,+0.023,RESULTS.md
+30,2026-12-30,"The full rules, only: look at 20:00 UTC","2021 to 2024, 10 assets",1867,+0.019,-0.059,+0.096,RESULTS.md
+31,2026-12-30,"The full rules, only: made by a hunt of a day level","2021 to 2024, 10 assets",4256,-0.152,-0.224,-0.080,RESULTS.md
+32,2026-12-30,"The full rules, only: made by a hunt of a week level","2021 to 2024, 10 assets",932,+0.059,-0.122,+0.239,RESULTS.md
+33,2026-12-30,"The full rules, only: made by a hunt of equal highs or lows","2021 to 2024, 10 assets",195,+0.416,-0.032,+0.864,RESULTS.md
+34,2026-12-30,"The full rules, only: made by a bounce","2021 to 2024, 10 assets",4112,-0.027,-0.094,+0.039,RESULTS.md
+35,2026-12-30,"The full rules, only: made by a break","2021 to 2024, 10 assets",1625,-0.077,-0.164,+0.010,RESULTS.md
+36,2026-12-30,"The full rules, only: count 1","2021 to 2024, 10 assets",2095,-0.060,-0.148,+0.027,RESULTS.md
+37,2026-12-30,"The full rules, only: count 2","2021 to 2024, 10 assets",3969,-0.090,-0.159,-0.022,RESULTS.md
+38,2026-12-30,"The full rules, only: count 3","2021 to 2024, 10 assets",2791,-0.063,-0.146,+0.020,RESULTS.md
+39,2026-12-30,"The full rules, only: count 4","2021 to 2024, 10 assets",932,-0.119,-0.226,-0.012,RESULTS.md
+40,2026-12-30,"The full rules, only: count 5","2021 to 2024, 10 assets",205,-0.093,-0.338,+0.151,RESULTS.md
+41,2026-12-30,"The full rules, only: count 6","2021 to 2024, 10 assets",24,insufficient,,,RESULTS.md
+42,2026-12-30,"The full rules, only where it agrees: support and resistance","2021 to 2024, 10 assets",5958,-0.045,-0.104,+0.015,RESULTS.md
+43,2026-12-30,"The full rules, only where it agrees: liquidity hunt","2021 to 2024, 10 assets",6126,-0.082,-0.140,-0.023,RESULTS.md
+44,2026-12-30,"The full rules, only where it agrees: liquidity levels","2021 to 2024, 10 assets",5101,-0.056,-0.119,+0.008,RESULTS.md
+45,2026-12-30,"The full rules, only where it agrees: BTC and ETH","2021 to 2024, 10 assets",1509,-0.157,-0.299,-0.014,RESULTS.md
+46,2026-12-30,"The full rules, only where it agrees: Fibonacci","2021 to 2024, 10 assets",2535,-0.088,-0.166,-0.010,RESULTS.md
+47,2026-12-30,"The full rules, only where it agrees: order block","2021 to 2024, 10 assets",2074,-0.171,-0.255,-0.086,RESULTS.md
+48,2026-12-30,"The full rules, only where it does not agree: support and resistance","2021 to 2024, 10 assets",4058,-0.127,-0.210,-0.045,RESULTS.md
+49,2026-12-30,"The full rules, only where it does not agree: liquidity hunt","2021 to 2024, 10 assets",3890,-0.073,-0.141,-0.004,RESULTS.md
+50,2026-12-30,"The full rules, only where it does not agree: liquidity levels","2021 to 2024, 10 assets",4915,-0.102,-0.159,-0.044,RESULTS.md
+51,2026-12-30,"The full rules, only where it does not agree: BTC and ETH","2021 to 2024, 10 assets",8507,-0.064,-0.109,-0.019,RESULTS.md
+52,2026-12-30,"The full rules, only where it does not agree: Fibonacci","2021 to 2024, 10 assets",7481,-0.075,-0.126,-0.023,RESULTS.md
+53,2026-12-30,"The full rules, only where it does not agree: order block","2021 to 2024, 10 assets",7942,-0.054,-0.105,-0.003,RESULTS.md
+54,2026-12-30,Neighbour: swing of 2 bars,"2021 to 2024, 10 assets",8126,-0.116,-0.172,-0.060,RESULTS.md
+55,2026-12-30,Neighbour: swing of 4 bars,"2021 to 2024, 10 assets",10413,-0.068,-0.114,-0.023,RESULTS.md
+56,2026-12-30,Neighbour: zones 1/3 ATR wide,"2021 to 2024, 10 assets",10582,-0.099,-0.142,-0.057,RESULTS.md
+57,2026-12-30,Neighbour: zones 2/3 ATR wide,"2021 to 2024, 10 assets",9137,-0.088,-0.135,-0.041,RESULTS.md
+58,2026-12-30,Neighbour: stops 1/15 and 1/3 ATR past their level,"2021 to 2024, 10 assets",10799,-0.079,-0.123,-0.035,RESULTS.md
+59,2026-12-30,Neighbour: stops 2/15 and 2/3 ATR past their level,"2021 to 2024, 10 assets",9126,-0.074,-0.123,-0.026,RESULTS.md
+60,2026-12-30,Neighbour: at most 28 bars,"2021 to 2024, 10 assets",10214,-0.077,-0.119,-0.034,RESULTS.md
+61,2026-12-30,Neighbour: at most 56 bars,"2021 to 2024, 10 assets",9897,-0.080,-0.126,-0.035,RESULTS.md
+62,2026-12-30,Neighbour: TP1 pays 2/3R or more,"2021 to 2024, 10 assets",13439,-0.065,-0.102,-0.028,RESULTS.md
+63,2026-12-30,Neighbour: TP1 pays 4/3R or more,"2021 to 2024, 10 assets",7356,-0.086,-0.141,-0.032,RESULTS.md
+64,2026-12-30,"Neighbour: starts at bar 2's open, whatever the price","2021 to 2024, 10 assets",11466,-0.066,-0.115,-0.018,RESULTS.md
+65,2026-12-30,Neighbour: the stop stays where it was after TP1,"2021 to 2024, 10 assets",9909,-0.083,-0.129,-0.038,RESULTS.md

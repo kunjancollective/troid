@@ -20,10 +20,17 @@ calls no one.
   the page's language by Intl; the ISO dates are in the page before the script runs.
 - Right to left (/ar, a draft preview): the same lines in the page's locale, nothing off a phone's edge.
 - site.json calc_audit false: neither line nor the script is in the page.
+- The week's commit (.github/workflows/audit.yml), run as the workflow runs it on a copy of this checkout: the branch
+  audit/<week> carries that week's audit.json and report, the page with the line built from it, the page's entry in the
+  sitemap, and nothing else, even where a whole build would change more; an audit.json that doesn't hold together stops
+  it before anything is pushed.
 """
 import datetime as dt
+import hashlib
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -66,6 +73,70 @@ LINES = """()=>{const a=document.getElementById('audit'),r=document.getElementBy
     href:l?l.getAttribute('href'):null,rules:r?r.textContent:null,from:r&&r.dataset.from,to:r&&r.dataset.to,
     order:!!(a&&r&&res.nextElementSibling===a&&a.nextElementSibling===r),inside:!!(a&&res.contains(a)),
     dir:document.documentElement.dir||'ltr',sw:document.scrollingElement.scrollWidth,iw:innerWidth}}"""
+
+
+def week_commit():
+    """audit.yml's commit step, run as GitHub runs it (bash -e) on a copy of this checkout, a bare repository standing
+    in for GitHub. The copy also has what a whole build would bring in beside the line: a last shadow run long past, so
+    every page's status light is due to go still, and a calendar read /sources doesn't have yet."""
+    import site_build
+    step = re.search(r"\n        id: push\n        run: \|\n((?: {10}.*\n|\n)+)", (ROOT / ".github/workflows/audit.yml").read_text())
+    ok("audit.yml has the week's commit step (id push)", step is not None)
+    if not step:
+        return
+    tracked = subprocess.run(["git", "ls-files", "-z"], cwd=ROOT, check=True, capture_output=True, text=True).stdout.split("\0")
+    with tempfile.TemporaryDirectory() as d:
+        work, hub, script = Path(d) / "work", Path(d) / "hub.git", Path(d) / "step.sh"
+        script.write_text(re.sub("^ {10}", "", step.group(1), flags=re.M))
+        env = {**os.environ, "PATH": str(Path(sys.executable).parent) + os.pathsep + os.environ["PATH"], "GIT_CONFIG_GLOBAL": os.devnull,
+               "SUMMARY": "a test", "GITHUB_ENV": str(Path(d) / "env"), "GITHUB_SERVER_URL": "https://github.com",
+               "GITHUB_REPOSITORY": "kunjancollective/troid"}
+
+        def git(*a, cwd=work):
+            return subprocess.run(["git", *a], cwd=cwd, env=env, check=True, capture_output=True, text=True).stdout
+
+        def run(week, **kw):                        # the audit job's two files in place, then the step
+            (work / "web/public/audit.json").write_text(doc(week=week, date="2099-01-04", report=f"audit/reports/{week}.md", **kw))
+            (work / f"audit/reports/{week}.md").write_text("a test\n")
+            return subprocess.run(["bash", "-e", str(script)], cwd=work, env={**env, "WEEK": week}, capture_output=True, text=True)
+
+        for f in tracked:
+            if f and (ROOT / f).is_file():
+                (work / f).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(ROOT / f, work / f)
+        for name, key, then in (("status.json", "last_run_utc", "2026-01-01T00:00:00+00:00"), ("calendar.json", "read", "2026-01-01")):
+            f = work / "web/public" / name
+            f.write_text(json.dumps({**json.loads(f.read_text()), key: then}))
+        git("init", "-q", "--bare", str(hub), cwd=d)
+        git("init", "-q", "-b", "main")
+        git("remote", "add", "origin", str(hub))
+        git("add", "-A")
+        git("-c", "user.name=test", "-c", "user.email=test@example.com", "commit", "-qm", "main")
+        git("push", "-q", "origin", "main")
+
+        r = run("2099-W01")
+        ok("the week's commit: the step runs and pushes audit/<week>", r.returncode == 0 and "audit/2099-W01" in git("branch", "--list", cwd=hub), r.stderr)
+        if r.returncode == 0:
+            live = site_build.targets()             # the home page in every published language holds the line
+            homes = [site_build.out_path(c, "index").relative_to(ROOT).as_posix() for c in live]
+            files = git("diff", "--name-only", "main", "audit/2099-W01", cwd=hub).split()
+            ok("the week's commit: audit.json, its report, the page and the sitemap, nothing else", sorted(files) == sorted([
+                "audit/reports/2099-W01.md", "web/public/audit.json", "web/public/sitemap.xml", *homes]), files)
+            (page0, map0), (page, sitemap) = [[git("show", f"{b}:web/public/{f}", cwd=hub) for f in ("index.html", "sitemap.xml")]
+                                              for b in ("main", "audit/2099-W01")]
+            new = [y for x, y in zip(page0.splitlines(), page.splitlines()) if x != y]
+            ok("the week's commit: the page changes in one line, the audit line as built from that audit.json", len(new) == 1
+               and len(page0.splitlines()) == len(page.splitlines()) and 'id="audit"' in new[0] and new[0].endswith(
+                   f'>Calculators audited 2099-01-04 · 1,023 checks passed · <a href="{REPO}audit/reports/2099-W01.md">report</a></p>'), new)
+            was, now = ({u: h for u, _, h in site_build.LASTMOD.findall(x)} for x in (map0, sitemap))
+            ok("the week's commit: the sitemap changes in the page's entry alone, which matches the page",
+               [u for u in now if was.get(u) != now[u]] == [site_build.BASE_URL + site_build.page_url(c, "index") for c in live]
+               and now[site_build.BASE_URL + "/"] == hashlib.sha256(site_build.body_text(page).encode()).hexdigest()[:16], (was, now))
+
+        git("switch", "-q", "main")
+        r = run("2099-W02", checks=1024)
+        ok("the week's commit: an audit.json that doesn't hold together stops it, nothing pushed", r.returncode != 0
+           and "hold together" in r.stderr and "2099-W02" not in git("branch", "--list", cwd=hub), (r.returncode, r.stderr))
 
 
 def main():
@@ -235,6 +306,8 @@ def main():
     none = site_build.render_page("index", T, site_build.targets(), ctx=dict(ctx, desk_audit=None))
     ok("no audit.json as built: the line is in the page, hidden and empty, for audit.js to fill",
        re.search(r'<p class="audit" id="audit" hidden data-pass="[^"]*" data-fail="[^"]*" data-repo="[^"]*" data-intl="en-GB"></p>', none) is not None)
+
+    week_commit()
 
     print(f"\n{n - len(fails)}/{n} passed")
     sys.exit(1 if fails else 0)

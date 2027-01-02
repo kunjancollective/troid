@@ -77,7 +77,9 @@ Bitfunded rewrote its Terms on 2026-12-08 (read 2026-12-24): every older clause 
   sample from api.binance.us; `stitch_bars.py` extends it, nothing re-fetches it.
   `gen_ledger.py` and `gen_tearsheet.py` render `web/public/ledger.html` and
   `tearsheet.html` from `journal.csv`; `journal.csv` is append-only and its schema
-  widening on 2026-09-22 kept every row's `logged_utc`. `site_text.py` holds the text every page
+  widening on 2026-09-22 kept every row's `logged_utc`. `other_feed.csv` names the three rows that two runs logged from
+  api.binance.com's bars: `ledger_rows.py` leaves them out of the totals and the page shows them marked ◇ (the owner,
+  2026-12-31). `site_text.py` holds the text every page
   shares — the footer line and the verbatim 17 CFR 4.41(b)(1)(i) hypothetical-performance text — and
   `gen_compare.py` writes the footer into the marked `<!-- footer -->` region of every static page.
   `sources.json` holds every outside figure (who produced it, who reported it, published, read, quotes, caveat) and
@@ -85,16 +87,26 @@ Bitfunded rewrote its Terms on 2026-12-08 (read 2026-12-24): every older clause 
   `verify_claims.py`, fails on a public number with no tier and source, a claim word with no citation, or a page that
   disagrees with `figures.json` (challenge-proof audit, 2026-09-26; exceptions in `claim_allow.json`, each with why).
 - `backtest/studies/` — the daily studies' research, MEASURED and exploratory (`RESULTS.md`, from `sweep_test.py`,
-  `wave_test.py` and `levels_test.py`), and their level engine, `levels.py`: closed 4h bars in, levels out with the bars that
-  made them. It holds no future bar, so no level can look ahead. On 2026-12-30 the owner checked 20 of its charts and settled
-  six points. Two now differ from the handoff: the Fibonacci leg joins the last swing high and the last swing low, or a higher
-  high or lower low between them, and a finished wave count needs wave 5 past wave 3. A third, the 180-bar limit on order
-  blocks, was added to the handoff and stays. `test_levels.py` (run by `tests.yml`) makes `levels_test.py`'s hunts, bounces and
-  breaks again from it, and holds it to a second reading of every definition: change a definition in both, and that is a new
-  test, not a fix. No page of the site shows the studies; these files can be read in the public repository.
+  `wave_test.py`, `levels_test.py` and `splits_test.py`; the fair entries in its section on the random rows are MODELLED,
+  by a program that is not in this repository), and their level engine, `levels.py`: closed 4h bars in, levels out with
+  the bars that made them.
+  It holds no future bar, so no level can look ahead. On 2026-12-30 the owner checked 20 of its charts and settled six points.
+  Two now differ from the handoff: the Fibonacci leg joins the last swing high and the last swing low, or a higher high or
+  lower low between them, and a finished wave count needs wave 5 past wave 3. A third, the 180-bar limit on order blocks, was
+  added to the handoff and stays. `test_levels.py` (run by `tests.yml`) makes `levels_test.py`'s hunts, bounces and breaks
+  again from it, and holds it to a second reading of every definition: change a definition in both, and that is a new test, not
+  a fix. No page of the site shows the studies; these files can be read in the public repository.
+  `DESIGN.md` is the full rules of the daily studies, fixed on 2026-12-30 before any run: `study.py` is the rules,
+  `study_test.py` the test, `later_test.py` the same rules on 2025 and 2026 with a much lower bar, and `test_study.py` holds
+  them to the words. The test ran once, on 2021 to 2024, on the owner's word (2026-12-31): 10,016 closed studies averaged
+  -0.078R after fees, 95% range -0.123R to -0.033R, and the same studies in the wrong weeks -0.037R. MEASURED. The label is
+  "no measured edge, and it lost money after fees", so 2025 and 2026 stay shut, for a version with volume too, whatever a
+  row of the output shows: `load()` returns no later bar, and `later_test.py` takes made-up prices only. A rule changed after
+  a run is a new version, and every idea tried is a line in `IDEAS.csv`: its length sets how high question 1's bar is.
 - `.github/workflows/` — `shadow.yml` is the daily loop (16:20 UTC, commits the diff, only on `RESULT: 0 failed`);
   `tests.yml` runs every page and tool test (`web/test_*`, `backtest/test_shadow2.py`, `phone_check.py`) on every pull
-  request and fails on a test file it does not list;
+  request and fails on a test file it does not list; `web/test_mcp_server.py` takes the newest mcp that troid's server allows
+  from PyPI, so a release there can turn it red on a pull request that never touched `mcp/`;
   `verify.yml` runs `verify_claims.py` on every pull request and fails on any RESULT but `0 failed` (the script always
   exits 0: read the RESULT line, never the exit code); `data.yml` is the one-shot multi-year fetch; `calendar.yml`
   reads the BLS, BEA and Fed release schedules into `web/public/calendar.json` every Monday for the calendar strip
@@ -110,7 +122,8 @@ Bitfunded rewrote its Terms on 2026-12-08 (read 2026-12-24): every older clause 
   `web/public/audit.json` and `audit/reports/<week>.md`; `audit/SPEC.md` is the contract the desk and the model were
   written from, separately; `.github/workflows/audit.yml` runs it on every pull request (passing at once when nothing
   the desk reads changed: its code, `firms.json`, the words it finds rows by, the generators, `audit/`) and on Sundays
-  at 22:00 UTC, when it commits the result to `audit/<week>` and opens a pull request for the owner, never to main. The desk shows it in
+  at 22:00 UTC, when it commits the result, and the home page's line built from it (`site_build.py --audit-line`, after the audit has
+  read the desk), to `audit/<week>` and opens a pull request for the owner, never to main. The desk shows it in
   `audit.js`'s line, with "Rules read" on its own line (`site.json` `calc_audit`). Only that pull request's merge moves
   the line: `.github/workflows/audit-age.yml` reads main's `audit.json` daily and, past 8 days old, opens an issue naming
   the audit pull requests still open, once per stuck week (W45 and W46 passed and waited unmerged, 2026-11-16).
@@ -246,7 +259,10 @@ clustered by entry day) neither of its hypotheses survived: pooled -0.016R, CI [
 
 ## Feeds
 
-api.binance.com refuses GitHub's runners (451). Everything runs on api.binance.us, one feed
-end to end: the ledger, the desk's live price and the still row under every page's header (`web/api/ticker.js`). The moving
-tape above it is TradingView's widget, its quotes in TradingView's frame: troid displays it, never reads or reuses it.
+Everything runs on api.binance.us, one feed end to end: the ledger, the desk's live price and the still row under every
+page's header (`web/api/ticker.js`). api.binance.com refuses GitHub's runners (451) most of the time, not always: four runs
+of the ledger read it between 2026-10-13 and 2026-12-26 and logged four trades. So `fetch_binance.py` asks api.binance.us
+alone, the workflows pin it (`BINANCE_HOSTS`), and `stitch_bars.py` and `forward.py` stop a run whose bars name any other
+feed (`backtest/test_one_feed.py`). The moving tape above the still row is TradingView's widget, its quotes in TradingView's
+frame: troid displays it, never reads or reuses it.
 Exchange feeds differ on every bar; never mix them, never re-fetch history.

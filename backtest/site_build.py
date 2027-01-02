@@ -7,6 +7,7 @@ language renders to web/public/{lang}/{page}.html, and only when its file says _
 not linked, not in hreflang and not in the switcher; its directory is removed if one exists.
 
   python site_build.py                      # the live languages, into web/public (gen_compare.py calls this)
+  python site_build.py --audit-line         # only the calculator audit's line and the sitemap (audit.yml calls this)
   python site_build.py --preview OUT        # every language with a file, drafts included, into OUT
   python site_build.py --preview OUT --langs ar,zh
 
@@ -879,6 +880,35 @@ def write_seo(out=None, today=None):
     return written
 
 
+# the calculator audit's line under the desk (partials/_desk2.html), which the build fills from web/public/audit.json
+AUDIT_LINE = re.compile(r'<p class="audit" id="audit"[^>]*>.*?</p>', re.S)
+
+
+def write_audit_line():
+    """The calculator audit's line (regions.desk_audit) on each live language's home page, as the build writes it from
+    web/public/audit.json now, and the sitemap, whose entry follows the page's text: what the weekly audit's pull
+    request carries beside audit.json (.github/workflows/audit.yml), so the page and the file reach main together. The
+    rest of the page stays as published, because a whole build at that hour can bring in what isn't the audit's: the
+    status light gone still on every page once the last shadow run is 13 hours old, or a new read date on /sources
+    between Monday's calendar read and the next shadow run."""
+    import regions
+    if not SITE.get("calc_audit"):
+        return []                                   # site.json has the line off the page
+    live, written = targets(), []
+    for code in live:
+        T, f = i18n.Strings(code), out_path(code, "index")
+        if regions.desk_audit(T) is None:
+            sys.exit("web/public/audit.json is missing or doesn't hold together: there is no audit line to write")
+        line, page = AUDIT_LINE.search(render_page("index", T, live)).group(0), f.read_text()
+        text, n = AUDIT_LINE.subn(lambda _: line, page)
+        if n != 1:
+            sys.exit(f"{f.relative_to(PUB)} holds {n} audit lines, not one: build the site first")
+        if text != page:
+            f.write_text(text)
+            written.append(str(f.relative_to(PUB)))
+    return written + write_seo()
+
+
 def prune(out=None):
     """Remove the directory of any language that is not live, so an unpublished language is not served."""
     base = Path(out) if out else PUB
@@ -897,7 +927,9 @@ def prune(out=None):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--preview", metavar="OUT", help="render drafts too, into OUT (never web/public)")
+    mode = ap.add_mutually_exclusive_group()
+    mode.add_argument("--preview", metavar="OUT", help="render drafts too, into OUT (never web/public)")
+    mode.add_argument("--audit-line", action="store_true", help="only the calculator audit's line, from audit.json, and the sitemap")
     ap.add_argument("--langs", help="comma-separated codes")
     a = ap.parse_args()
     only = a.langs.split(",") if a.langs else None
@@ -918,6 +950,8 @@ def main():
         for f in PUB.iterdir():                     # assets, so the preview serves as a site
             if f.is_file() and f.suffix != ".html" and not (out / f.name).exists():
                 shutil.copy(f, out / f.name)
+    elif a.audit_line:
+        w = write_audit_line()
     else:
         w = render_static(targets(only=only))
         gone = prune()
