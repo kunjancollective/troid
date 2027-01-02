@@ -378,6 +378,13 @@ for flag, trade, refused, says, taken in (                 # refused: each value
     wrong = [(value, r) for value, got in refused.items() for form in ([], ["--json"]) if (r := run(size({**trade, flag: value}) + form)) != stopped(says.format(got))]
     got = run(size({**trade, flag: taken}))
     ok(f"{says.format(', '.join(refused.values()))}; {flag} {taken} there is a trade", not wrong and got[0] == 0 and got[1].startswith("OK") and not got[2], wrong or got)
+# exactly zero, where the sum leaves a hair above it (1.1e-16 and 4.5e-13): the two trades in the correction log, 2027-01-02
+for name, trade, says in (
+    ("a long's stop: 10 x an ATR of 0.09 under 0.9", {"--entry": "0.9", "--stop": OUT, "--stop-atr": "10", "--atr": "0.09"}, "--stop-atr x --atr must be under the entry on a long (got 0.9): the stop would be at zero or below"),
+    ("a short's target: 10R on a stop 10% away, at 1,550.79", {**SHORT, "--entry": "1550.79", "--stop": OUT, "--stop-pct": "10", "--target-r": "10"}, "--target-r x the stop distance must be under the entry on a short (got 1550.79): the target would be at zero or below"),
+):
+    wrong = [r for form in ([], ["--json"]) if (r := run(size(trade) + form)) != stopped(says)]
+    ok(f"  and one that works out at exactly zero by a sum that leaves a hair above it is stopped too: {name}", not wrong, wrong)
 fine = [{**SHORT, "--stop": OUT, "--stop-pct": "150", "--target-r": "0.5"}, {**SHORT, **ATR, "--stop-atr": "200", "--target-r": "0.5"}, {"--target-r": OUT, "--target-pct": "150"}, {"--stop": "30000", "--target-r": "3"}]
 got = [run(size(trade)) for trade in fine]
 ok("  and on the other side, where the price only goes up, those percents and distances are trades", all(code == 0 and out.startswith("OK") and not err for code, out, err in got), got)

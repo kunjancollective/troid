@@ -2374,8 +2374,11 @@ const CFT_STATIC = "\\b(?:is|are|stays?|(?:has|have|uses?|keeps?|with) an?|:) (?
 const CFT_TRAIL_RX = new RegExp(`(?<!${CFT_TRAILS}[^.\\n]{0,40})(Crypto Fund Trader|\\bCFT)\\b(?![^.\\n]{0,80}${CFT_TRAILS})(?![^.\\n]{0,60}\\bstatic\\b[^.\\n]{0,40}\\b(?:BrightFunded|Bitfunded)\\b)[^.\\n]{0,60}\\btrail(?!ing[- ]stop)` +
   `|(?<!${CFT_TRAILS}[^.\\n]{0,40})\\btrail(?!ing[- ]stop)(?![^.\\n]{0,40}\\bstatic\\b)[^.\\n]{0,40}\\b(Crypto Fund Trader|CFT)\\b(?![^.\\n]{0,30}${CFT_TRAILS})(?![^.;\\n]{0,80}(?:${CFT_STATIC}))`, "i");
 const NOT_TRAIL_RX = /\b(?:(?:do|does|did|is|are)(?:n['’]t| not)|not|never|no|nothing|none(?: of (?:them|these))?|without|rather than|instead of|unlike) (?:an? )?trail\w*/gi;      // "static: it doesn't trail"
-// a type nobody has recorded, said as that: check_budget's own note on the former Instant ends "a trailing floor would be tighter"
+// a type nobody has recorded, said as that: check_budget's own note on the former Instant ends "a trailing floor would be tighter". Taken out only of a sentence that
+// names that Instant or says the type is open: "If the floor trails (BrightFunded, Crypto Fund Trader), …" still says that the firm's trails
 const MAY_TRAIL_RX = /\ba trailing (?:floor|drawdown|reading) (?:would|could|can|may|might)\b|\bif (?:it|that|the (?:floor|drawdown|maximum loss)|Crypto Fund Trader|CFT) trails\b|\bwhether (?:it|the|its|that|Crypto Fund Trader['’]s)\b[^.,;\n]{0,50}\btrail\w*|\bstatic or trailing\b|\btrailing or static\b/gi;
+const OPEN_TYPE_RX = /\b(?:former|old(?:er)?) Instant\b|\bloosest\b|\bpending\b|\b(?:is|are|has|have|does|do)(?:n['’]t| not) (?:yet )?(?:been )?(?:stated?|recorded?|known?|say|said)\b/i;
+const mayTrailOut = (t) => t.replace(/[^.\n]+/g, (s) => (OPEN_TYPE_RX.test(s) ? s.replace(MAY_TRAIL_RX, "") : s));
 // Whose share a split is: the figure a tool gives is the trader's, so "the firm keeps 80%" turns an 80% split around, and the number check
 // can't see it. (It caught Crypto Fund Trader's by luck, while no tool gave an 80% for it: its base split was recorded on 2026-12-29.)
 const splitShares = (tools) => new Set((tools || []).flatMap(({ result: r }) => ((r || {}).rules || []).filter((x) => x.rule === "profit split").map((x) => String(x.value))
@@ -2388,7 +2391,7 @@ PROMOTED_LINTS.push(
    "Every firm rule in the answer comes through a tool, so the service lists its source and read date: get each one through firm_rules, explain_rule, check_budget or size_trade, or leave it out."],
   [(t, tools) => misreportedSources(t, toolSourceLines(tools)).length > 0,
    "A rule is called unrecorded that a tool gave with its source and read date: say about each rule's source only what the tools say."],
-  [(t) => CFT_TRAIL_RX.test(String(t).replace(NOT_TRAIL_RX, "").replace(MAY_TRAIL_RX, "")),
+  [(t) => CFT_TRAIL_RX.test(mayTrailOut(String(t).replace(NOT_TRAIL_RX, ""))),
    "Crypto Fund Trader's drawdown differs by product: its 1-Phase Classic, Pro and Turbo and its 2-Phase are static; its former 1-Phase, no longer sold, and its Break trail, then lock at the opening balance; the type of its former Instant isn't stated. Name the product with it, and say former for that 1-Phase."],
   [(t, tools) => splitTurned(t, tools) != null,
    (t, tools) => "\"" + splitTurned(t, tools).replace(/\*/g, "") + "\" turns the split around: a split's figure is the trader's share, and the firm keeps the rest. Say whose share each figure is."],

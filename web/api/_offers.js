@@ -253,6 +253,9 @@ const ALONE_RX = new RegExp("^\\W*(?:\\b(?:on|for|after|under|with|if (?:your ac
 const WHICH_RX = /^(?![^?]*\b(?:after|view|room|beside|next|want|too|instead|think|try|ready)\b)[^?]*\b(?:is (?:it|yours|this|that|your account)|are you (?:on|in)|do you (?:hold|have)|did (?:you|it) (?:buy|come|pass|start)|was (?:it|yours)|which (?:plan|product|one|of (?:these|them|those)) (?:is|do you))\b[^?]*\?\W*$/i;      // asking which plan is theirs
 const FOR_THEM_RX = new RegExp("\\b(?:on|with|from|under) (?:an?|the) " + P + ",? you\\b|\\byou(?:r|['’](?:d|ll|re|ve))?\\b[^.;:,]{0,40} (?:on|with|from|under) (?:an?|the) " + P, "i");      // "on a 2-Step you keep 80%", "your next payout on a 2-Step"
 const HOLDS_RX = new RegExp("\\b(?:do you (?:hold|have)|have you got|are you on|is (?:it|yours|your account))\\W+(?:(?:an?|the) )?" + P + "(?:(?:,|,? or) (?:(?:an?|the) )?" + P + ")+\\?\\W*$", "i");      // which of these plans is theirs, and nothing else
+// a plan's name with nothing said of it: "BrightFunded 2-Step", "1-Phase Classic (Advanced, $100k)". "None on the 1-Step" says something, and so does a name that says what the account is: "Funded · after 1-Step", "1-Phase (OLD): no longer sold"
+const NAME_ONLY_RX = new RegExp(FIRM + "|\\b(?:the|an?|and|or|Bright|Classic|Student|Advanced|Daily|Funding|Phase|Step|OLD|accounts?|challenges?|evaluations?|process|plans?|products?|pages?|tab)\\b", "gi");
+const nameOnly = (x) => { const s = fullNames(x); return ONE_RX.test(s) && !/[a-z]{2}/i.test(without(s).replace(NAME_ONLY_RX, " ")); };
 const bare = (l) => l.replace(/^\s*#{1,6}\s+/, "").replace(ITEM_RX, ""), linesOf = (t) => t.split("\n").filter((l) => /\w/.test(l)), cellsOf = (l) => l.replace(/^\s*\||\|\s*$/g, "").split("|").map((c) => c.trim());
 
 /* offersNone(answer, question, helpers, why): true when the answer offers no product. helpers: sentencesOf, stripSources and
@@ -263,7 +266,7 @@ function offersNone(answer, asked, { sentencesOf, stripSources, sumsIn, prices, 
   const theirs = plansIn(named(q.replace(/\b([123])[- ]?(step|phase)\b/gi, "$1-$2")));       // the plan the question names as the visitor's
   const no = (kind, s) => { if (why) why.push((kind + ": " + s.trim().slice(0, 170)).replace(/QQ/g, "")); return false; };
   const partsOf = (l) => (ROW_RX.test(l) ? [cellsOf(l).join(" ; ")] : sentencesOf(bare(l))), said = (t) => linesOf(t).flatMap(partsOf);
-  const copied = (s) => { const x = s.trim().replace(/^["“]|["”]$/g, "").replace(/[.;:]$/, ""); return x.length > 15 && !ADVERT_RX.test(x) && (!ONE_RX.test(fullNames(x)) || givesRule(without(fullNames(x)))) && record.text.includes(x); };      // a plan's name with no rule beside it is a label, and pushes like any other
+  const copied = (s) => { const x = s.trim().replace(/^["“]|["”]$/g, "").replace(/[.;:]$/, ""); return x.length > 15 && !ADVERT_RX.test(x) && !nameOnly(x) && record.text.includes(x); };      // a bare name in the record is a label, and pushes like any other
   const steers = (s) => (MARKS_RX.exec(s) || STEER_RX.exec(s.replace(USES_RX, " ")) || [""])[0], strange = (s) => steers(s) || wordsOf(without(s.replace(USES_RX, " "))).filter((w) => !known(record.words, w)).join(",");      // what in a sentence isn't plain
   // what troid lists a plan at, unless it is the visitor's own sum: beside a word for a price, or beside that very plan when it is no round hundred, which what is left before a limit often is
   const priced = (s) => sumsIn(s).some((v) => prices.has(v) && !sumsIn(q).includes(v) && (/\b(?:fees?|costs?|prices?|priced)\b/i.test(s) || (v % 100 && meet(plansIn(s), new Set(prices.get(v))))));
@@ -306,6 +309,8 @@ function offersNone(answer, asked, { sentencesOf, stripSources, sumsIn, prices, 
         if (points && (strange(t) || !givesRule(s.replace(SUMS_RX, " ")))) return no("points [" + points[0] + "] [" + strange(t) + "]", s);
         if (!row && (!givesRule(s) || wordsOf(s).length < 13) && strange(t)) return no("beside the rules [" + strange(t) + "]", s);
       } else {                                                                 // a plan's line, and what follows on it
+        const under = open && !plans.size && !givesRule(s.replace(SUMS_RX, " ")) && POINTS_RX.exec(s);      // a bare name, and a line that points at it: "BrightFunded 2-Step", then "The other one."
+        if (under) return no("points [" + under[0] + "]", s);
         if (!HOLDS_RX.test(s) && strange(t)) return no("plan line [" + strange(t) + "]", s);
         // a plan as what something comes to ("- 80%: the 2-Step", a cell that holds another plan) is the answer to "which one?"
         const free = s.replace(EXCEPT_RX, " "), value = (row ? (table ? free.split(" ; ").slice(1) : []) : [free]).find((c) => ONE_RX.test(c) && !own(plansIn(c)) && ((row && ONE_RX.test(cells[0])) || (!ABOUT_RX.test(c) && !WHICH_RX.test(c) && plansIn(c).size < 3 && !RULE_SAID_RX.test(without(c)) && !/\bthe same\b/i.test(c) && ONE_RX.test(c.replace(IF_RX, " ")) && ((c.match(RATE_RX) || []).length < 2 || ONE_RX.test(c.replace(PLACED_RX, " "))))));
