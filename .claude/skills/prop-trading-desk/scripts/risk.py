@@ -304,7 +304,7 @@ def trade_figures(args) -> tuple[argparse.Namespace, list[str]]:
     target = resolve_target(trade, entry, stop)
     zero = entry * 1e-7
     if trade.stop is None and stop <= zero and trade.stop_atr is not None:
-        bad.append(f"--stop-atr x --atr must be under the entry on a long (got {trade.stop_atr * trade.atr:.15g}): "
+        bad.append(f"--stop-atr x --atr must be under the entry on a long (got {trade.stop_atr * trade.atr:.12g}): "
                    "the stop would be at zero or below")
     elif trade.stop is None and stop <= zero:
         bad.append(f"--stop-pct must be under 100 on a long (got {got['stop_pct']}): the stop would be at zero or below")
@@ -313,7 +313,7 @@ def trade_figures(args) -> tuple[argparse.Namespace, list[str]]:
     elif trade.target is None and target is not None and target <= zero and trade.target_r is None:
         bad.append(f"--target-pct must be under 100 on a short (got {got['target_pct']}): the target would be at zero or below")
     elif trade.target is None and target is not None and target <= zero and stop > entry:
-        bad.append(f"--target-r x the stop distance must be under the entry on a short (got {trade.target_r * (stop - entry):.15g}): "
+        bad.append(f"--target-r x the stop distance must be under the entry on a short (got {trade.target_r * (stop - entry):.12g}): "
                    "the target would be at zero or below")
     return trade, bad
 

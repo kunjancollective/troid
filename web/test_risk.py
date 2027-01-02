@@ -385,6 +385,10 @@ for name, trade, says in (
 ):
     wrong = [r for form in ([], ["--json"]) if (r := run(size(trade) + form)) != stopped(says)]
     ok(f"  and one that works out at exactly zero by a sum that leaves a hair above it is stopped too: {name}", not wrong, wrong)
+got = run(size({**SHORT, "--target-r": OUT, "--target": "0.001"}))
+ok("  a target typed next to zero isn't worked out: it is a note, as before, and never a Python error", got[0] == 0 and "\n  note: This target can't be reached: 0.001 is " in got[1] and not got[2], got)
+got = run(size({**SHORT, "--entry": "62", "--stop": "63.55", "--target-r": "40"}))
+ok("  and the message on one that works out at exactly zero gives the entry itself, never a number a hair under it", got == stopped("--target-r x the stop distance must be under the entry on a short (got 62): the target would be at zero or below"), got)
 fine = [{**SHORT, "--stop": OUT, "--stop-pct": "150", "--target-r": "0.5"}, {**SHORT, **ATR, "--stop-atr": "200", "--target-r": "0.5"}, {"--target-r": OUT, "--target-pct": "150"}, {"--stop": "30000", "--target-r": "3"}]
 got = [run(size(trade)) for trade in fine]
 ok("  and on the other side, where the price only goes up, those percents and distances are trades", all(code == 0 and out.startswith("OK") and not err for code, out, err in got), got)
