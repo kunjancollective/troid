@@ -253,6 +253,13 @@ const ALONE_RX = new RegExp("^\\W*(?:\\b(?:on|for|after|under|with|if (?:your ac
 const WHICH_RX = /^(?![^?]*\b(?:after|view|room|beside|next|want|too|instead|think|try|ready)\b)[^?]*\b(?:is (?:it|yours|this|that|your account)|are you (?:on|in)|do you (?:hold|have)|did (?:you|it) (?:buy|come|pass|start)|was (?:it|yours)|which (?:plan|product|one|of (?:these|them|those)) (?:is|do you))\b[^?]*\?\W*$/i;      // asking which plan is theirs
 const FOR_THEM_RX = new RegExp("\\b(?:on|with|from|under) (?:an?|the) " + P + ",? you\\b|\\byou(?:r|['’](?:d|ll|re|ve))?\\b[^.;:,]{0,40} (?:on|with|from|under) (?:an?|the) " + P, "i");      // "on a 2-Step you keep 80%", "your next payout on a 2-Step"
 const HOLDS_RX = new RegExp("\\b(?:do you (?:hold|have)|have you got|are you on|is (?:it|yours|your account))\\W+(?:(?:an?|the) )?" + P + "(?:(?:,|,? or) (?:(?:an?|the) )?" + P + ")+\\?\\W*$", "i");      // which of these plans is theirs, and nothing else
+// a plan's name and nothing else: "BrightFunded 2-Step", "1-Phase Classic (Advanced, $100k)". "None on the 1-Step" says something, and so does a name that says what the account is: "Funded · after 1-Step", "1-Phase (OLD): no longer sold"
+// So does a figure after it, unless it is the account's size: "2-Step: 5% / 10%", "1-Phase Pro — $300", a row "| 2-Step | 8% |"
+const NAME_ONLY_RX = new RegExp(FIRM + "|\\b(?:the|an?|and|or|Bright|Classic|Pro|Turbo|Student|Advanced|Daily|Funding|Phase|Step|OLD|accounts?|challenges?|evaluations?|process|plans?|products?|pages?|tab)\\b", "gi");
+const SIZE_RX = /\$?\d[\d,.]*\s?k\b|\$[\d,]+(?= (?:accounts?|challenges?)\b)/gi, STAGE_RX = /\bstages? [12](?: (?:and|&) [12])?\b/gi;
+const nameOnly = (x) => { const s = fullNames(x); return ONE_RX.test(s) && !/[a-z]{2}|(?<![a-z])\d/i.test(without(s).replace(SIZE_RX, " ").replace(NAME_ONLY_RX, " ")); };
+const MODEL_RX = /\b(?:Bright|Classic|Pro|Turbo)\b/gi;      // one 2-Step from another: "2-Step Bright", "2-Step Classic" ("1-Step Daily" is BrightFunded's 1-Step)
+const CLOSING_RX = /^\W*(?:Tier:|Not financial advice\b|Verify with the firm before acting\b)/i, LEADS_RX = /\b(?:on|for|with|under|to|in|after)(?: (?:the|an?))?:\W*$/i;      // the lines that end an answer; a rule that leads to a plan's name: "Trailing until +6% on:"
 const bare = (l) => l.replace(/^\s*#{1,6}\s+/, "").replace(ITEM_RX, ""), linesOf = (t) => t.split("\n").filter((l) => /\w/.test(l)), cellsOf = (l) => l.replace(/^\s*\||\|\s*$/g, "").split("|").map((c) => c.trim());
 
 /* offersNone(answer, question, helpers, why): true when the answer offers no product. helpers: sentencesOf, stripSources and
@@ -279,6 +286,18 @@ function offersNone(answer, asked, { sentencesOf, stripSources, sumsIn, prices, 
     const s = longNames(x), other = !copied(x) && !DENIED_RX.test(s) && (ROW_RX.test(l) || !firm.name.test(s)) && FIRMS.find((f) => f !== firm && (f.of.test(s) || f.alone.test(s)));
     if (other) return no("another firm [" + other.id + "]", s);
   }
+
+  // ---- a plan's name with nothing after it is an offer, whatever stands before it: "It does on yours. My pick? BrightFunded 2-Step." The record holds such names as labels, and a label is no rule copied from it.
+  // No offer: a name that opens its line, with more after or under it (a heading, a label); one inside a line with a rule after it ("The choice is yours." is none), or with more after it in an answer that names another plan so too; a question that names two plans
+  // ("1-Step or 2-Step?"); a name that a rule leads to; a plan that the question names, at no other firm and in no other version; and any name in an answer that lists two or more, each on a line of its own ("2-Step, stage 1" counts there)
+  const parts = linesOf(body.replace(/_/g, " ")).flatMap((l) => partsOf(l).map((x, i, all) => ({ x, name: nameOnly(x), opens: !i, alone: all.length < 2 }))).filter((e) => !CLOSING_RX.test(e.x)), choices = new Set(parts.filter((e) => e.alone && nameOnly(e.x.replace(STAGE_RX, " "))).map((e) => e.x));
+  const several = new Set(parts.filter((e) => e.name).flatMap((e) => [...plansIn(fullNames(e.x))])).size > 1;
+  const offered = choices.size < 2 && parts.find((e, i) => {
+    const before = parts[i - 1], next = parts[i + 1], its = [...plansIn(fullNames(e.x))];
+    return e.name && !(next && !next.name && (e.opens || several || givesRule(next.x))) && !(/\?\W*$/.test(e.x) && its.length > 1) && !(before && LEADS_RX.test(before.x) && givesRule(before.x)) &&
+      !(its.every((p) => theirs.has(p)) && FIRMS.every((f) => !f.name.test(e.x) || f.name.test(q)) && (e.x.match(MODEL_RX) || []).every((w) => new RegExp("\\b" + w + "\\b", "i").test(q)));
+  });
+  if (offered) return no("a name with nothing after it", fullNames(offered.x));
   if (!ONE_RX.test(fullNames(text))) return true;
 
   // ---- prose: every sentence names no plan, or says a plan's rule and doesn't open on an offer; where something was set aside (OF_PLAN_RX), the rest leaves no doubt either

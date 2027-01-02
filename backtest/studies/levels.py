@@ -14,7 +14,10 @@ came already filled with flat bars looks like a quiet market, and passes. Give i
 
 Hunts, bounces and breaks are levels_test.py's rules exactly: test_levels.py makes its trades in RESULTS.md again from this file.
 So a distance of exactly 0.25 or 0.5 ATR can fall either way by a float's last digit, as it did there (19 of the stored bars).
-Nothing else here has been tested on history as drawn. A level is a place on a chart, not a forecast.
+The zones, liquidity levels, shared hunts, Fibonacci lines, order blocks and targets were tested on history once, together, as the
+daily studies' full rules (2021 to 2024, RESULTS.md): no measured edge, and it lost money after fees. The wave count has not been
+tested as drawn: wave_test.py tested trades at the ends of waves 2 and 4, from turns found a little differently (RESULTS.md).
+A level is a place on a chart, not a forecast.
 """
 from __future__ import annotations
 

@@ -163,7 +163,7 @@ for aim, what, stop in ((("--target-r", "2"), "2R below the entry", "0.9"), (("-
                         (("--target-r", "1.333333"), "1.333333R below the entry", "0.9"), (("--target-r", "1.333334"), "1.333334R below the entry", "0.875"), (("--target-r", "1.618"), "1.618R below the entry", "0.81"),
                         (("--target-r", "2"), "2R below the entry", "0.749999995")):
     out, js = sized("short", "0.5", stop, *aim)
-    if STOPS and stop != "0.749999995":              # that one is a hair above zero: a hundred-millionth, which no market has as a price for a coin at 0.5
+    if STOPS:
         ok(f"a short from 0.5 with a stop at {stop} and {' '.join(aim)} is stopped, by the name of {aim[0]}", js is None and out.startswith(aim[0] + " "), out)
         continue
     most = {"0.9": FAR, "0.905": FAR.replace("1.25R", "1.235R"), "0.875": FAR.replace("1.25R", "1.333334R"), "0.81": FAR.replace("1.25R", "1.613R"), "0.749999995": FAR.replace("1.25R", "2R")}[stop]
@@ -378,6 +378,17 @@ for flag, trade, refused, says, taken in (                 # refused: each value
     wrong = [(value, r) for value, got in refused.items() for form in ([], ["--json"]) if (r := run(size({**trade, flag: value}) + form)) != stopped(says.format(got))]
     got = run(size({**trade, flag: taken}))
     ok(f"{says.format(', '.join(refused.values()))}; {flag} {taken} there is a trade", not wrong and got[0] == 0 and got[1].startswith("OK") and not got[2], wrong or got)
+# exactly zero, where the sum leaves a hair above it (1.1e-16 and 4.5e-13): the two trades in the correction log, 2027-01-02
+for name, trade, says in (
+    ("a long's stop: 10 x an ATR of 0.09 under 0.9", {"--entry": "0.9", "--stop": OUT, "--stop-atr": "10", "--atr": "0.09"}, "--stop-atr x --atr must be under the entry on a long (got 0.9): the stop would be at zero or below"),
+    ("a short's target: 10R on a stop 10% away, at 1,550.79", {**SHORT, "--entry": "1550.79", "--stop": OUT, "--stop-pct": "10", "--target-r": "10"}, "--target-r x the stop distance must be under the entry on a short (got 1550.79): the target would be at zero or below"),
+):
+    wrong = [r for form in ([], ["--json"]) if (r := run(size(trade) + form)) != stopped(says)]
+    ok(f"  and one that works out at exactly zero by a sum that leaves a hair above it is stopped too: {name}", not wrong, wrong)
+got = run(size({**SHORT, "--target-r": OUT, "--target": "0.001"}))
+ok("  a target typed next to zero isn't worked out: it is a note, as before, and never a Python error", got[0] == 0 and "\n  note: This target can't be reached: 0.001 is " in got[1] and not got[2], got)
+got = run(size({**SHORT, "--entry": "62", "--stop": "63.55", "--target-r": "40"}))
+ok("  and the message on one that works out at exactly zero gives the entry itself, never a number a hair under it", got == stopped("--target-r x the stop distance must be under the entry on a short (got 62): the target would be at zero or below"), got)
 fine = [{**SHORT, "--stop": OUT, "--stop-pct": "150", "--target-r": "0.5"}, {**SHORT, **ATR, "--stop-atr": "200", "--target-r": "0.5"}, {"--target-r": OUT, "--target-pct": "150"}, {"--stop": "30000", "--target-r": "3"}]
 got = [run(size(trade)) for trade in fine]
 ok("  and on the other side, where the price only goes up, those percents and distances are trades", all(code == 0 and out.startswith("OK") and not err for code, out, err in got), got)

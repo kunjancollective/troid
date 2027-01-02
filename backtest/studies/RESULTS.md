@@ -125,8 +125,8 @@ All five lie inside the setup's own range. Other kinds of made-up prices move th
 
 ## The full rules, 2021 to 2024 (run once, 2026-12-31)
 
-The owner said "Run the test" on 31 December 2026. The rules are `DESIGN.md` as it stood before the run, in commit 5fe89e9: the SHA-256 of it and of
-`IDEAS.csv` below are that commit's. Below is all the program printed, as it is, but for the 42 lines that went into `IDEAS.csv`.
+The owner said "Run the test" on 31 December 2026. The rules are `DESIGN.md` as it stood before the run, in commit 5fe89e9: the SHA-256 of
+each of the six files below is that commit's. Below is all the program printed, as it is, but for the 42 lines that went into `IDEAS.csv`.
 
 A second program, not in this repository, was run on the same bars afterwards. Its looks, studies and ends were written from `DESIGN.md` and
 `levels.py` alone, before the run; its figures from the formulas on that page, after it. It gave the same 14,929 studies, each with the same end and

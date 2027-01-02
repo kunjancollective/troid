@@ -232,6 +232,7 @@ jobs:
       - name: A week with mismatches, or one that couldn't reach main, opens an issue, once
         if: always() && ((needs.audit.outputs.failed != '0' && needs.audit.outputs.failed != '') || steps.push.outcome != 'success' || steps.pr.outcome != 'success')
         env:
+          GH_REPO: ${{ github.repository }}   # gh reads it from the checkout otherwise, and that can be the step that failed
           PUSHED: ${{ steps.push.outcome }}
           OPENED: ${{ steps.pr.outcome }}
         run: |
