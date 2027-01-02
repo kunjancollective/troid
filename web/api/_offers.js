@@ -254,9 +254,11 @@ const WHICH_RX = /^(?![^?]*\b(?:after|view|room|beside|next|want|too|instead|thi
 const FOR_THEM_RX = new RegExp("\\b(?:on|with|from|under) (?:an?|the) " + P + ",? you\\b|\\byou(?:r|['’](?:d|ll|re|ve))?\\b[^.;:,]{0,40} (?:on|with|from|under) (?:an?|the) " + P, "i");      // "on a 2-Step you keep 80%", "your next payout on a 2-Step"
 const HOLDS_RX = new RegExp("\\b(?:do you (?:hold|have)|have you got|are you on|is (?:it|yours|your account))\\W+(?:(?:an?|the) )?" + P + "(?:(?:,|,? or) (?:(?:an?|the) )?" + P + ")+\\?\\W*$", "i");      // which of these plans is theirs, and nothing else
 // a plan's name and nothing else: "BrightFunded 2-Step", "1-Phase Classic (Advanced, $100k)". "None on the 1-Step" says something, and so does a name that says what the account is: "Funded · after 1-Step", "1-Phase (OLD): no longer sold"
+// So does a figure after it, unless it is the account's size: "2-Step: 5% / 10%", "1-Phase Pro — $300", a row "| 2-Step | 8% |"
 const NAME_ONLY_RX = new RegExp(FIRM + "|\\b(?:the|an?|and|or|Bright|Classic|Pro|Turbo|Student|Advanced|Daily|Funding|Phase|Step|OLD|accounts?|challenges?|evaluations?|process|plans?|products?|pages?|tab)\\b", "gi");
-const nameOnly = (x) => { const s = fullNames(x); return ONE_RX.test(s) && !/[a-z]{2}/i.test(without(s).replace(NAME_ONLY_RX, " ")); };
-const CLOSING_RX = /^\W*(?:Tier:|Not financial advice\b|Verify with the firm before acting\b)/i, LEADS_RX = /\b(?:on|for|with|under|to|in|after):\W*$/i;      // the lines that end an answer; a rule that leads to a plan's name: "Trailing until +6% on:"
+const SIZE_RX = /\$?\d[\d,.]*\s?k\b|\$[\d,]+(?= (?:accounts?|challenges?)\b)/gi, STAGE_RX = /\bstages? [12](?: (?:and|&) [12])?\b/gi;
+const nameOnly = (x) => { const s = fullNames(x); return ONE_RX.test(s) && !/[a-z]{2}|(?<![a-z])\d/i.test(without(s).replace(SIZE_RX, " ").replace(NAME_ONLY_RX, " ")); };
+const CLOSING_RX = /^\W*(?:Tier:|Not financial advice\b|Verify with the firm before acting\b)/i, LEADS_RX = /\b(?:on|for|with|under|to|in|after)(?: (?:the|an?))?:\W*$/i;      // the lines that end an answer; a rule that leads to a plan's name: "Trailing until +6% on:"
 const bare = (l) => l.replace(/^\s*#{1,6}\s+/, "").replace(ITEM_RX, ""), linesOf = (t) => t.split("\n").filter((l) => /\w/.test(l)), cellsOf = (l) => l.replace(/^\s*\||\|\s*$/g, "").split("|").map((c) => c.trim());
 
 /* offersNone(answer, question, helpers, why): true when the answer offers no product. helpers: sentencesOf, stripSources and
@@ -286,13 +288,14 @@ function offersNone(answer, asked, { sentencesOf, stripSources, sumsIn, prices, 
   if (!ONE_RX.test(fullNames(text))) return true;
 
   // ---- a plan's name with nothing after it is an offer, whatever stands before it: "It does on yours. My pick? BrightFunded 2-Step." The record holds such names as labels, and a label is no rule copied from it.
-  // No offer: a name with something said of it next, one of several names that each have a line of their own (a list to choose from), one that a rule leads to, and the visitor's own plan in the question's words
-  const parts = linesOf(body).flatMap((l) => partsOf(l).map((x, i, all) => ({ x, name: nameOnly(x), alone: all.length < 2 }))).filter((e) => !CLOSING_RX.test(e.x));
-  const words = q.toLowerCase().replace(/\b([123])[- ]?(step|phase)\b/g, "$1-$2"), saysOf = (x, name) => { const p = plansIn(fullNames(x).replace(ASIDE_RX, " ")); return !p.size || meet(p, plansIn(fullNames(name))); };
+  // No offer: a name with something said of it next (in a line of text that has to be a rule: "The choice is yours." says nothing of it), one of several names that each have a line of their own (a list to choose from; "2-Step, stage 1" counts there),
+  // a question that names two plans ("1-Step or 2-Step?"), a name that a rule leads to, and the visitor's own plan in the question's words
+  const parts = linesOf(body).flatMap((l) => partsOf(l).map((x, i, all) => ({ x, name: nameOnly(x), alone: all.length < 2 }))).filter((e) => !CLOSING_RX.test(e.x)), choices = new Set(parts.filter((e) => e.alone && nameOnly(e.x.replace(STAGE_RX, " "))).map((e) => e.x));
+  const words = q.toLowerCase().replace(/\b([123])[- ]?(step|phase)\b/g, "$1-$2");
   const offered = parts.find((e, i) => {
     const before = parts[i - 1], next = parts[i + 1];
-    return e.name && !(next && !next.name && saysOf(next.x, e.x)) && !(e.alone && parts.some((o) => o.name && o.alone && o.x !== e.x)) && !(before && LEADS_RX.test(before.x) && givesRule(before.x)) &&
-      !(e.x.toLowerCase().match(/[a-z\d-]+/g) || []).every((w) => words.includes(w));
+    return e.name && !(next && !next.name && (e.alone || givesRule(next.x) || /^\W*(?:yes|no)\b/i.test(next.x))) && !(e.alone && choices.size > 1) && !(/\?\W*$/.test(e.x) && plansIn(fullNames(e.x)).size > 1) && !(before && LEADS_RX.test(before.x) && givesRule(before.x)) &&
+      !([...plansIn(fullNames(e.x))].every((p) => theirs.has(p)) && (e.x.toLowerCase().match(/[a-z\d-]+/g) || []).every((w) => words.includes(w)));
   });
   if (offered) return no("a name with nothing after it", fullNames(offered.x));
 
